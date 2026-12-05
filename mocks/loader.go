@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/lamoda/gonkey/compare"
+	"github.com/lamoda/gonkey/v2/compare"
 )
 
 type Loader struct {

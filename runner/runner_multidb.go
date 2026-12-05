@@ -9,18 +9,18 @@ import (
 
 	"github.com/joho/godotenv"
 
-	"github.com/lamoda/gonkey/checker"
-	"github.com/lamoda/gonkey/checker/response_body"
-	"github.com/lamoda/gonkey/checker/response_db"
-	"github.com/lamoda/gonkey/checker/response_header"
-	"github.com/lamoda/gonkey/fixtures"
-	"github.com/lamoda/gonkey/fixtures/multidb"
-	"github.com/lamoda/gonkey/mocks"
-	"github.com/lamoda/gonkey/output"
-	"github.com/lamoda/gonkey/output/allure_report"
-	testingOutput "github.com/lamoda/gonkey/output/testing"
-	"github.com/lamoda/gonkey/testloader/yaml_file"
-	"github.com/lamoda/gonkey/variables"
+	"github.com/lamoda/gonkey/v2/checker"
+	"github.com/lamoda/gonkey/v2/checker/response_body"
+	"github.com/lamoda/gonkey/v2/checker/response_db"
+	"github.com/lamoda/gonkey/v2/checker/response_header"
+	"github.com/lamoda/gonkey/v2/fixtures"
+	"github.com/lamoda/gonkey/v2/fixtures/multidb"
+	"github.com/lamoda/gonkey/v2/mocks"
+	"github.com/lamoda/gonkey/v2/output"
+	"github.com/lamoda/gonkey/v2/output/allure_report"
+	testingOutput "github.com/lamoda/gonkey/v2/output/testing"
+	"github.com/lamoda/gonkey/v2/testloader/yaml_file"
+	"github.com/lamoda/gonkey/v2/variables"
 )
 
 type DbMapInstance struct {

@@ -6,11 +6,11 @@ import (
 
 	_ "github.com/lib/pq"
 
-	"github.com/lamoda/gonkey/fixtures/aerospike"
-	"github.com/lamoda/gonkey/fixtures/mysql"
-	"github.com/lamoda/gonkey/fixtures/postgres"
-	"github.com/lamoda/gonkey/models"
-	aerospikeClient "github.com/lamoda/gonkey/storage/aerospike"
+	"github.com/lamoda/gonkey/v2/fixtures/aerospike"
+	"github.com/lamoda/gonkey/v2/fixtures/mysql"
+	"github.com/lamoda/gonkey/v2/fixtures/postgres"
+	"github.com/lamoda/gonkey/v2/models"
+	aerospikeClient "github.com/lamoda/gonkey/v2/storage/aerospike"
 )
 
 type DbType int

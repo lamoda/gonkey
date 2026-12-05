@@ -3,7 +3,7 @@ package yaml_file
 import (
 	"strings"
 
-	"github.com/lamoda/gonkey/models"
+	"github.com/lamoda/gonkey/v2/models"
 )
 
 type dbCheck struct {

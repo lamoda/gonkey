@@ -10,7 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/lamoda/gonkey/output/allure_report/beans"
+	"github.com/lamoda/gonkey/v2/output/allure_report/beans"
 )
 
 type Allure struct {

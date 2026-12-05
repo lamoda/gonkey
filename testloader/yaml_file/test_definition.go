@@ -1,8 +1,8 @@
 package yaml_file
 
 import (
-	"github.com/lamoda/gonkey/compare"
-	"github.com/lamoda/gonkey/models"
+	"github.com/lamoda/gonkey/v2/compare"
+	"github.com/lamoda/gonkey/v2/models"
 )
 
 type TestDefinition struct {

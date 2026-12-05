@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/lamoda/gonkey/compare"
+	"github.com/lamoda/gonkey/v2/compare"
 )
 
 func execDefinition(t *testing.T, def *Definition, method, target, body string) []error {

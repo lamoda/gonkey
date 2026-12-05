@@ -8,7 +8,7 @@ import (
 
 	"github.com/fatih/color"
 
-	"github.com/lamoda/gonkey/models"
+	"github.com/lamoda/gonkey/v2/models"
 )
 
 const dotsPerLine = 80

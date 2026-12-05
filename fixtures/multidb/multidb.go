@@ -3,8 +3,8 @@ package multidb
 import (
 	"fmt"
 
-	"github.com/lamoda/gonkey/fixtures"
-	"github.com/lamoda/gonkey/models"
+	"github.com/lamoda/gonkey/v2/fixtures"
+	"github.com/lamoda/gonkey/v2/models"
 )
 
 type LoaderByMap struct {

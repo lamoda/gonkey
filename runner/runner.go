@@ -9,14 +9,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lamoda/gonkey/checker"
-	"github.com/lamoda/gonkey/cmd_runner"
-	"github.com/lamoda/gonkey/fixtures"
-	"github.com/lamoda/gonkey/mocks"
-	"github.com/lamoda/gonkey/models"
-	"github.com/lamoda/gonkey/output"
-	"github.com/lamoda/gonkey/testloader"
-	"github.com/lamoda/gonkey/variables"
+	"github.com/lamoda/gonkey/v2/checker"
+	"github.com/lamoda/gonkey/v2/cmd_runner"
+	"github.com/lamoda/gonkey/v2/fixtures"
+	"github.com/lamoda/gonkey/v2/mocks"
+	"github.com/lamoda/gonkey/v2/models"
+	"github.com/lamoda/gonkey/v2/output"
+	"github.com/lamoda/gonkey/v2/testloader"
+	"github.com/lamoda/gonkey/v2/variables"
 )
 
 type Config struct {

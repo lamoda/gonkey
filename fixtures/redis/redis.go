@@ -5,7 +5,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"github.com/lamoda/gonkey/fixtures/redis/parser"
+	"github.com/lamoda/gonkey/v2/fixtures/redis/parser"
 )
 
 type Loader struct {

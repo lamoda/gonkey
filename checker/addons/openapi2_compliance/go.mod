@@ -1,4 +1,4 @@
-module github.com/lamoda/gonkey/checker/addons/openapi2_compliance
+module github.com/lamoda/gonkey/v2/checker/addons/openapi2_compliance
 
 go 1.13
 

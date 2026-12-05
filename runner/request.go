@@ -14,7 +14,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/lamoda/gonkey/models"
+	"github.com/lamoda/gonkey/v2/models"
 )
 
 func newClient(proxyURL *url.URL) *http.Client {

@@ -5,8 +5,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/lamoda/gonkey/mocks"
-	"github.com/lamoda/gonkey/runner"
+	"github.com/lamoda/gonkey/v2/mocks"
+	"github.com/lamoda/gonkey/v2/runner"
 )
 
 func TestProxy(t *testing.T) {

@@ -10,8 +10,8 @@ import (
 	"github.com/go-openapi/strfmt"
 	"github.com/go-openapi/validate"
 
-	"github.com/lamoda/gonkey/checker"
-	"github.com/lamoda/gonkey/models"
+	"github.com/lamoda/gonkey/v2/checker"
+	"github.com/lamoda/gonkey/v2/models"
 )
 
 type ResponseSchemaChecker struct {

@@ -6,8 +6,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/lamoda/gonkey/models"
-	"github.com/lamoda/gonkey/runner"
+	"github.com/lamoda/gonkey/v2/models"
+	"github.com/lamoda/gonkey/v2/runner"
 )
 
 // Example of using gonkey as a library with Allure 2 reports

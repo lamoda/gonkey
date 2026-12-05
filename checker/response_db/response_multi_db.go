@@ -4,8 +4,8 @@ import (
 	"database/sql"
 	"fmt"
 
-	"github.com/lamoda/gonkey/checker"
-	"github.com/lamoda/gonkey/models"
+	"github.com/lamoda/gonkey/v2/checker"
+	"github.com/lamoda/gonkey/v2/models"
 )
 
 type ResponseMultiDbChecker struct {

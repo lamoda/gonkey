@@ -6,8 +6,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/lamoda/gonkey/models"
-	"github.com/lamoda/gonkey/testloader/yaml_file"
+	"github.com/lamoda/gonkey/v2/models"
+	"github.com/lamoda/gonkey/v2/testloader/yaml_file"
 )
 
 func TestCheckShouldMatchSubset(t *testing.T) {

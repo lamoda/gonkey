@@ -15,8 +15,8 @@ import (
 
 	"github.com/tidwall/gjson"
 
-	"github.com/lamoda/gonkey/compare"
-	"github.com/lamoda/gonkey/xmlparsing"
+	"github.com/lamoda/gonkey/v2/compare"
+	"github.com/lamoda/gonkey/v2/xmlparsing"
 )
 
 type verifier interface {

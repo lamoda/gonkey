@@ -3,7 +3,7 @@ package variables
 import (
 	"regexp"
 
-	"github.com/lamoda/gonkey/models"
+	"github.com/lamoda/gonkey/v2/models"
 )
 
 type Variables struct {
