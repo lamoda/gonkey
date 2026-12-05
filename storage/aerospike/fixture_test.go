@@ -20,7 +20,7 @@ func TestLoaderAerospike_loadYml(t *testing.T) {
 		{
 			name: "basic",
 			args: args{
-				data: loadTestData(t, "../testdata/aerospike.yaml"),
+				data: loadTestData(t, "testdata/aerospike.yaml"),
 				ctx: &loadContext{
 					refsDefinition: make(set),
 				},
@@ -62,7 +62,7 @@ func TestLoaderAerospike_loadYml(t *testing.T) {
 		{
 			name: "extend",
 			args: args{
-				data: loadTestData(t, "../testdata/aerospike_extend.yaml"),
+				data: loadTestData(t, "testdata/aerospike_extend.yaml"),
 				ctx: &loadContext{
 					refsDefinition: make(set),
 				},

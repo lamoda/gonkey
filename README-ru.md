@@ -83,6 +83,8 @@ Gonkey протестирует ваши сервисы, используя их
 
 Для тестирование сервиса, размещенного на удаленном хосте, используйте gonkey как консольную утилиту.
 
+CLI находится в отдельном Go-модуле. Установить его можно командой `go install github.com/lamoda/gonkey/v2/cmd/gonkey@latest`.
+
 `./gonkey -host <...> -tests <...> [-spec <...>] [-db_dsn <...> -fixtures <...>] [-allure] [-v]`
 
 - `-spec <...>` путь к файлу или URL со swagger-спецификацией сервиса
@@ -135,8 +137,8 @@ func TestFuncCases(t *testing.T) {
   // проинициализируйте базу для загрузки фикстур, если нужно (подробнее - ниже)
   // db := ...
 
-  // проинициализируйте Aerospike для загрузки фикстур, если нужно (подробнее - ниже)
-  // aerospikeClient := ...
+  // Для Aerospike создайте загрузчик из необязательного модуля storage/aerospike
+  // и передайте его в FixtureLoader (подробнее - ниже).
 
   // создайте экземпляр сервера вашего приложения
   srv := server.NewServer()
@@ -152,10 +154,6 @@ func TestFuncCases(t *testing.T) {
     TestsDir: "cases",
     Mocks:    m,
     DB:       db,
-    Aerospike: runner.Aerospike{
-      Client:    aerospikeClient,
-      Namespace: "test",
-    },
     // Тип используемой базы данных, возможные значения fixtures.Postgres, fixtures.Mysql, fixtures.Aerospike, fixtures.CustomLoader
     // Если в параметр DB не пустой, а данный параметр не назначен, будет использоваться тип бд fixtures.Postgresql
     DbType:      fixtures.Postgres,
@@ -182,7 +180,7 @@ import (
   "testing"
 
   "github.com/lamoda/gonkey/v2/fixtures"
-  redisLoader "github.com/lamoda/gonkey/v2/fixtures/redis"
+  redisLoader "github.com/lamoda/gonkey/v2/storage/valkey"
   // redisLoader "custom_module/gonkey-redis" // внешняя библиотека, содержащая реализацию интерфейса fixtures.Loader
   redisClient "github.com/redis/go-redis/v9"
   "github.com/lamoda/gonkey/v2/runner"
@@ -878,7 +876,26 @@ tables:
 
 ### Aerospike
 
-Для хранилища Aerospike также поддерживается заливка тестовых данных. Для этого важно не забыть при запуске gonkey как CLI-приложение использовать флаг `-db-type aerospike`, а при использовании в качестве библиотеки в конфигурации раннера: `DbType: fixtures.Aerospike`.
+Загрузчик фикстур Aerospike находится в отдельном необязательном модуле `github.com/lamoda/gonkey/v2/storage/aerospike`. Подключите его командой `go get github.com/lamoda/gonkey/v2/storage/aerospike`. При использовании Gonkey как библиотеки передайте `aerospike.NewLoader(aerospike.New(client, namespace), fixturesDir, debug)` в поле `FixtureLoader` параметров `runner.RunWithTesting`.
+
+```go
+import (
+    aerospikeClient "github.com/aerospike/aerospike-client-go/v5"
+    aerospikeStorage "github.com/lamoda/gonkey/v2/storage/aerospike"
+)
+
+client, err := aerospikeClient.NewClient("localhost", 3000)
+if err != nil {
+    panic(err)
+}
+loader := aerospikeStorage.NewLoader(aerospikeStorage.New(client, "test"), "./fixtures", false)
+runner.RunWithTesting(t, &runner.RunWithTestingParams{
+    Server: srv,
+    TestsDir: "./cases",
+    DbType: fixtures.Aerospike,
+    FixtureLoader: loader,
+})
+```
 
 Формат файлов с фикстурами для Aerospike отличается, но смысл остаётся прежним:
 
@@ -929,7 +946,7 @@ sets:
 
 ### Redis
 
-Поддерживается загрузка тестовых данных через фикстуры для хранилища ключ/значение Redis
+Загрузчик фикстур для Redis/Valkey находится в отдельном необязательном модуле `github.com/lamoda/gonkey/v2/storage/valkey`. Подключите его командой `go get github.com/lamoda/gonkey/v2/storage/valkey` и передайте созданный загрузчик в поле `FixtureLoader` параметров `runner.RunWithTesting`.
 
 Список, поддерживаемых структур данных:
 

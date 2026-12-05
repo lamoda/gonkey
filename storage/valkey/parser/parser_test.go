@@ -1,9 +1,10 @@
 package parser
 
 import (
-	"github.com/stretchr/testify/assert"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestRedisFixtureParser_Load(t *testing.T) {
@@ -694,7 +695,7 @@ func TestRedisFixtureParser_Load(t *testing.T) {
 		},
 	}
 
-	p := New([]string{"../../testdata"})
+	p := New([]string{"../testdata"})
 
 	// test parsing example file from README
 	_, err := p.ParseFiles(NewContext(), []string{"redis_example"})

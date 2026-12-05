@@ -9,13 +9,13 @@ import (
 	"github.com/goccy/go-yaml"
 )
 
-type aerospikeClient interface {
+type FixtureClient interface {
 	Truncate(set string) error
 	InsertBinMap(set, key string, binMap map[string]interface{}) error
 }
 
 type LoaderAerospike struct {
-	client   aerospikeClient
+	client   FixtureClient
 	location string
 	debug    bool
 }
@@ -41,7 +41,7 @@ type loadContext struct {
 	refsDefinition set
 }
 
-func New(client aerospikeClient, location string, debug bool) *LoaderAerospike {
+func NewLoader(client FixtureClient, location string, debug bool) *LoaderAerospike {
 	return &LoaderAerospike{
 		client:   client,
 		location: location,

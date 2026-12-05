@@ -1,11 +1,11 @@
-package redis
+package valkey
 
 import (
 	"context"
 
 	"github.com/redis/go-redis/v9"
 
-	"github.com/lamoda/gonkey/v2/fixtures/redis/parser"
+	"github.com/lamoda/gonkey/v2/storage/valkey/parser"
 )
 
 type Loader struct {

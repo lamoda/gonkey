@@ -6,11 +6,9 @@ import (
 
 	_ "github.com/lib/pq"
 
-	"github.com/lamoda/gonkey/v2/fixtures/aerospike"
 	"github.com/lamoda/gonkey/v2/fixtures/mysql"
 	"github.com/lamoda/gonkey/v2/fixtures/postgres"
 	"github.com/lamoda/gonkey/v2/models"
-	aerospikeClient "github.com/lamoda/gonkey/v2/storage/aerospike"
 )
 
 type DbType int
@@ -32,7 +30,6 @@ const (
 
 type Config struct {
 	DB            *sql.DB
-	Aerospike     *aerospikeClient.Client
 	DbType        DbType
 	Location      string
 	Debug         bool
@@ -48,6 +45,10 @@ type LoaderMultiDb interface {
 }
 
 func NewLoader(cfg *Config) Loader {
+	if cfg.FixtureLoader != nil {
+		return cfg.FixtureLoader
+	}
+
 	var loader Loader
 
 	location := strings.TrimRight(cfg.Location, "/")
@@ -65,16 +66,9 @@ func NewLoader(cfg *Config) Loader {
 			location,
 			cfg.Debug,
 		)
-	case Aerospike:
-		loader = aerospike.New(
-			cfg.Aerospike,
-			location,
-			cfg.Debug,
-		)
+	case Aerospike, Redis:
+		panic("this storage requires its optional module and a custom fixture loader")
 	default:
-		if cfg.FixtureLoader != nil {
-			return cfg.FixtureLoader
-		}
 		panic("unknown db type")
 	}
 
