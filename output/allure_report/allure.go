@@ -7,8 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"time"
-
-	"github.com/google/uuid"
+	"uuid"
 
 	"github.com/lamoda/gonkey/v2/output/allure_report/beans"
 )

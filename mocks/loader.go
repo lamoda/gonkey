@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/lamoda/gonkey/v2/compare"
@@ -14,7 +15,7 @@ type Loader struct {
 }
 
 // goccy/go-yaml decodes positive integers as uint64.
-func toInt(v interface{}) (int, bool) {
+func toInt(v any) (int, bool) {
 	switch n := v.(type) {
 	case int:
 		return n, true
@@ -33,7 +34,7 @@ func NewLoader(mocks *Mocks) *Loader {
 	}
 }
 
-func (l *Loader) Load(mocksDefinition map[string]interface{}) error {
+func (l *Loader) Load(mocksDefinition map[string]any) error {
 	for serviceName, definition := range mocksDefinition {
 		service := l.mocks.Service(serviceName)
 		if service == nil {
@@ -49,8 +50,8 @@ func (l *Loader) Load(mocksDefinition map[string]interface{}) error {
 	return nil
 }
 
-func (l *Loader) loadDefinition(path string, rawDef interface{}) (*Definition, error) {
-	def, ok := rawDef.(map[string]interface{})
+func (l *Loader) loadDefinition(path string, rawDef any) (*Definition, error) {
+	def, ok := rawDef.(map[string]any)
 	if !ok {
 		return nil, fmt.Errorf("at path %s: Definition must be key-values", path)
 	}
@@ -58,7 +59,7 @@ func (l *Loader) loadDefinition(path string, rawDef interface{}) (*Definition, e
 	// load request constraints
 	var requestConstraints []verifier
 	if constraints, ok := def["requestConstraints"]; ok {
-		constraints, ok := constraints.([]interface{})
+		constraints, ok := constraints.([]any)
 		if !ok || len(constraints) == 0 {
 			return nil, fmt.Errorf("at path %s: `requestConstraints` requires array", path)
 		}
@@ -114,12 +115,12 @@ func (l *Loader) loadDefinition(path string, rawDef interface{}) (*Definition, e
 	return definition, nil
 }
 
-func (l *Loader) loadVariablesToSet(path string, def map[string]interface{}) ([]*variableExtractor, error) {
+func (l *Loader) loadVariablesToSet(path string, def map[string]any) ([]*variableExtractor, error) {
 	rawVars, ok := def["variablesToSet"]
 	if !ok {
 		return nil, nil
 	}
-	varsMap, ok := rawVars.(map[string]interface{})
+	varsMap, ok := rawVars.(map[string]any)
 	if !ok {
 		return nil, fmt.Errorf("at path %s: `variablesToSet` requires map", path)
 	}
@@ -130,7 +131,7 @@ func (l *Loader) loadVariablesToSet(path string, def map[string]interface{}) ([]
 		switch spec := rawSpec.(type) {
 		case string:
 			tmpl = spec
-		case map[string]interface{}:
+		case map[string]any:
 			if err := validateMapKeys(spec, "template", "fromCall"); err != nil {
 				return nil, fmt.Errorf("at path %s: unable to load variable %s: %v", path, name, err)
 			}
@@ -158,7 +159,7 @@ func (l *Loader) loadVariablesToSet(path string, def map[string]interface{}) ([]
 	return extractors, nil
 }
 
-func (l *Loader) loadStrategy(path, strategyName string, definition map[string]interface{}, ak *[]string) (ReplyStrategy, error) {
+func (l *Loader) loadStrategy(path, strategyName string, definition map[string]any, ak *[]string) (ReplyStrategy, error) {
 	switch strategyName {
 	case "nop":
 		return &nopReply{}, nil
@@ -190,14 +191,14 @@ func (l *Loader) loadStrategy(path, strategyName string, definition map[string]i
 	}
 }
 
-func (l *Loader) loadUriVaryStrategy(path string, def map[string]interface{}) (ReplyStrategy, error) {
+func (l *Loader) loadUriVaryStrategy(path string, def map[string]any) (ReplyStrategy, error) {
 	var basePath string
 	if b, ok := def["basePath"]; ok {
 		basePath = b.(string)
 	}
 	var uris map[string]*Definition
 	if u, ok := def["uris"]; ok {
-		urisMap, ok := u.(map[string]interface{})
+		urisMap, ok := u.(map[string]any)
 		if !ok {
 			return nil, errors.New("`uriVary` requires map under `uris` key")
 		}
@@ -213,10 +214,10 @@ func (l *Loader) loadUriVaryStrategy(path string, def map[string]interface{}) (R
 	return NewUriVaryReply(basePath, uris), nil
 }
 
-func (l *Loader) loadMethodVaryStrategy(path string, def map[string]interface{}) (ReplyStrategy, error) {
+func (l *Loader) loadMethodVaryStrategy(path string, def map[string]any) (ReplyStrategy, error) {
 	var methods map[string]*Definition
 	if u, ok := def["methods"]; ok {
-		methodsMap, ok := u.(map[string]interface{})
+		methodsMap, ok := u.(map[string]any)
 		if !ok {
 			return nil, errors.New("`methodVary` requires map under `methods` key")
 		}
@@ -232,7 +233,7 @@ func (l *Loader) loadMethodVaryStrategy(path string, def map[string]interface{})
 	return NewMethodVaryReply(methods), nil
 }
 
-func (l *Loader) loadFileStrategy(path string, def map[string]interface{}) (ReplyStrategy, error) {
+func (l *Loader) loadFileStrategy(path string, def map[string]any) (ReplyStrategy, error) {
 	f, ok := def["filename"]
 	if !ok {
 		return nil, errors.New("`file` requires `filename` key")
@@ -257,7 +258,7 @@ func (l *Loader) loadFileStrategy(path string, def map[string]interface{}) (Repl
 	return NewFileReplyWithCode(filename, statusCode, headers)
 }
 
-func (l *Loader) loadConstantStrategy(path string, def map[string]interface{}) (ReplyStrategy, error) {
+func (l *Loader) loadConstantStrategy(path string, def map[string]any) (ReplyStrategy, error) {
 	c, ok := def["body"]
 	if !ok {
 		return nil, errors.New("`constant` requires `body` key")
@@ -279,11 +280,11 @@ func (l *Loader) loadConstantStrategy(path string, def map[string]interface{}) (
 	return NewConstantReplyWithCode([]byte(body), statusCode, headers), nil
 }
 
-func (l *Loader) loadDropRequestStrategy(path string, def map[string]interface{}) (ReplyStrategy, error) {
+func (l *Loader) loadDropRequestStrategy(path string, def map[string]any) (ReplyStrategy, error) {
 	return NewDropRequestReply(), nil
 }
 
-func (l *Loader) loadTemplateStrategy(path string, def map[string]interface{}) (ReplyStrategy, error) {
+func (l *Loader) loadTemplateStrategy(path string, def map[string]any) (ReplyStrategy, error) {
 	c, ok := def["body"]
 	if !ok {
 		return nil, errors.New("`template` requires `body` key")
@@ -305,11 +306,11 @@ func (l *Loader) loadTemplateStrategy(path string, def map[string]interface{}) (
 	return newTemplateReply(body, statusCode, headers)
 }
 
-func (l *Loader) loadSequenceStrategy(path string, def map[string]interface{}) (ReplyStrategy, error) {
+func (l *Loader) loadSequenceStrategy(path string, def map[string]any) (ReplyStrategy, error) {
 	if _, ok := def["sequence"]; !ok {
 		return nil, errors.New("`sequence` requires `sequence` key")
 	}
-	seqSlice, ok := def["sequence"].([]interface{})
+	seqSlice, ok := def["sequence"].([]any)
 	if !ok {
 		return nil, errors.New("`sequence` must be a list")
 	}
@@ -324,16 +325,16 @@ func (l *Loader) loadSequenceStrategy(path string, def map[string]interface{}) (
 	return NewSequentialReply(strategies), nil
 }
 
-func (l *Loader) loadBasedOnRequestStrategy(path string, def map[string]interface{}) (ReplyStrategy, error) {
+func (l *Loader) loadBasedOnRequestStrategy(path string, def map[string]any) (ReplyStrategy, error) {
 	var uris []*Definition
 	if u, ok := def["uris"]; ok {
-		urisList, ok := u.([]interface{})
+		urisList, ok := u.([]any)
 		if !ok {
 			return nil, errors.New("`basedOnRequest` requires list under `uris` key")
 		}
 		uris = make([]*Definition, 0, len(urisList))
 		for i, v := range urisList {
-			v, ok := v.(map[string]interface{})
+			v, ok := v.(map[string]any)
 			if !ok {
 				return nil, errors.New("`uris` list item must be a map")
 			}
@@ -347,10 +348,10 @@ func (l *Loader) loadBasedOnRequestStrategy(path string, def map[string]interfac
 	return newBasedOnRequestReply(uris), nil
 }
 
-func (l *Loader) loadHeaders(def map[string]interface{}) (map[string]string, error) {
+func (l *Loader) loadHeaders(def map[string]any) (map[string]string, error) {
 	var headers map[string]string
 	if h, ok := def["headers"]; ok {
-		hMap, ok := h.(map[string]interface{})
+		hMap, ok := h.(map[string]any)
 		if !ok {
 			return nil, errors.New("`headers` must be a map")
 		}
@@ -366,8 +367,8 @@ func (l *Loader) loadHeaders(def map[string]interface{}) (map[string]string, err
 	return headers, nil
 }
 
-func (l *Loader) loadConstraint(definition interface{}) (verifier, error) {
-	def, ok := definition.(map[string]interface{})
+func (l *Loader) loadConstraint(definition any) (verifier, error) {
+	def, ok := definition.(map[string]any)
 	if !ok {
 		return nil, errors.New("must be map")
 	}
@@ -389,7 +390,7 @@ func (l *Loader) loadConstraint(definition interface{}) (verifier, error) {
 	return c, nil
 }
 
-func (l *Loader) loadConstraintOfKind(kind string, def map[string]interface{}, ak *[]string) (verifier, error) {
+func (l *Loader) loadConstraintOfKind(kind string, def map[string]any, ak *[]string) (verifier, error) {
 	switch kind {
 	case "nop":
 		return &nopConstraint{}, nil
@@ -429,7 +430,7 @@ func (l *Loader) loadConstraintOfKind(kind string, def map[string]interface{}, a
 	}
 }
 
-func readCompareParams(def map[string]interface{}) (compare.Params, error) {
+func readCompareParams(def map[string]any) (compare.Params, error) {
 	params := compare.Params{
 		IgnoreArraysOrdering: true,
 	}
@@ -439,7 +440,7 @@ func readCompareParams(def map[string]interface{}) (compare.Params, error) {
 		return params, nil
 	}
 
-	values, ok := p.(map[string]interface{})
+	values, ok := p.(map[string]any)
 	if !ok {
 		return params, errors.New("`comparisonParams` can't be parsed")
 	}
@@ -464,7 +465,7 @@ func readCompareParams(def map[string]interface{}) (compare.Params, error) {
 	return params, nil
 }
 
-func (l *Loader) loadBodyMatchesJSONConstraint(def map[string]interface{}) (verifier, error) {
+func (l *Loader) loadBodyMatchesJSONConstraint(def map[string]any) (verifier, error) {
 	c, ok := def["body"]
 	if !ok {
 		return nil, errors.New("`bodyMatchesJSON` requires `body` key")
@@ -482,7 +483,7 @@ func (l *Loader) loadBodyMatchesJSONConstraint(def map[string]interface{}) (veri
 	return newBodyMatchesJSONConstraint(body, params)
 }
 
-func (l *Loader) loadBodyJSONFieldMatchesJSONConstraint(def map[string]interface{}) (verifier, error) {
+func (l *Loader) loadBodyJSONFieldMatchesJSONConstraint(def map[string]any) (verifier, error) {
 	c, ok := def["path"]
 	if !ok {
 		return nil, errors.New("`bodyJSONFieldMatchesJSON` requires `path` key")
@@ -509,7 +510,7 @@ func (l *Loader) loadBodyJSONFieldMatchesJSONConstraint(def map[string]interface
 	return newBodyJSONFieldMatchesJSONConstraint(path, value, params)
 }
 
-func (l *Loader) loadBodyMatchesXMLConstraint(def map[string]interface{}) (verifier, error) {
+func (l *Loader) loadBodyMatchesXMLConstraint(def map[string]any) (verifier, error) {
 	c, ok := def["body"]
 	if !ok {
 		return nil, errors.New("`bodyMatchesXML` requires `body` key")
@@ -527,7 +528,7 @@ func (l *Loader) loadBodyMatchesXMLConstraint(def map[string]interface{}) (verif
 	return newBodyMatchesXMLConstraint(body, params)
 }
 
-func (l *Loader) loadPathMatchesConstraint(def map[string]interface{}) (verifier, error) {
+func (l *Loader) loadPathMatchesConstraint(def map[string]any) (verifier, error) {
 	var pathStr, regexpStr string
 	if path, ok := def["path"]; ok {
 		pathStr, ok = path.(string)
@@ -544,7 +545,7 @@ func (l *Loader) loadPathMatchesConstraint(def map[string]interface{}) (verifier
 	return newPathConstraint(pathStr, regexpStr)
 }
 
-func (l *Loader) loadQueryMatchesConstraint(def map[string]interface{}) (verifier, error) {
+func (l *Loader) loadQueryMatchesConstraint(def map[string]any) (verifier, error) {
 	c, ok := def["expectedQuery"]
 	if !ok {
 		return nil, errors.New("`queryMatches` requires `expectedQuery` key")
@@ -556,7 +557,7 @@ func (l *Loader) loadQueryMatchesConstraint(def map[string]interface{}) (verifie
 	return newQueryConstraint(query)
 }
 
-func (l *Loader) loadQueryMatchesRegexpConstraint(def map[string]interface{}) (verifier, error) {
+func (l *Loader) loadQueryMatchesRegexpConstraint(def map[string]any) (verifier, error) {
 	c, ok := def["expectedQuery"]
 	if !ok {
 		return nil, errors.New("`queryMatchesRegexp` requires `expectedQuery` key")
@@ -568,7 +569,7 @@ func (l *Loader) loadQueryMatchesRegexpConstraint(def map[string]interface{}) (v
 	return newQueryRegexpConstraint(query)
 }
 
-func (l *Loader) loadMethodIsConstraint(def map[string]interface{}) (verifier, error) {
+func (l *Loader) loadMethodIsConstraint(def map[string]any) (verifier, error) {
 	c, ok := def["method"]
 	if !ok {
 		return nil, errors.New("`methodIs` requires `method` key")
@@ -580,7 +581,7 @@ func (l *Loader) loadMethodIsConstraint(def map[string]interface{}) (verifier, e
 	return &methodConstraint{method: method}, nil
 }
 
-func (l *Loader) loadHeaderIsConstraint(def map[string]interface{}) (verifier, error) {
+func (l *Loader) loadHeaderIsConstraint(def map[string]any) (verifier, error) {
 	c, ok := def["header"]
 	if !ok {
 		return nil, errors.New("`headerIs` requires `header` key")
@@ -605,7 +606,7 @@ func (l *Loader) loadHeaderIsConstraint(def map[string]interface{}) (verifier, e
 	return newHeaderConstraint(header, valueStr, regexpStr)
 }
 
-func (l *Loader) loadBodyMatchesTextConstraint(def map[string]interface{}) (verifier, error) {
+func (l *Loader) loadBodyMatchesTextConstraint(def map[string]any) (verifier, error) {
 	var bodyStr, regexpStr string
 	if body, ok := def["body"]; ok {
 		bodyStr, ok = body.(string)
@@ -622,15 +623,9 @@ func (l *Loader) loadBodyMatchesTextConstraint(def map[string]interface{}) (veri
 	return newBodyMatchesTextConstraint(bodyStr, regexpStr)
 }
 
-func validateMapKeys(m map[string]interface{}, allowedKeys ...string) error {
+func validateMapKeys(m map[string]any, allowedKeys ...string) error {
 	for k := range m {
-		found := false
-		for _, ak := range allowedKeys {
-			if ak == k {
-				found = true
-				break
-			}
-		}
+		found := slices.Contains(allowedKeys, k)
 		if !found {
 			return fmt.Errorf("unexpected key %s (expecting %v)", k, allowedKeys)
 		}

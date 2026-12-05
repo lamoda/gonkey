@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"strings"
 	"text/template"
 
 	"github.com/fatih/color"
@@ -16,7 +17,7 @@ const dotsPerLine = 80
 type ConsoleColoredOutput struct {
 	verbose       bool
 	dots          int
-	coloredPrintf func(format string, a ...interface{})
+	coloredPrintf func(format string, a ...any)
 }
 
 func NewOutput(verbose bool) *ConsoleColoredOutput {
@@ -121,27 +122,26 @@ func formatErrorsWithCategories(errs []error) string {
 		return ""
 	}
 
-	result := ""
+	var result strings.Builder
 	var prevCategory models.ErrorCategory
 
 	for i, err := range errs {
-		var checkErr *models.CheckError
 		currentCategory := models.ErrorCategory("")
 
-		if errors.As(err, &checkErr) {
+		if checkErr, ok := errors.AsType[*models.CheckError](err); ok {
 			currentCategory = checkErr.GetCategory()
 		}
 
 		// Add empty line between different error categories
 		if i > 0 && prevCategory != "" && currentCategory != prevCategory {
-			result += "\n"
+			result.WriteString("\n")
 		}
 
-		result += fmt.Sprintf("%d) %s\n", i+1, err.Error())
+		result.WriteString(fmt.Sprintf("%d) %s\n", i+1, err.Error()))
 		prevCategory = currentCategory
 	}
 
-	return result
+	return result.String()
 }
 
 func (o *ConsoleColoredOutput) ShowSummary(summary *models.Summary) {

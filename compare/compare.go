@@ -35,11 +35,11 @@ var regexExprRx = regexp.MustCompile(`^\$matchRegexp\((.+)\)$`)
 //   - Pure values: should be equal
 //   - Regex: try to compile 'expected' as regex and match 'actual' with it
 //     It activates on following syntax: $matchRegexp(%EXPECTED_VALUE%)
-func Compare(expected, actual interface{}, params Params) []error {
+func Compare(expected, actual any, params Params) []error {
 	return compareBranch("$", expected, actual, &params)
 }
 
-func compareBranch(path string, expected, actual interface{}, params *Params) []error {
+func compareBranch(path string, expected, actual any, params *Params) []error {
 	expectedType := getType(expected)
 	actualType := getType(actual)
 	var errors []error
@@ -122,7 +122,7 @@ func compareBranch(path string, expected, actual interface{}, params *Params) []
 	return errors
 }
 
-func getType(value interface{}) string {
+func getType(value any) string {
 	if value == nil {
 		return "nil"
 	}
@@ -142,7 +142,7 @@ func isScalarType(t string) bool {
 	return !(t == "array" || t == "map")
 }
 
-func compareLeafs(path string, expected, actual interface{}) []error {
+func compareLeafs(path string, expected, actual any) []error {
 	var errors []error
 
 	switch leafMatchType(expected) {
@@ -159,7 +159,7 @@ func compareLeafs(path string, expected, actual interface{}) []error {
 	return errors
 }
 
-func comparePure(path string, expected, actual interface{}) (errors []error) {
+func comparePure(path string, expected, actual any) (errors []error) {
 	if expected != actual {
 		errors = append(errors, makeError(path, "values do not match", expected, actual))
 	}
@@ -167,7 +167,7 @@ func comparePure(path string, expected, actual interface{}) (errors []error) {
 	return errors
 }
 
-func compareRegex(path string, expected, actual interface{}) (errors []error) {
+func compareRegex(path string, expected, actual any) (errors []error) {
 	regexExpr, ok := expected.(string)
 	if !ok {
 		errors = append(errors, makeError(path, "type mismatch", "string", reflect.TypeOf(expected)))
@@ -201,7 +201,7 @@ func retrieveRegexStr(expr string) string {
 	return ""
 }
 
-func leafMatchType(expected interface{}) leafsMatchType {
+func leafMatchType(expected any) leafsMatchType {
 	val, ok := expected.(string)
 	if !ok {
 		return pure
@@ -214,7 +214,7 @@ func leafMatchType(expected interface{}) leafsMatchType {
 	return pure
 }
 
-func makeError(path, msg string, expected, actual interface{}) error {
+func makeError(path, msg string, expected, actual any) error {
 	return fmt.Errorf(
 		"at path %s %s:\n     expected: %s\n       actual: %s",
 		color.CyanString(path),
@@ -224,10 +224,10 @@ func makeError(path, msg string, expected, actual interface{}) error {
 	)
 }
 
-func convertToArray(array interface{}) []interface{} {
+func convertToArray(array any) []any {
 	ref := reflect.ValueOf(array)
 
-	interfaceSlice := make([]interface{}, 0)
+	interfaceSlice := make([]any, 0)
 	for i := 0; i < ref.Len(); i++ {
 		interfaceSlice = append(interfaceSlice, ref.Index(i).Interface())
 	}
@@ -236,8 +236,8 @@ func convertToArray(array interface{}) []interface{} {
 }
 
 // For every elem in "expected" try to find elem in "actual". Returns arrays without matching.
-func getUnmatchedArrays(expected, actual []interface{}, params *Params) (expectedUnmatched, actualUnmatched []interface{}) {
-	expectedError := make([]interface{}, 0)
+func getUnmatchedArrays(expected, actual []any, params *Params) (expectedUnmatched, actualUnmatched []any) {
+	expectedError := make([]any, 0)
 
 	failfastParams := *params
 	failfastParams.failFast = true

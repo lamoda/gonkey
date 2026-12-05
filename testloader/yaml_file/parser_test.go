@@ -5,8 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
-
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 	"github.com/lamoda/gonkey/v2/models"
 )
 
@@ -83,16 +82,16 @@ func TestParseTestsWithFixtures(t *testing.T) {
 		t.Error(err)
 	}
 
-	assert.Equal(t, 2, len(tests))
+	testutils.Assert(t).Equal(2, len(tests))
 
 	expectedSimple := []string{"path/fixture1.yaml", "path/fixture2.yaml"}
-	assert.Equal(t, expectedSimple, tests[0].Fixtures())
+	testutils.Assert(t).Equal(expectedSimple, tests[0].Fixtures())
 
 	expectedMultiDb := models.FixturesMultiDb([]models.Fixture{
 		{DbName: "conn1", Files: []string{"path/fixture3.yaml"}},
 		{DbName: "conn2", Files: []string{"path/fixture4.yaml"}},
 	})
-	assert.Equal(t, expectedMultiDb, tests[1].FixturesMultiDb())
+	testutils.Assert(t).Equal(expectedMultiDb, tests[1].FixturesMultiDb())
 }
 
 func TestParseTestsWithDbChecks(t *testing.T) {
@@ -101,7 +100,7 @@ func TestParseTestsWithDbChecks(t *testing.T) {
 		t.Error(err)
 	}
 
-	assert.Equal(t, 2, len(tests))
-	assert.Equal(t, "", tests[0].GetDatabaseChecks()[0].DbNameString())
-	assert.Equal(t, "connection_name", tests[1].GetDatabaseChecks()[0].DbNameString())
+	testutils.Assert(t).Equal(2, len(tests))
+	testutils.Assert(t).Equal("", tests[0].GetDatabaseChecks()[0].DbNameString())
+	testutils.Assert(t).Equal("connection_name", tests[1].GetDatabaseChecks()[0].DbNameString())
 }

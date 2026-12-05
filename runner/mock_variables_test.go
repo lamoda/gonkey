@@ -10,26 +10,25 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stretchr/testify/require"
-
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 	"github.com/lamoda/gonkey/v2/mocks"
 )
 
 func Test_MockVariablesToSet(t *testing.T) {
 	m := mocks.NewNop("backend")
-	require.NoError(t, m.Start())
+	testutils.Require(t).NoError(m.Start())
 	defer m.Shutdown()
 
 	callMock := func(path, body string, headers map[string]string) {
 		mockURL := "http://" + os.Getenv("GONKEY_MOCK_BACKEND") + path
 		req, err := http.NewRequest(http.MethodPost, mockURL, strings.NewReader(body))
-		require.NoError(t, err)
+		testutils.Require(t).NoError(err)
 		req.Header.Set("Content-Type", "application/json")
 		for k, v := range headers {
 			req.Header.Set(k, v)
 		}
 		resp, err := http.DefaultClient.Do(req)
-		require.NoError(t, err)
+		testutils.Require(t).NoError(err)
 		resp.Body.Close()
 	}
 
@@ -39,7 +38,7 @@ func Test_MockVariablesToSet(t *testing.T) {
 			var req struct {
 				UserID string `json:"user_id"`
 			}
-			require.NoError(t, json.NewDecoder(r.Body).Decode(&req))
+			testutils.Require(t).NoError(json.NewDecoder(r.Body).Decode(&req))
 
 			callMock("/notify?source=gonkey", `{"user": {"id": "`+req.UserID+`"}}`,
 				map[string]string{"X-Request-Id": "req-100500"})
@@ -49,7 +48,7 @@ func Test_MockVariablesToSet(t *testing.T) {
 			var req struct {
 				UserID string `json:"user_id"`
 			}
-			require.NoError(t, json.NewDecoder(r.Body).Decode(&req))
+			testutils.Require(t).NoError(json.NewDecoder(r.Body).Decode(&req))
 
 			callMock("/notify", `{"user": {"id": "`+req.UserID+`"}}`, nil)
 
@@ -60,7 +59,7 @@ func Test_MockVariablesToSet(t *testing.T) {
 				From string `json:"from"`
 				To   string `json:"to"`
 			}
-			require.NoError(t, json.NewDecoder(r.Body).Decode(&req))
+			testutils.Require(t).NoError(json.NewDecoder(r.Body).Decode(&req))
 
 			callMock("/debit", `{"account": "`+req.From+`"}`, nil)
 			callMock("/credit", `{"account": "`+req.To+`"}`, nil)

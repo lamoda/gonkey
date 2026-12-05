@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/stretchr/testify/require"
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 )
 
 func TestUploadFiles(t *testing.T) {
@@ -45,12 +45,12 @@ func testServerUpload(t *testing.T) *httptest.Server {
 		resp.FieldsTestName, resp.FieldsTestContent = "fieldTest", r.FormValue("fieldTest")
 
 		respData, err := json.Marshal(resp)
-		require.NoError(t, err)
+		testutils.Require(t).NoError(err)
 
 		w.Header().Set("Content-Type", "application/json")
 
 		_, err = w.Write(respData)
-		require.NoError(t, err)
+		testutils.Require(t).NoError(err)
 
 	}))
 }
@@ -58,12 +58,12 @@ func testServerUpload(t *testing.T) *httptest.Server {
 func formFile(t *testing.T, r *http.Request, field string) (string, string) {
 
 	file, header, err := r.FormFile(field)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	defer func() { _ = file.Close() }()
 
 	contents, err := io.ReadAll(file)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	return header.Filename, string(contents)
 }

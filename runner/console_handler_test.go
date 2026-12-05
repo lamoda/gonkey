@@ -4,8 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/stretchr/testify/require"
-
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 	"github.com/lamoda/gonkey/v2/models"
 )
 
@@ -84,14 +83,14 @@ func TestConsoleHandler_HandleTest_Summary(t *testing.T) {
 				}
 				err := h.HandleTest(nil, executor)
 				if tt.wantErr {
-					require.Error(t, err)
+					testutils.Require(t).Error(err)
 					return
 				}
 
-				require.NoError(t, err)
+				testutils.Require(t).NoError(err)
 			}
 
-			require.Equal(t, tt.expectedSummary, h.Summary())
+			testutils.Require(t).Equal(tt.expectedSummary, h.Summary())
 		})
 	}
 }

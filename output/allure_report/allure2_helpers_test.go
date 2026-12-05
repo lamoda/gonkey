@@ -3,7 +3,7 @@ package allure_report
 import (
 	"testing"
 
-	"github.com/stretchr/testify/assert"
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 )
 
 func TestFormatMockBrief(t *testing.T) {
@@ -92,7 +92,7 @@ func TestFormatMockBrief(t *testing.T) {
 			t.Parallel()
 
 			got := formatMockBrief(tt.info)
-			assert.Equal(t, tt.want, got)
+			testutils.Assert(t).Equal(tt.want, got)
 		})
 	}
 }
@@ -102,7 +102,7 @@ func TestExtractMocksInfo(t *testing.T) {
 
 	tests := []struct {
 		name  string
-		mocks map[string]interface{}
+		mocks map[string]any
 		want  []mockInfo
 	}{
 		{
@@ -112,8 +112,8 @@ func TestExtractMocksInfo(t *testing.T) {
 		},
 		{
 			name: "happy path",
-			mocks: map[string]interface{}{
-				"service1": map[interface{}]interface{}{
+			mocks: map[string]any{
+				"service1": map[any]any{
 					"strategy": "constant",
 					"path":     "/api/test",
 				},
@@ -129,13 +129,13 @@ func TestExtractMocksInfo(t *testing.T) {
 		},
 		{
 			name: "extract steps count for sequence strategy",
-			mocks: map[string]interface{}{
-				"seqService": map[interface{}]interface{}{
+			mocks: map[string]any{
+				"seqService": map[any]any{
 					"strategy": "sequence",
-					"sequence": []interface{}{
-						map[interface{}]interface{}{"body": "{}"},
-						map[interface{}]interface{}{"body": "{}"},
-						map[interface{}]interface{}{"body": "{}"},
+					"sequence": []any{
+						map[any]any{"body": "{}"},
+						map[any]any{"body": "{}"},
+						map[any]any{"body": "{}"},
 					},
 				},
 			},
@@ -151,12 +151,12 @@ func TestExtractMocksInfo(t *testing.T) {
 		},
 		{
 			name: "extract endpoints for uriVary strategy",
-			mocks: map[string]interface{}{
-				"multiService": map[interface{}]interface{}{
+			mocks: map[string]any{
+				"multiService": map[any]any{
 					"strategy": "uriVary",
-					"uris": map[interface{}]interface{}{
-						"/api/users":  map[interface{}]interface{}{},
-						"/api/orders": map[interface{}]interface{}{},
+					"uris": map[any]any{
+						"/api/users":  map[any]any{},
+						"/api/orders": map[any]any{},
 					},
 				},
 			},
@@ -171,11 +171,11 @@ func TestExtractMocksInfo(t *testing.T) {
 		},
 		{
 			name: "sort services alphabetically",
-			mocks: map[string]interface{}{
-				"zService": map[interface{}]interface{}{
+			mocks: map[string]any{
+				"zService": map[any]any{
 					"strategy": "constant",
 				},
-				"aService": map[interface{}]interface{}{
+				"aService": map[any]any{
 					"strategy": "template",
 				},
 			},
@@ -201,7 +201,7 @@ func TestExtractMocksInfo(t *testing.T) {
 			t.Parallel()
 
 			got := extractMocksInfo(tt.mocks)
-			assert.Equal(t, tt.want, got)
+			testutils.Assert(t).Equal(tt.want, got)
 		})
 	}
 }
@@ -212,46 +212,46 @@ func TestExtractEndpoints(t *testing.T) {
 	tests := []struct {
 		name     string
 		strategy string
-		def      map[interface{}]interface{}
+		def      map[any]any
 		want     []string
 	}{
 		{
 			name:     "happy path",
 			strategy: "constant",
-			def:      map[interface{}]interface{}{"path": "/api/users"},
+			def:      map[any]any{"path": "/api/users"},
 			want:     []string{"/api/users"},
 		},
 		{
 			name:     "return root path when constant has no path",
 			strategy: "constant",
-			def:      map[interface{}]interface{}{},
+			def:      map[any]any{},
 			want:     []string{"/"},
 		},
 		{
 			name:     "return filename for file strategy",
 			strategy: "file",
-			def:      map[interface{}]interface{}{"filename": "/path/to/response.json"},
+			def:      map[any]any{"filename": "/path/to/response.json"},
 			want:     []string{"file: response.json"},
 		},
 		{
 			name:     "return dash for nop strategy",
 			strategy: "nop",
-			def:      map[interface{}]interface{}{},
+			def:      map[any]any{},
 			want:     []string{"-"},
 		},
 		{
 			name:     "return dash for dropRequest strategy",
 			strategy: "dropRequest",
-			def:      map[interface{}]interface{}{},
+			def:      map[any]any{},
 			want:     []string{"-"},
 		},
 		{
 			name:     "return methods for methodVary strategy",
 			strategy: "methodVary",
-			def: map[interface{}]interface{}{
-				"methods": map[interface{}]interface{}{
-					"GET":  map[interface{}]interface{}{},
-					"POST": map[interface{}]interface{}{},
+			def: map[any]any{
+				"methods": map[any]any{
+					"GET":  map[any]any{},
+					"POST": map[any]any{},
 				},
 			},
 			want: []string{"GET", "POST"},
@@ -259,11 +259,11 @@ func TestExtractEndpoints(t *testing.T) {
 		{
 			name:     "return uris without basePath for uriVary strategy",
 			strategy: "uriVary",
-			def: map[interface{}]interface{}{
+			def: map[any]any{
 				"basePath": "/api/v1",
-				"uris": map[interface{}]interface{}{
-					"/users":  map[interface{}]interface{}{},
-					"/orders": map[interface{}]interface{}{},
+				"uris": map[any]any{
+					"/users":  map[any]any{},
+					"/orders": map[any]any{},
 				},
 			},
 			want: []string{"/orders", "/users"},
@@ -275,7 +275,7 @@ func TestExtractEndpoints(t *testing.T) {
 			t.Parallel()
 
 			got := extractEndpoints(tt.strategy, tt.def)
-			assert.Equal(t, tt.want, got)
+			testutils.Assert(t).Equal(tt.want, got)
 		})
 	}
 }

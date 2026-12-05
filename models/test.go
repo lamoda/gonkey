@@ -25,7 +25,7 @@ type TestInterface interface {
 	SetStatus(string)
 	Fixtures() []string
 	FixturesMultiDb() FixturesMultiDb
-	ServiceMocks() map[string]interface{}
+	ServiceMocks() map[string]any
 	Pause() int
 	BeforeScriptPath() string
 	BeforeScriptTimeout() int

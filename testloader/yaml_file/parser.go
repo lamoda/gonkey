@@ -47,7 +47,7 @@ func parseTestDefinitionFile(absPath string) ([]Test, error) {
 	return tests, nil
 }
 
-func substituteArgs(tmpl string, args map[string]interface{}) (string, error) {
+func substituteArgs(tmpl string, args map[string]any) (string, error) {
 	tmpl = gonkeyProtectTemplate.ReplaceAllString(tmpl, gonkeyProtectSubstitute)
 
 	compiledTmpl, err := template.New("").Parse(tmpl)
@@ -66,7 +66,7 @@ func substituteArgs(tmpl string, args map[string]interface{}) (string, error) {
 	return tmpl, nil
 }
 
-func substituteArgsToMap(tmpl map[string]string, args map[string]interface{}) (map[string]string, error) {
+func substituteArgsToMap(tmpl map[string]string, args map[string]any) (map[string]string, error) {
 	res := make(map[string]string)
 	for key, value := range tmpl {
 		var err error

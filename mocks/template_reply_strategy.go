@@ -19,7 +19,7 @@ type templateRequest struct {
 	r *http.Request
 
 	jsonOnce sync.Once
-	jsonData map[string]interface{}
+	jsonData map[string]any
 }
 
 func (tr *templateRequest) Query(key string) string {
@@ -30,7 +30,7 @@ func (tr *templateRequest) Header(key string) string {
 	return tr.r.Header.Get(key)
 }
 
-func (tr *templateRequest) Json() (map[string]interface{}, error) {
+func (tr *templateRequest) Json() (map[string]any, error) {
 	var err error
 	tr.jsonOnce.Do(func() {
 		err = json.NewDecoder(tr.r.Body).Decode(&tr.jsonData)

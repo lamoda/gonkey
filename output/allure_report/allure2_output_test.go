@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 
 	"github.com/lamoda/gonkey/v2/mocks"
 	"github.com/lamoda/gonkey/v2/models"
@@ -63,7 +63,7 @@ func TestDefaultLabelsToApply(t *testing.T) {
 			t.Parallel()
 
 			got := defaultLabelsToApply(tt.presentLabels, tt.defaults)
-			assert.Equal(t, tt.want, got)
+			testutils.Assert(t).Equal(tt.want, got)
 		})
 	}
 }
@@ -133,14 +133,13 @@ func TestGroupErrorsByEndpoint(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
 			result := groupErrorsByEndpoint(tt.errs)
 
-			assert.Len(t, result, len(tt.wantKeys))
-			assert.Equal(t, tt.wantCountByKey, countErrorsByKey(result))
+			testutils.Assert(t).Len(result, len(tt.wantKeys))
+			testutils.Assert(t).Equal(tt.wantCountByKey, countErrorsByKey(result))
 		})
 	}
 }
@@ -174,12 +173,11 @@ func TestFormatConstraintError(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
 			result := formatConstraintError(tt.err)
-			assert.Contains(t, result, tt.wantContains)
+			testutils.Assert(t).Contains(result, tt.wantContains)
 		})
 	}
 }
@@ -242,13 +240,12 @@ func TestCategorizeErrors(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
 			result := categorizeErrors(tt.errs)
 
-			assert.Equal(t, tt.wantCounts, countErrorsByCategory(result))
+			testutils.Assert(t).Equal(tt.wantCounts, countErrorsByCategory(result))
 		})
 	}
 }
@@ -275,8 +272,8 @@ func TestCategorizeErrors_GroupByServiceIdentifier(t *testing.T) {
 	result := categorizeErrors(errs)
 	mockErrors := result[models.ErrorCategoryMock]
 
-	assert.Len(t, mockErrors["service1"], 2, "service1 should have 2 errors")
-	assert.Len(t, mockErrors["service2"], 1, "service2 should have 1 error")
+	testutils.Assert(t).Len(mockErrors["service1"], 2, "service1 should have 2 errors")
+	testutils.Assert(t).Len(mockErrors["service2"], 1, "service2 should have 1 error")
 }
 
 func TestExtractURIFromPath(t *testing.T) {
@@ -365,12 +362,11 @@ func TestExtractURIFromPath(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
 			result := extractURIFromPath(tt.path)
-			assert.Equal(t, tt.want, result)
+			testutils.Assert(t).Equal(tt.want, result)
 		})
 	}
 }

@@ -6,21 +6,20 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 )
 
 func TestNewResult(t *testing.T) {
 	result := NewResult("Test Name", "/tmp")
 
-	assert.NotEmpty(t, result.UUID, "UUID should be generated")
-	assert.Equal(t, "Test Name", result.Name)
-	assert.Equal(t, "Test Name", result.FullName)
-	assert.NotEmpty(t, result.HistoryID, "HistoryID should be generated")
-	assert.Equal(t, StatusUnknown, result.Status)
-	assert.Equal(t, StageRunning, result.Stage)
-	assert.Greater(t, result.Start, int64(0), "Start timestamp should be set")
-	assert.Equal(t, int64(0), result.Stop, "Stop should not be set initially")
+	testutils.Assert(t).NotEmpty(result.UUID, "UUID should be generated")
+	testutils.Assert(t).Equal("Test Name", result.Name)
+	testutils.Assert(t).Equal("Test Name", result.FullName)
+	testutils.Assert(t).NotEmpty(result.HistoryID, "HistoryID should be generated")
+	testutils.Assert(t).Equal(StatusUnknown, result.Status)
+	testutils.Assert(t).Equal(StageRunning, result.Stage)
+	testutils.Assert(t).Greater(result.Start, int64(0), "Start timestamp should be set")
+	testutils.Assert(t).Equal(int64(0), result.Stop, "Stop should not be set initially")
 }
 
 func TestResultFinish(t *testing.T) {
@@ -29,9 +28,9 @@ func TestResultFinish(t *testing.T) {
 
 	result.Finish()
 
-	assert.Greater(t, result.Stop, int64(0), "Stop timestamp should be set")
-	assert.GreaterOrEqual(t, result.Stop, initialStart, "Stop should be >= Start")
-	assert.Equal(t, StageFinished, result.Stage)
+	testutils.Assert(t).Greater(result.Stop, int64(0), "Stop timestamp should be set")
+	testutils.Assert(t).GreaterOrEqual(result.Stop, initialStart, "Stop should be >= Start")
+	testutils.Assert(t).Equal(StageFinished, result.Stage)
 }
 
 func TestResultWithMethods(t *testing.T) {
@@ -45,11 +44,11 @@ func TestResultWithMethods(t *testing.T) {
 		AddLink("User Story", "https://jira.example.com/US-123", LinkTypeIssue).
 		AddParameter("environment", "staging")
 
-	assert.Equal(t, "Test description", result.Description)
-	assert.Equal(t, StatusPassed, result.Status)
-	assert.Len(t, result.Labels, 2)
-	assert.Len(t, result.Links, 1)
-	assert.Len(t, result.Parameters, 1)
+	testutils.Assert(t).Equal("Test description", result.Description)
+	testutils.Assert(t).Equal(StatusPassed, result.Status)
+	testutils.Assert(t).Len(result.Labels, 2)
+	testutils.Assert(t).Len(result.Links, 1)
+	testutils.Assert(t).Len(result.Parameters, 1)
 }
 
 func TestResultAddAttachment(t *testing.T) {
@@ -59,18 +58,18 @@ func TestResultAddAttachment(t *testing.T) {
 	content := "Request body content"
 
 	err := result.AddAttachment("Request", content, MimeTypeTextPlain)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
-	require.Len(t, result.Attachments, 1)
+	testutils.Require(t).Len(result.Attachments, 1)
 	attachment := result.Attachments[0]
-	assert.Equal(t, "Request", attachment.Name)
-	assert.Equal(t, MimeTypeTextPlain, attachment.Type)
-	assert.NotEmpty(t, attachment.Source)
+	testutils.Assert(t).Equal("Request", attachment.Name)
+	testutils.Assert(t).Equal(MimeTypeTextPlain, attachment.Type)
+	testutils.Assert(t).NotEmpty(attachment.Source)
 
 	attachmentPath := filepath.Join(tmpDir, attachment.Source)
 	data, err := os.ReadFile(attachmentPath)
-	require.NoError(t, err)
-	assert.Equal(t, content, string(data))
+	testutils.Require(t).NoError(err)
+	testutils.Assert(t).Equal(content, string(data))
 }
 
 func TestResultSave(t *testing.T) {
@@ -83,24 +82,24 @@ func TestResultSave(t *testing.T) {
 		AddLabel(LabelSeverity, "critical")
 
 	err := result.Save()
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	resultFile := filepath.Join(tmpDir, result.UUID+"-result.json")
-	assert.FileExists(t, resultFile)
+	testutils.Assert(t).FileExists(resultFile)
 
 	data, err := os.ReadFile(resultFile)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	var loaded Result
 	err = json.Unmarshal(data, &loaded)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
-	assert.Equal(t, result.UUID, loaded.UUID)
-	assert.Equal(t, result.Name, loaded.Name)
-	assert.Equal(t, result.Status, loaded.Status)
-	assert.Equal(t, result.Description, loaded.Description)
-	assert.Greater(t, loaded.Stop, int64(0), "Stop should be set after Save")
-	assert.Len(t, loaded.Labels, 1)
+	testutils.Assert(t).Equal(result.UUID, loaded.UUID)
+	testutils.Assert(t).Equal(result.Name, loaded.Name)
+	testutils.Assert(t).Equal(result.Status, loaded.Status)
+	testutils.Assert(t).Equal(result.Description, loaded.Description)
+	testutils.Assert(t).Greater(loaded.Stop, int64(0), "Stop should be set after Save")
+	testutils.Assert(t).Len(loaded.Labels, 1)
 }
 
 func TestResultJSONStructure(t *testing.T) {
@@ -120,27 +119,27 @@ func TestResultJSONStructure(t *testing.T) {
 	result.Finish()
 
 	data, err := json.MarshalIndent(result, "", "  ")
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
-	var jsonMap map[string]interface{}
+	var jsonMap map[string]any
 	err = json.Unmarshal(data, &jsonMap)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	// Allure 2 required fields
-	assert.Contains(t, jsonMap, "uuid")
-	assert.Contains(t, jsonMap, "name")
-	assert.Contains(t, jsonMap, "status")
-	assert.Contains(t, jsonMap, "start")
-	assert.Contains(t, jsonMap, "stop")
-	assert.Contains(t, jsonMap, "labels")
-	assert.Contains(t, jsonMap, "links")
-	assert.Contains(t, jsonMap, "parameters")
-	assert.Contains(t, jsonMap, "attachments")
-	assert.Contains(t, jsonMap, "statusDetails")
+	testutils.Assert(t).Contains(jsonMap, "uuid")
+	testutils.Assert(t).Contains(jsonMap, "name")
+	testutils.Assert(t).Contains(jsonMap, "status")
+	testutils.Assert(t).Contains(jsonMap, "start")
+	testutils.Assert(t).Contains(jsonMap, "stop")
+	testutils.Assert(t).Contains(jsonMap, "labels")
+	testutils.Assert(t).Contains(jsonMap, "links")
+	testutils.Assert(t).Contains(jsonMap, "parameters")
+	testutils.Assert(t).Contains(jsonMap, "attachments")
+	testutils.Assert(t).Contains(jsonMap, "statusDetails")
 
-	statusDetails := jsonMap["statusDetails"].(map[string]interface{})
-	assert.Equal(t, "Assertion failed", statusDetails["message"])
-	assert.Equal(t, "stack trace here", statusDetails["trace"])
+	statusDetails := jsonMap["statusDetails"].(map[string]any)
+	testutils.Assert(t).Equal("Assertion failed", statusDetails["message"])
+	testutils.Assert(t).Equal("stack trace here", statusDetails["trace"])
 }
 
 func TestResultOmitEmptyFields(t *testing.T) {
@@ -149,24 +148,24 @@ func TestResultOmitEmptyFields(t *testing.T) {
 	result.Finish()
 
 	data, err := json.Marshal(result)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
-	var jsonMap map[string]interface{}
+	var jsonMap map[string]any
 	err = json.Unmarshal(data, &jsonMap)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
-	assert.Contains(t, jsonMap, "uuid")
-	assert.Contains(t, jsonMap, "name")
-	assert.Contains(t, jsonMap, "status")
-	assert.Contains(t, jsonMap, "start")
-	assert.Contains(t, jsonMap, "stop")
+	testutils.Assert(t).Contains(jsonMap, "uuid")
+	testutils.Assert(t).Contains(jsonMap, "name")
+	testutils.Assert(t).Contains(jsonMap, "status")
+	testutils.Assert(t).Contains(jsonMap, "start")
+	testutils.Assert(t).Contains(jsonMap, "stop")
 
 	// Empty fields should be omitted
 	_, hasDescription := jsonMap["description"]
-	assert.False(t, hasDescription, "Empty description should be omitted")
+	testutils.Assert(t).False(hasDescription, "Empty description should be omitted")
 
 	_, hasStatusDetails := jsonMap["statusDetails"]
-	assert.False(t, hasStatusDetails, "Nil statusDetails should be omitted")
+	testutils.Assert(t).False(hasStatusDetails, "Nil statusDetails should be omitted")
 }
 
 func TestLabelHelpers(t *testing.T) {
@@ -187,7 +186,7 @@ func TestLabelHelpers(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			label := tt.fn(tt.value)
-			assert.Equal(t, tt.expected, label)
+			testutils.Assert(t).Equal(tt.expected, label)
 		})
 	}
 }
@@ -209,7 +208,7 @@ func TestGetFileExtension(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.mimeType, func(t *testing.T) {
 			ext := getFileExtension(tt.mimeType)
-			assert.Equal(t, tt.expected, ext)
+			testutils.Assert(t).Equal(tt.expected, ext)
 		})
 	}
 }
@@ -218,23 +217,23 @@ func TestGenerateHistoryID(t *testing.T) {
 	// Same name should generate same history ID
 	id1 := generateHistoryID("Test Name")
 	id2 := generateHistoryID("Test Name")
-	assert.Equal(t, id1, id2, "Same name should produce same history ID")
+	testutils.Assert(t).Equal(id1, id2, "Same name should produce same history ID")
 
 	// Different names should generate different history IDs
 	id3 := generateHistoryID("Different Test")
-	assert.NotEqual(t, id1, id3, "Different names should produce different history IDs")
+	testutils.Assert(t).NotEqual(id1, id3, "Different names should produce different history IDs")
 
 	// History ID should be a valid hex string (MD5)
-	assert.Len(t, id1, 32, "MD5 hash should be 32 characters")
+	testutils.Assert(t).Len(id1, 32, "MD5 hash should be 32 characters")
 }
 
 func TestResultWithStatusDetails(t *testing.T) {
 	result := NewResult("Test", "/tmp")
 	result.WithStatusDetails("Error message", "Full stack trace")
 
-	require.NotNil(t, result.StatusDetails)
-	assert.Equal(t, "Error message", result.StatusDetails.Message)
-	assert.Equal(t, "Full stack trace", result.StatusDetails.Trace)
+	testutils.Require(t).NotNil(result.StatusDetails)
+	testutils.Assert(t).Equal("Error message", result.StatusDetails.Message)
+	testutils.Assert(t).Equal("Full stack trace", result.StatusDetails.Trace)
 }
 
 func TestAddLabels(t *testing.T) {
@@ -248,10 +247,10 @@ func TestAddLabels(t *testing.T) {
 
 	result.AddLabels(labels...)
 
-	assert.Len(t, result.Labels, 3)
-	assert.Equal(t, LabelSeverity, result.Labels[0].Name)
-	assert.Equal(t, LabelFeature, result.Labels[1].Name)
-	assert.Equal(t, LabelEpic, result.Labels[2].Name)
+	testutils.Assert(t).Len(result.Labels, 3)
+	testutils.Assert(t).Equal(LabelSeverity, result.Labels[0].Name)
+	testutils.Assert(t).Equal(LabelFeature, result.Labels[1].Name)
+	testutils.Assert(t).Equal(LabelEpic, result.Labels[2].Name)
 }
 
 func TestMultipleAttachments(t *testing.T) {
@@ -259,19 +258,19 @@ func TestMultipleAttachments(t *testing.T) {
 	result := NewResult("Test", tmpDir)
 
 	err := result.AddAttachment("Request", "POST /api/users", MimeTypeTextPlain)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	err = result.AddAttachment("Response", `{"id": 123}`, MimeTypeApplicationJSON)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	err = result.AddAttachment("SQL Query", "SELECT * FROM users", MimeTypeTextPlain)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
-	assert.Len(t, result.Attachments, 3)
+	testutils.Assert(t).Len(result.Attachments, 3)
 
 	for _, attachment := range result.Attachments {
 		attachmentPath := filepath.Join(tmpDir, attachment.Source)
-		assert.FileExists(t, attachmentPath)
+		testutils.Assert(t).FileExists(attachmentPath)
 	}
 }
 
@@ -341,7 +340,7 @@ func TestFormatContentIfJSON(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := formatContentIfJSON(tt.content, tt.mimeType)
-			assert.Equal(t, tt.expected, result)
+			testutils.Assert(t).Equal(tt.expected, result)
 		})
 	}
 }
@@ -353,19 +352,19 @@ func TestAddAttachment_JSONFormatting(t *testing.T) {
 	compactJSON := `{"id":123,"name":"test","data":{"nested":"value"}}`
 
 	err := result.AddAttachment("Response", compactJSON, MimeTypeApplicationJSON)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	attachmentPath := filepath.Join(tmpDir, result.Attachments[0].Source)
 	content, err := os.ReadFile(attachmentPath)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
-	var data interface{}
+	var data any
 	err = json.Unmarshal(content, &data)
-	require.NoError(t, err, "Attachment content should be valid JSON")
+	testutils.Require(t).NoError(err, "Attachment content should be valid JSON")
 
 	contentStr := string(content)
-	assert.Contains(t, contentStr, "\n", "Formatted JSON should contain newlines")
-	assert.Contains(t, contentStr, "  ", "Formatted JSON should contain indentation")
+	testutils.Assert(t).Contains(contentStr, "\n", "Formatted JSON should contain newlines")
+	testutils.Assert(t).Contains(contentStr, "  ", "Formatted JSON should contain indentation")
 }
 
 func TestStepAddAttachment_JSONFormatting(t *testing.T) {
@@ -377,19 +376,19 @@ func TestStepAddAttachment_JSONFormatting(t *testing.T) {
 	compactJSON := `{"status":"ok","items":[1,2,3]}`
 
 	err := step.AddAttachment("Data", compactJSON, MimeTypeApplicationJSON, tmpDir)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	attachmentPath := filepath.Join(tmpDir, step.Attachments[0].Source)
 	content, err := os.ReadFile(attachmentPath)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
-	var data interface{}
+	var data any
 	err = json.Unmarshal(content, &data)
-	require.NoError(t, err, "Attachment content should be valid JSON")
+	testutils.Require(t).NoError(err, "Attachment content should be valid JSON")
 
 	contentStr := string(content)
-	assert.Contains(t, contentStr, "\n", "Formatted JSON should contain newlines")
-	assert.Contains(t, contentStr, "  ", "Formatted JSON should contain indentation")
+	testutils.Assert(t).Contains(contentStr, "\n", "Formatted JSON should contain newlines")
+	testutils.Assert(t).Contains(contentStr, "  ", "Formatted JSON should contain indentation")
 }
 
 func TestAddAttachment_InvalidJSONPreserved(t *testing.T) {
@@ -399,13 +398,13 @@ func TestAddAttachment_InvalidJSONPreserved(t *testing.T) {
 	invalidJSON := `{"invalid": json}`
 
 	err := result.AddAttachment("Invalid Response", invalidJSON, MimeTypeApplicationJSON)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	attachmentPath := filepath.Join(tmpDir, result.Attachments[0].Source)
 	content, err := os.ReadFile(attachmentPath)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
-	assert.Equal(t, invalidJSON, string(content), "Invalid JSON should be preserved unchanged")
+	testutils.Assert(t).Equal(invalidJSON, string(content), "Invalid JSON should be preserved unchanged")
 }
 
 func TestStepAddAttachment_InvalidJSONPreserved(t *testing.T) {
@@ -416,13 +415,13 @@ func TestStepAddAttachment_InvalidJSONPreserved(t *testing.T) {
 	invalidJSON := `{"broken": json content}`
 
 	err := step.AddAttachment("Invalid Data", invalidJSON, MimeTypeApplicationJSON, tmpDir)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	attachmentPath := filepath.Join(tmpDir, step.Attachments[0].Source)
 	content, err := os.ReadFile(attachmentPath)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
-	assert.Equal(t, invalidJSON, string(content), "Invalid JSON should be preserved unchanged")
+	testutils.Assert(t).Equal(invalidJSON, string(content), "Invalid JSON should be preserved unchanged")
 }
 
 func TestAddAttachment_NonJSONMimeTypeNotFormatted(t *testing.T) {
@@ -432,12 +431,12 @@ func TestAddAttachment_NonJSONMimeTypeNotFormatted(t *testing.T) {
 	jsonLikeContent := `{"id":123,"name":"test"}`
 
 	err := result.AddAttachment("Plain Text", jsonLikeContent, MimeTypeTextPlain)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	attachmentPath := filepath.Join(tmpDir, result.Attachments[0].Source)
 	content, err := os.ReadFile(attachmentPath)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
-	assert.Equal(t, jsonLikeContent, string(content), "Non-JSON mime type should not be formatted")
-	assert.NotContains(t, string(content), "\n", "Should not contain newlines")
+	testutils.Assert(t).Equal(jsonLikeContent, string(content), "Non-JSON mime type should not be formatted")
+	testutils.Assert(t).NotContains(string(content), "\n", "Should not contain newlines")
 }

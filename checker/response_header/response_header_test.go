@@ -4,8 +4,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
-
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 	"github.com/lamoda/gonkey/v2/models"
 	"github.com/lamoda/gonkey/v2/testloader/yaml_file"
 )
@@ -37,8 +36,8 @@ func TestCheckShouldMatchSubset(t *testing.T) {
 	checker := NewChecker()
 	errs, err := checker.Check(test, result)
 
-	assert.NoError(t, err, "Check must not result with an error")
-	assert.Empty(t, errs, "Check must succeed")
+	testutils.Assert(t).NoError(err, "Check must not result with an error")
+	testutils.Assert(t).Empty(errs, "Check must succeed")
 }
 
 func TestCheckWhenNotMatchedShouldReturnError(t *testing.T) {
@@ -68,10 +67,10 @@ func TestCheckWhenNotMatchedShouldReturnError(t *testing.T) {
 		return errs[i].Error() < errs[j].Error()
 	})
 
-	assert.NoError(t, err, "Check must not result with an error")
-	assert.Len(t, errs, 2)
+	testutils.Assert(t).NoError(err, "Check must not result with an error")
+	testutils.Assert(t).Len(errs, 2)
 
 	// Verify errors are typed as CheckError
-	assert.Contains(t, errs[0].Error(), "response does not include expected header Content-Type")
-	assert.Contains(t, errs[1].Error(), "response header Accept value does not match expected text/html")
+	testutils.Assert(t).Contains(errs[0].Error(), "response does not include expected header Content-Type")
+	testutils.Assert(t).Contains(errs[1].Error(), "response header Accept value does not match expected text/html")
 }

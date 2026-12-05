@@ -26,7 +26,7 @@ type TestDefinition struct {
 	ComparisonParams         compare.Params            `json:"comparisonParams" yaml:"comparisonParams"`
 	FixtureFiles             []string                  `json:"fixtures" yaml:"fixtures"`
 	FixturesListMultiDb      models.FixturesMultiDb    `json:"fixturesWithDb" yaml:"fixturesWithDb"`
-	MocksDefinition          map[string]interface{}    `json:"mocks" yaml:"mocks"`
+	MocksDefinition          map[string]any            `json:"mocks" yaml:"mocks"`
 	PauseValue               int                       `json:"pause" yaml:"pause"`
 	DbQueryTmpl              string                    `json:"dbQuery" yaml:"dbQuery"`
 	DbResponseTmpl           []string                  `json:"dbResponse" yaml:"dbResponse"`
@@ -37,16 +37,16 @@ type TestDefinition struct {
 }
 
 type CaseData struct {
-	Name                   string                         `json:"name" yaml:"name"`
-	Description            string                         `json:"description" yaml:"description"`
-	RequestArgs            map[string]interface{}         `json:"requestArgs" yaml:"requestArgs"`
-	ResponseArgs           map[int]map[string]interface{} `json:"responseArgs" yaml:"responseArgs"`
-	BeforeScriptArgs       map[string]interface{}         `json:"beforeScriptArgs" yaml:"beforeScriptArgs"`
-	AfterRequestScriptArgs map[string]interface{}         `json:"afterRequestScriptArgs" yaml:"afterRequestScriptArgs"`
-	DbQueryArgs            map[string]interface{}         `json:"dbQueryArgs" yaml:"dbQueryArgs"`
-	DbResponseArgs         map[string]interface{}         `json:"dbResponseArgs" yaml:"dbResponseArgs"`
-	DbResponse             []string                       `json:"dbResponse" yaml:"dbResponse"`
-	Variables              map[string]interface{}         `json:"variables" yaml:"variables"`
+	Name                   string                 `json:"name" yaml:"name"`
+	Description            string                 `json:"description" yaml:"description"`
+	RequestArgs            map[string]any         `json:"requestArgs" yaml:"requestArgs"`
+	ResponseArgs           map[int]map[string]any `json:"responseArgs" yaml:"responseArgs"`
+	BeforeScriptArgs       map[string]any         `json:"beforeScriptArgs" yaml:"beforeScriptArgs"`
+	AfterRequestScriptArgs map[string]any         `json:"afterRequestScriptArgs" yaml:"afterRequestScriptArgs"`
+	DbQueryArgs            map[string]any         `json:"dbQueryArgs" yaml:"dbQueryArgs"`
+	DbResponseArgs         map[string]any         `json:"dbResponseArgs" yaml:"dbResponseArgs"`
+	DbResponse             []string               `json:"dbResponse" yaml:"dbResponse"`
+	Variables              map[string]any         `json:"variables" yaml:"variables"`
 }
 
 type DatabaseCheck struct {
@@ -81,7 +81,7 @@ There can be two types of data in yaml-file:
     <code2>:
     <varName2>: ""
 */
-func (v *VariablesToSet) UnmarshalYAML(unmarshal func(interface{}) error) error {
+func (v *VariablesToSet) UnmarshalYAML(unmarshal func(any) error) error {
 	res := make(map[int]map[string]string)
 
 	// try to unmarshall as plaint text

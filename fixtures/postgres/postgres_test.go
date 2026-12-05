@@ -5,13 +5,14 @@ import (
 	"os"
 	"testing"
 
-	"github.com/stretchr/testify/require"
 	"gopkg.in/DATA-DOG/go-sqlmock.v1"
+
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 )
 
 func TestBuildInsertQuery(t *testing.T) {
 	yml, err := os.ReadFile("../testdata/sql.yaml")
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	expected := "INSERT INTO \"public\".\"table\" AS row (\"field1\", \"field2\", \"field3\", \"field4\", \"field5\") VALUES " +
 		"('value1', 1, default, default, default), " +
@@ -27,20 +28,20 @@ func TestBuildInsertQuery(t *testing.T) {
 
 	l := New(&sql.DB{}, "", false)
 	err = l.loadYml(yml, &ctx)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	query, err := l.buildInsertQuery(&ctx, newTableName("table"), ctx.tables[0].rows)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
-	require.Equal(t, expected, query)
+	testutils.Require(t).Equal(expected, query)
 }
 
 func TestLoadTablesShouldResolveSchema(t *testing.T) {
 	yml, err := os.ReadFile("../testdata/sql_schema.yaml")
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	db, mock, err := sqlmock.New()
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 	defer func() { _ = db.Close() }()
 
 	ctx := loadContext{
@@ -51,7 +52,7 @@ func TestLoadTablesShouldResolveSchema(t *testing.T) {
 	l := New(db, "", true)
 
 	err = l.loadYml(yml, &ctx)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	mock.ExpectBegin()
 
@@ -94,18 +95,18 @@ func TestLoadTablesShouldResolveSchema(t *testing.T) {
 	mock.ExpectCommit()
 
 	err = l.loadTables(&ctx)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	err = mock.ExpectationsWereMet()
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 }
 
 func TestLoadTablesShouldResolveRefs(t *testing.T) {
 	yml, err := os.ReadFile("../testdata/sql_refs.yaml")
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	db, mock, err := sqlmock.New()
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 	defer func() { _ = db.Close() }()
 
 	ctx := loadContext{
@@ -116,7 +117,7 @@ func TestLoadTablesShouldResolveRefs(t *testing.T) {
 	l := New(db, "", true)
 
 	err = l.loadYml(yml, &ctx)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	mock.ExpectBegin()
 
@@ -159,18 +160,18 @@ func TestLoadTablesShouldResolveRefs(t *testing.T) {
 	mock.ExpectCommit()
 
 	err = l.loadTables(&ctx)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	err = mock.ExpectationsWereMet()
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 }
 
 func TestLoadTablesWithDeleteResetShouldUseDelete(t *testing.T) {
 	yml, err := os.ReadFile("../testdata/sql_refs.yaml")
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	db, mock, err := sqlmock.New()
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 	defer func() { _ = db.Close() }()
 
 	ctx := loadContext{
@@ -181,7 +182,7 @@ func TestLoadTablesWithDeleteResetShouldUseDelete(t *testing.T) {
 	l := New(db, "", true, WithDeleteReset())
 
 	err = l.loadYml(yml, &ctx)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	mock.ExpectBegin()
 
@@ -229,18 +230,18 @@ func TestLoadTablesWithDeleteResetShouldUseDelete(t *testing.T) {
 	mock.ExpectCommit()
 
 	err = l.loadTables(&ctx)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	err = mock.ExpectationsWereMet()
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 }
 
 func TestLoadTablesShouldExtendRows(t *testing.T) {
 	yml, err := os.ReadFile("../testdata/sql_extend.yaml")
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	db, mock, err := sqlmock.New()
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 	defer func() { _ = db.Close() }()
 
 	ctx := loadContext{
@@ -251,7 +252,7 @@ func TestLoadTablesShouldExtendRows(t *testing.T) {
 	l := New(db, "", true)
 
 	err = l.loadYml(yml, &ctx)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	mock.ExpectBegin()
 
@@ -296,8 +297,8 @@ func TestLoadTablesShouldExtendRows(t *testing.T) {
 	mock.ExpectCommit()
 
 	err = l.loadTables(&ctx)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	err = mock.ExpectationsWereMet()
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 }

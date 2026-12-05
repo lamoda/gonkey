@@ -7,10 +7,10 @@ import (
 	"strings"
 
 	"github.com/fatih/color"
-	"github.com/kylelemons/godebug/pretty"
 
 	"github.com/lamoda/gonkey/v2/checker"
 	"github.com/lamoda/gonkey/v2/compare"
+	"github.com/lamoda/gonkey/v2/internal/diff"
 	"github.com/lamoda/gonkey/v2/models"
 )
 
@@ -101,10 +101,10 @@ func (c *ResponseDbChecker) check(
 	return errors, nil
 }
 
-func toJSONArray(items []string, qual, testName string) ([]interface{}, error) {
-	itemJSONs := make([]interface{}, 0, len(items))
+func toJSONArray(items []string, qual, testName string) ([]any, error) {
+	itemJSONs := make([]any, 0, len(items))
 	for i, row := range items {
-		var itemJSON interface{}
+		var itemJSON any
 		if err := json.Unmarshal([]byte(row), &itemJSON); err != nil {
 			return nil, fmt.Errorf(
 				"invalid JSON in the %s DB response for test %s:\n row #%d:\n %s\n error:\n%s",
@@ -121,7 +121,7 @@ func toJSONArray(items []string, qual, testName string) ([]interface{}, error) {
 	return itemJSONs, nil
 }
 
-func compareDbResponseLength(expected, actual []string, query interface{}) error {
+func compareDbResponseLength(expected, actual []string, query any) error {
 	var err error
 
 	if len(expected) != len(actual) {
@@ -130,7 +130,7 @@ func compareDbResponseLength(expected, actual []string, query interface{}) error
 			color.CyanString("%v", len(expected)),
 			color.CyanString("%v", len(actual)),
 			color.CyanString("%v", query),
-			color.CyanString("%v", pretty.Compare(expected, actual)),
+			color.CyanString("%v", diff.Slices(expected, actual)),
 		)
 	}
 

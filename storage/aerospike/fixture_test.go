@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/stretchr/testify/require"
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 )
 
 func TestLoaderAerospike_loadYml(t *testing.T) {
@@ -108,7 +108,7 @@ func TestLoaderAerospike_loadYml(t *testing.T) {
 				t.Errorf("LoaderAerospike.loadYml() error = %v", err)
 			}
 
-			require.Equal(t, tt.want, *tt.args.ctx)
+			testutils.Require(t).Equal(tt.want, *tt.args.ctx)
 		})
 	}
 }

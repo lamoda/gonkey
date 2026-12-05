@@ -6,10 +6,11 @@ import (
 	"testing"
 
 	"github.com/fatih/color"
-	"github.com/stretchr/testify/assert"
+
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 )
 
-func makeErrorString(path, msg string, expected, actual interface{}) string {
+func makeErrorString(path, msg string, expected, actual any) string {
 	return fmt.Sprintf(
 		"at path %s %s:\n     expected: %s\n       actual: %s",
 		color.CyanString(path),
@@ -175,7 +176,7 @@ func TestCompareArraysFewErrors(t *testing.T) {
 	array1 := []string{"1", "2", "3"}
 	array2 := []string{"1", "3", "4"}
 	errors := Compare(array1, array2, Params{})
-	assert.Len(t, errors, 2)
+	testutils.Assert(t).Len(errors, 2)
 }
 
 func TestCompareNestedEqualArrays(t *testing.T) {
@@ -220,7 +221,7 @@ func TestCompareArraysWithRegex(t *testing.T) {
 
 func TestCompareArraysWithRegexMixedTypes(t *testing.T) {
 	arrayExpected := []string{"2", "$matchRegexp([0-9]+)"}
-	arrayActual := []interface{}{"2", 123}
+	arrayActual := []any{"2", 123}
 
 	errors := Compare(arrayExpected, arrayActual, Params{})
 	if len(errors) != 0 {
@@ -361,7 +362,7 @@ func TestCompareMapsWithFewErrors(t *testing.T) {
 	array1 := map[string]string{"a": "1", "b": "2", "c": "5"}
 	array2 := map[string]string{"a": "1", "b": "3", "d": "4"}
 	errors := Compare(array1, array2, Params{})
-	assert.Len(t, errors, 2)
+	testutils.Assert(t).Len(errors, 2)
 }
 
 func TestCompareEqualNestedMaps(t *testing.T) {
@@ -405,7 +406,7 @@ func TestCompareNestedMapsWithDifferentValues(t *testing.T) {
 }
 
 func TestCompareEqualJsonScalars(t *testing.T) {
-	var json1, json2 interface{}
+	var json1, json2 any
 	json.Unmarshal([]byte("1"), &json1)
 	json.Unmarshal([]byte("1"), &json2)
 	errors := Compare(json1, json2, Params{})
@@ -419,7 +420,7 @@ func TestCompareEqualJsonScalars(t *testing.T) {
 }
 
 func TestCompareDifferJsonScalars(t *testing.T) {
-	var json1, json2 interface{}
+	var json1, json2 any
 	json.Unmarshal([]byte("1"), &json1)
 	json.Unmarshal([]byte("2"), &json2)
 	errors := Compare(json1, json2, Params{})
@@ -453,7 +454,7 @@ var actualArrayJson = `
 `
 
 func TestCompareEqualArraysWithIgnoreArraysOrdering(t *testing.T) {
-	var json1, json2 interface{}
+	var json1, json2 any
 	json.Unmarshal([]byte(expectedArrayJson), &json1)
 	json.Unmarshal([]byte(actualArrayJson), &json2)
 	errors := Compare(json1, json2, Params{
@@ -469,7 +470,7 @@ func TestCompareEqualArraysWithIgnoreArraysOrdering(t *testing.T) {
 }
 
 func TestCompareEqualComplexJson(t *testing.T) {
-	var json1, json2 interface{}
+	var json1, json2 any
 	json.Unmarshal([]byte(complexJson1), &json1)
 	json.Unmarshal([]byte(complexJson1), &json2) // compare json with same json
 	errors := Compare(json1, json2, Params{})
@@ -483,7 +484,7 @@ func TestCompareEqualComplexJson(t *testing.T) {
 }
 
 func TestCompareDifferComplexJson(t *testing.T) {
-	var json1, json2 interface{}
+	var json1, json2 any
 	json.Unmarshal([]byte(complexJson1), &json1)
 	json.Unmarshal([]byte(complexJson2), &json2)
 	errors := Compare(json1, json2, Params{})

@@ -4,7 +4,7 @@ import (
 	"encoding/xml"
 )
 
-func Parse(rawXML string) (map[string]interface{}, error) {
+func Parse(rawXML string) (map[string]any, error) {
 	var n node
 	if err := xml.Unmarshal([]byte(rawXML), &n); err != nil {
 		return nil, err
@@ -20,8 +20,8 @@ type node struct {
 	Children []node     `xml:",any"`
 }
 
-func buildMap(nodes []node) map[string]interface{} {
-	result := make(map[string]interface{})
+func buildMap(nodes []node) map[string]any {
+	result := make(map[string]any)
 
 	for name, group := range regroupNodesByName(nodes) {
 		if len(group) == 0 {
@@ -38,8 +38,8 @@ func buildMap(nodes []node) map[string]interface{} {
 	return result
 }
 
-func buildArray(nodes []node) []interface{} {
-	arr := make([]interface{}, len(nodes))
+func buildArray(nodes []node) []any {
+	arr := make([]any, len(nodes))
 	for i, n := range nodes {
 		arr[i] = buildNode(n)
 	}
@@ -47,7 +47,7 @@ func buildArray(nodes []node) []interface{} {
 	return arr
 }
 
-func buildNode(n node) interface{} {
+func buildNode(n node) any {
 	hasAttrs := len(n.Attrs) > 0
 	hasChildren := len(n.Children) > 0
 
@@ -59,7 +59,7 @@ func buildNode(n node) interface{} {
 	}
 
 	if hasAttrs {
-		return map[string]interface{}{
+		return map[string]any{
 			"-attrs":  buildAttributes(n.Attrs),
 			"content": n.Content,
 		}
