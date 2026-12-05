@@ -9,9 +9,8 @@ import (
 	"net/http"
 	urlpkg "net/url"
 	"os"
+	"sync"
 	"sync/atomic"
-
-	"golang.org/x/sync/errgroup"
 )
 
 func main() {
@@ -59,32 +58,36 @@ func Do(w http.ResponseWriter, r *http.Request) {
 		return resp.Value, nil
 	}
 
-	var total int64
-	errg := errgroup.Group{}
-	errg.Go(func() error {
-		v, err := doRequest(params1, http.MethodGet, nil)
-		atomic.AddInt64(&total, v)
-		return err
-	})
-	errg.Go(func() error {
-		v, err := doRequest(params2, http.MethodGet, nil)
-		atomic.AddInt64(&total, v)
-		return err
-	})
-	errg.Go(func() error {
-		v, err := doRequest(params3, http.MethodGet, nil)
-		atomic.AddInt64(&total, v)
-		return err
-	})
-	errg.Go(func() error {
-		v, err := doRequest(params4, http.MethodPost, []byte(`{"data":{"value": 10}}`))
-		atomic.AddInt64(&total, v)
-		return err
-	})
-	err := errg.Wait()
-	if err != nil {
+	var (
+		total      int64
+		wg         sync.WaitGroup
+		errMu      sync.Mutex
+		requestErr error
+	)
+
+	startRequest := func(params, method string, reqBody []byte) {
+		wg.Go(func() {
+			v, err := doRequest(params, method, reqBody)
+			atomic.AddInt64(&total, v)
+			if err != nil {
+				errMu.Lock()
+				if requestErr == nil {
+					requestErr = err
+				}
+				errMu.Unlock()
+			}
+		})
+	}
+
+	startRequest(params1, http.MethodGet, nil)
+	startRequest(params2, http.MethodGet, nil)
+	startRequest(params3, http.MethodGet, nil)
+	startRequest(params4, http.MethodPost, []byte(`{"data":{"value": 10}}`))
+	wg.Wait()
+
+	if requestErr != nil {
 		w.WriteHeader(http.StatusInternalServerError)
-		_, _ = io.WriteString(w, err.Error())
+		_, _ = io.WriteString(w, requestErr.Error())
 		return
 	}
 	_, _ = fmt.Fprintf(w, `{"total":%v}`, total)
