@@ -3,7 +3,7 @@ package variables
 import (
 	"fmt"
 
-	"github.com/tidwall/gjson"
+	"github.com/lamoda/gonkey/v2/internal/jsonpath"
 )
 
 func FromResponse(varsToSet map[string]string, body string, isJSON bool) (vars *Variables, err error) {
@@ -28,7 +28,7 @@ func FromResponse(varsToSet map[string]string, body string, isJSON bool) (vars *
 func fromJSON(names, paths []string, body string) (*Variables, error) {
 	vars := New()
 
-	results := gjson.GetMany(body, paths...)
+	results := jsonpath.GetMany([]byte(body), paths...)
 
 	for n, res := range results {
 		if !res.Exists() {

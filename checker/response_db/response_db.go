@@ -6,10 +6,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/fatih/color"
-
 	"github.com/lamoda/gonkey/v2/checker"
 	"github.com/lamoda/gonkey/v2/compare"
+	"github.com/lamoda/gonkey/v2/internal/color"
 	"github.com/lamoda/gonkey/v2/internal/diff"
 	"github.com/lamoda/gonkey/v2/models"
 )

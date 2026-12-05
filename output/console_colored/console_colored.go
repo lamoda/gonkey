@@ -7,8 +7,7 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/fatih/color"
-
+	"github.com/lamoda/gonkey/v2/internal/color"
 	"github.com/lamoda/gonkey/v2/models"
 )
 

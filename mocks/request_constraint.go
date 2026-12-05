@@ -13,9 +13,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/tidwall/gjson"
-
 	"github.com/lamoda/gonkey/v2/compare"
+	"github.com/lamoda/gonkey/v2/internal/jsonpath"
 	"github.com/lamoda/gonkey/v2/xmlparsing"
 )
 
@@ -131,7 +130,7 @@ func (c *bodyJSONFieldMatchesJSONConstraint) Verify(r *http.Request) []error {
 	// write body for future reusing
 	r.Body = io.NopCloser(bytes.NewReader(body))
 
-	value := gjson.Get(string(body), c.path)
+	value := jsonpath.Get(body, c.path)
 	if !value.Exists() {
 		return []error{fmt.Errorf("json field %s does not exist", c.path)}
 	}
