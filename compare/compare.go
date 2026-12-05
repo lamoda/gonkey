@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"regexp"
 
-	"github.com/fatih/color"
+	"github.com/lamoda/gonkey/v2/internal/color"
 )
 
 type Params struct {
@@ -217,7 +217,7 @@ func leafMatchType(expected any) leafsMatchType {
 func makeError(path, msg string, expected, actual any) error {
 	return fmt.Errorf(
 		"at path %s %s:\n     expected: %s\n       actual: %s",
-		color.CyanString(path),
+		color.CyanString("%s", path),
 		msg,
 		color.GreenString("%v", expected),
 		color.RedString("%v", actual),

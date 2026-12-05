@@ -5,15 +5,14 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/fatih/color"
-
+	"github.com/lamoda/gonkey/v2/internal/color"
 	"github.com/lamoda/gonkey/v2/internal/testutils"
 )
 
 func makeErrorString(path, msg string, expected, actual any) string {
 	return fmt.Sprintf(
 		"at path %s %s:\n     expected: %s\n       actual: %s",
-		color.CyanString(path),
+		color.CyanString("%s", path),
 		msg,
 		color.GreenString("%v", expected),
 		color.RedString("%v", actual),
