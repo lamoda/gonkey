@@ -1,6 +1,6 @@
 module github.com/lamoda/gonkey/v2
 
-go 1.25.0
+go 1.26.0
 
 require (
 	github.com/aerospike/aerospike-client-go/v5 v5.11.0
@@ -13,7 +13,7 @@ require (
 	github.com/redis/go-redis/v9 v9.19.0
 	github.com/stretchr/testify v1.11.1
 	github.com/tidwall/gjson v1.18.0
-	golang.org/x/sync v0.20.0
+	golang.org/x/sync v0.25.0
 	gopkg.in/DATA-DOG/go-sqlmock.v1 v1.3.0
 )
 
