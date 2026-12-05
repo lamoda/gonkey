@@ -239,7 +239,7 @@ func execServiceMock(t *testing.T, svc *ServiceMock, body string) []error {
 	return svc.EndRunningContext()
 }
 
-func loadTestDefinition(t *testing.T, rawDef map[string]interface{}) *Definition {
+func loadTestDefinition(t *testing.T, rawDef map[string]any) *Definition {
 	t.Helper()
 
 	def, err := NewLoader(NewNop("service")).loadDefinition("$", rawDef)
@@ -249,20 +249,20 @@ func loadTestDefinition(t *testing.T, rawDef map[string]interface{}) *Definition
 }
 
 func Test_Definition_CapturedVariables_UriVary(t *testing.T) {
-	def := loadTestDefinition(t, map[string]interface{}{
+	def := loadTestDefinition(t, map[string]any{
 		"strategy": "uriVary",
-		"uris": map[string]interface{}{
-			"/users": map[string]interface{}{
+		"uris": map[string]any{
+			"/users": map[string]any{
 				"strategy": "constant",
 				"body":     "ok",
-				"variablesToSet": map[string]interface{}{
+				"variablesToSet": map[string]any{
 					"userId": `{{ .request.Json.id }}`,
 				},
 			},
-			"/orders": map[string]interface{}{
+			"/orders": map[string]any{
 				"strategy": "constant",
 				"body":     "ok",
-				"variablesToSet": map[string]interface{}{
+				"variablesToSet": map[string]any{
 					"orderId": `{{ .request.Json.id }}`,
 				},
 			},
@@ -278,13 +278,13 @@ func Test_Definition_CapturedVariables_UriVary(t *testing.T) {
 }
 
 func Test_Definition_CapturedVariables_MethodVary(t *testing.T) {
-	def := loadTestDefinition(t, map[string]interface{}{
+	def := loadTestDefinition(t, map[string]any{
 		"strategy": "methodVary",
-		"methods": map[string]interface{}{
-			"POST": map[string]interface{}{
+		"methods": map[string]any{
+			"POST": map[string]any{
 				"strategy": "constant",
 				"body":     "ok",
-				"variablesToSet": map[string]interface{}{
+				"variablesToSet": map[string]any{
 					"created": `{{ .request.Json.id }}`,
 				},
 			},
@@ -298,20 +298,20 @@ func Test_Definition_CapturedVariables_MethodVary(t *testing.T) {
 }
 
 func Test_Definition_CapturedVariables_Sequence(t *testing.T) {
-	def := loadTestDefinition(t, map[string]interface{}{
+	def := loadTestDefinition(t, map[string]any{
 		"strategy": "sequence",
-		"sequence": []interface{}{
-			map[string]interface{}{
+		"sequence": []any{
+			map[string]any{
 				"strategy": "constant",
 				"body":     "ok",
-				"variablesToSet": map[string]interface{}{
+				"variablesToSet": map[string]any{
 					"firstCall": `{{ .request.Json.id }}`,
 				},
 			},
-			map[string]interface{}{
+			map[string]any{
 				"strategy": "constant",
 				"body":     "ok",
-				"variablesToSet": map[string]interface{}{
+				"variablesToSet": map[string]any{
 					"secondCall": `{{ .request.Json.id }}`,
 				},
 			},
@@ -327,32 +327,32 @@ func Test_Definition_CapturedVariables_Sequence(t *testing.T) {
 }
 
 func Test_Definition_CapturedVariables_BasedOnRequest(t *testing.T) {
-	def := loadTestDefinition(t, map[string]interface{}{
+	def := loadTestDefinition(t, map[string]any{
 		"strategy": "basedOnRequest",
-		"uris": []interface{}{
-			map[string]interface{}{
+		"uris": []any{
+			map[string]any{
 				"strategy": "constant",
 				"body":     "ok",
-				"requestConstraints": []interface{}{
-					map[string]interface{}{
+				"requestConstraints": []any{
+					map[string]any{
 						"kind":          "queryMatches",
 						"expectedQuery": "kind=user",
 					},
 				},
-				"variablesToSet": map[string]interface{}{
+				"variablesToSet": map[string]any{
 					"userId": `{{ .request.Json.id }}`,
 				},
 			},
-			map[string]interface{}{
+			map[string]any{
 				"strategy": "constant",
 				"body":     "ok",
-				"requestConstraints": []interface{}{
-					map[string]interface{}{
+				"requestConstraints": []any{
+					map[string]any{
 						"kind":          "queryMatches",
 						"expectedQuery": "kind=order",
 					},
 				},
-				"variablesToSet": map[string]interface{}{
+				"variablesToSet": map[string]any{
 					"orderId": `{{ .request.Json.id }}`,
 				},
 			},
@@ -370,18 +370,18 @@ func Test_Definition_CapturedVariables_BasedOnRequest(t *testing.T) {
 func Test_Mocks_CapturedVariables_AggregatesServices(t *testing.T) {
 	m := NewNop("users", "orders")
 	loader := NewLoader(m)
-	err := loader.Load(map[string]interface{}{
-		"users": map[string]interface{}{
+	err := loader.Load(map[string]any{
+		"users": map[string]any{
 			"strategy": "constant",
 			"body":     "ok",
-			"variablesToSet": map[string]interface{}{
+			"variablesToSet": map[string]any{
 				"userId": `{{ .request.Json.id }}`,
 			},
 		},
-		"orders": map[string]interface{}{
+		"orders": map[string]any{
 			"strategy": "constant",
 			"body":     "ok",
-			"variablesToSet": map[string]interface{}{
+			"variablesToSet": map[string]any{
 				"orderId": `{{ .request.Json.id }}`,
 			},
 		},

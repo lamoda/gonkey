@@ -101,10 +101,10 @@ func (c *ResponseDbChecker) check(
 	return errors, nil
 }
 
-func toJSONArray(items []string, qual, testName string) ([]interface{}, error) {
-	itemJSONs := make([]interface{}, 0, len(items))
+func toJSONArray(items []string, qual, testName string) ([]any, error) {
+	itemJSONs := make([]any, 0, len(items))
 	for i, row := range items {
-		var itemJSON interface{}
+		var itemJSON any
 		if err := json.Unmarshal([]byte(row), &itemJSON); err != nil {
 			return nil, fmt.Errorf(
 				"invalid JSON in the %s DB response for test %s:\n row #%d:\n %s\n error:\n%s",
@@ -121,7 +121,7 @@ func toJSONArray(items []string, qual, testName string) ([]interface{}, error) {
 	return itemJSONs, nil
 }
 
-func compareDbResponseLength(expected, actual []string, query interface{}) error {
+func compareDbResponseLength(expected, actual []string, query any) error {
 	var err error
 
 	if len(expected) != len(actual) {

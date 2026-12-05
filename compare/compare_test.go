@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func makeErrorString(path, msg string, expected, actual interface{}) string {
+func makeErrorString(path, msg string, expected, actual any) string {
 	return fmt.Sprintf(
 		"at path %s %s:\n     expected: %s\n       actual: %s",
 		color.CyanString(path),
@@ -220,7 +220,7 @@ func TestCompareArraysWithRegex(t *testing.T) {
 
 func TestCompareArraysWithRegexMixedTypes(t *testing.T) {
 	arrayExpected := []string{"2", "$matchRegexp([0-9]+)"}
-	arrayActual := []interface{}{"2", 123}
+	arrayActual := []any{"2", 123}
 
 	errors := Compare(arrayExpected, arrayActual, Params{})
 	if len(errors) != 0 {
@@ -405,7 +405,7 @@ func TestCompareNestedMapsWithDifferentValues(t *testing.T) {
 }
 
 func TestCompareEqualJsonScalars(t *testing.T) {
-	var json1, json2 interface{}
+	var json1, json2 any
 	json.Unmarshal([]byte("1"), &json1)
 	json.Unmarshal([]byte("1"), &json2)
 	errors := Compare(json1, json2, Params{})
@@ -419,7 +419,7 @@ func TestCompareEqualJsonScalars(t *testing.T) {
 }
 
 func TestCompareDifferJsonScalars(t *testing.T) {
-	var json1, json2 interface{}
+	var json1, json2 any
 	json.Unmarshal([]byte("1"), &json1)
 	json.Unmarshal([]byte("2"), &json2)
 	errors := Compare(json1, json2, Params{})
@@ -453,7 +453,7 @@ var actualArrayJson = `
 `
 
 func TestCompareEqualArraysWithIgnoreArraysOrdering(t *testing.T) {
-	var json1, json2 interface{}
+	var json1, json2 any
 	json.Unmarshal([]byte(expectedArrayJson), &json1)
 	json.Unmarshal([]byte(actualArrayJson), &json2)
 	errors := Compare(json1, json2, Params{
@@ -469,7 +469,7 @@ func TestCompareEqualArraysWithIgnoreArraysOrdering(t *testing.T) {
 }
 
 func TestCompareEqualComplexJson(t *testing.T) {
-	var json1, json2 interface{}
+	var json1, json2 any
 	json.Unmarshal([]byte(complexJson1), &json1)
 	json.Unmarshal([]byte(complexJson1), &json2) // compare json with same json
 	errors := Compare(json1, json2, Params{})
@@ -483,7 +483,7 @@ func TestCompareEqualComplexJson(t *testing.T) {
 }
 
 func TestCompareDifferComplexJson(t *testing.T) {
-	var json1, json2 interface{}
+	var json1, json2 any
 	json.Unmarshal([]byte(complexJson1), &json1)
 	json.Unmarshal([]byte(complexJson2), &json2)
 	errors := Compare(json1, json2, Params{})

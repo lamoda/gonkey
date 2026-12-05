@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -21,7 +23,7 @@ type LoaderPostgres struct {
 	resetWithDelete bool
 }
 
-type row map[string]interface{}
+type row map[string]any
 
 type table []row
 
@@ -174,20 +176,16 @@ func (f *LoaderPostgres) loadYml(data []byte, ctx *loadContext) error {
 		if _, ok := ctx.refsDefinition[name]; ok {
 			return fmt.Errorf("unable to load template %s: duplicating ref name", name)
 		}
-		fields := template.Value.(map[string]interface{})
+		fields := template.Value.(map[string]any)
 		row := make(row, len(fields))
-		for key, field := range fields {
-			row[key] = field
-		}
+		maps.Copy(row, fields)
 		if base, ok := row["$extend"]; ok {
 			base := base.(string)
 			baseRow, err := f.resolveReference(ctx.refsDefinition, base)
 			if err != nil {
 				return err
 			}
-			for k, v := range row {
-				baseRow[k] = v
-			}
+			maps.Copy(baseRow, row)
 			row = baseRow
 		}
 		ctx.refsDefinition[name] = row
@@ -206,17 +204,15 @@ func (f *LoaderPostgres) loadYml(data []byte, ctx *loadContext) error {
 	//    }
 	// }
 	for _, sourceTable := range loadedFixture.Tables {
-		sourceRows, ok := sourceTable.Value.([]interface{})
+		sourceRows, ok := sourceTable.Value.([]any)
 		if !ok {
 			return errors.New("expected array at root level")
 		}
 		rows := make(table, len(sourceRows))
 		for i := range sourceRows {
-			sourceFields := sourceRows[i].(map[string]interface{})
+			sourceFields := sourceRows[i].(map[string]any)
 			fields := make(row, len(sourceFields))
-			for key, value := range sourceFields {
-				fields[key] = value
-			}
+			maps.Copy(fields, sourceFields)
 			rows[i] = fields
 		}
 		lt := loadedTable{
@@ -325,9 +321,7 @@ func (f *LoaderPostgres) loadTable(ctx *loadContext, tx *sql.Tx, t tableName, ro
 		if err != nil {
 			return err
 		}
-		for k, v := range row {
-			baseRow[k] = v
-		}
+		maps.Copy(baseRow, row)
 		rows[i] = baseRow
 	}
 	// build SQL
@@ -362,7 +356,7 @@ func (f *LoaderPostgres) loadTable(ctx *loadContext, tx *sql.Tx, t tableName, ro
 				return err
 			}
 			// decode json
-			values := make(map[string]interface{})
+			values := make(map[string]any)
 			if err := json.Unmarshal([]byte(rowJSON), &values); err != nil {
 				return err
 			}
@@ -524,7 +518,7 @@ func (f *LoaderPostgres) resolveReference(refs rowsDict, refName string) (row, e
 
 // resolveFieldReference finds previously stored reference by name
 // and return value of its field
-func (f *LoaderPostgres) resolveFieldReference(refs rowsDict, ref string) (interface{}, error) {
+func (f *LoaderPostgres) resolveFieldReference(refs rowsDict, ref string) (any, error) {
 	parts := strings.SplitN(ref, ".", 2)
 	if len(parts) < 2 || len(parts[0]) < 2 || len(parts[1]) < 1 {
 		return nil, fmt.Errorf("invalid reference %s, correct form is $refName.field", ref)
@@ -545,18 +539,12 @@ func (f *LoaderPostgres) resolveFieldReference(refs rowsDict, ref string) (inter
 
 // inArray checks whether the needle is present in haystack slice
 func inArray(needle string, haystack []string) bool {
-	for _, e := range haystack {
-		if needle == e {
-			return true
-		}
-	}
-
-	return false
+	return slices.Contains(haystack, needle)
 }
 
 // toDbValue prepares value to be passed in SQL query
 // with respect to its type and converts it to string
-func toDbValue(value interface{}) (string, error) {
+func toDbValue(value any) (string, error) {
 	if value == nil {
 		return "NULL", nil
 	}

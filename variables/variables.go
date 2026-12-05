@@ -1,6 +1,7 @@
 package variables
 
 import (
+	"maps"
 	"regexp"
 
 	"github.com/lamoda/gonkey/v2/models"
@@ -74,9 +75,7 @@ func (vs *Variables) Apply(t models.TestInterface) models.TestInterface {
 
 // Merge adds given variables to set or overrides existed
 func (vs *Variables) Merge(vars *Variables) {
-	for k, v := range vars.variables {
-		vs.variables[k] = v
-	}
+	maps.Copy(vs.variables, vars.variables)
 }
 
 func (vs *Variables) Len() int {
@@ -106,8 +105,8 @@ func (vs *Variables) perform(str string) string {
 	return str
 }
 
-func (vs *Variables) performInterface(value interface{}) {
-	if mapValue, ok := value.(map[string]interface{}); ok {
+func (vs *Variables) performInterface(value any) {
+	if mapValue, ok := value.(map[string]any); ok {
 		for key := range mapValue {
 			if strValue, ok := mapValue[key].(string); ok {
 				mapValue[key] = vs.perform(strValue)
@@ -116,7 +115,7 @@ func (vs *Variables) performInterface(value interface{}) {
 			}
 		}
 	}
-	if arrValue, ok := value.([]interface{}); ok {
+	if arrValue, ok := value.([]any); ok {
 		for idx := range arrValue {
 			if strValue, ok := arrValue[idx].(string); ok {
 				arrValue[idx] = vs.perform(strValue)

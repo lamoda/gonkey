@@ -61,10 +61,9 @@ func (r *Result) AllureStatus() (string, error) {
 		var prevCategory ErrorCategory
 
 		for i, err := range testErrors {
-			var checkErr *CheckError
 			currentCategory := ErrorCategory("")
 
-			if errors.As(err, &checkErr) {
+			if checkErr, ok := errors.AsType[*CheckError](err); ok {
 				currentCategory = checkErr.GetCategory()
 			}
 

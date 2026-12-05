@@ -340,7 +340,7 @@ func formatContentIfJSON(content, mimeType string) string {
 		return content
 	}
 
-	var data interface{}
+	var data any
 	if err := json.Unmarshal([]byte(content), &data); err != nil {
 		// If content is not valid JSON, return as-is
 		return content

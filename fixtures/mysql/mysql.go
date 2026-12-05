@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -23,7 +25,7 @@ type LoaderMysql struct {
 const errNoIDColumnCode = 1054
 const errNoIDColumnMessage = "Unknown column 'id'"
 
-type row map[string]interface{}
+type row map[string]any
 
 type table []row
 
@@ -129,11 +131,9 @@ func (l *LoaderMysql) loadYml(data []byte, ctx *loadContext) error {
 			return fmt.Errorf("unable to load template %s: duplicating ref name", name)
 		}
 
-		fields := template.Value.(map[string]interface{})
+		fields := template.Value.(map[string]any)
 		row := make(row, len(fields))
-		for key, value := range fields {
-			row[key] = value
-		}
+		maps.Copy(row, fields)
 
 		if base, ok := row["$extend"]; ok {
 			base := base.(string)
@@ -141,9 +141,7 @@ func (l *LoaderMysql) loadYml(data []byte, ctx *loadContext) error {
 			if err != nil {
 				return err
 			}
-			for k, v := range row {
-				baseRow[k] = v
-			}
+			maps.Copy(baseRow, row)
 			row = baseRow
 		}
 
@@ -155,17 +153,15 @@ func (l *LoaderMysql) loadYml(data []byte, ctx *loadContext) error {
 	}
 
 	for _, sourceTable := range loadedFixture.Tables {
-		sourceRows, ok := sourceTable.Value.([]interface{})
+		sourceRows, ok := sourceTable.Value.([]any)
 		if !ok {
 			return errors.New("expected array at root level")
 		}
 		rows := make(table, len(sourceRows))
 		for i := range sourceRows {
-			sourceFields := sourceRows[i].(map[string]interface{})
+			sourceFields := sourceRows[i].(map[string]any)
 			fields := make(row, len(sourceFields))
-			for k, v := range sourceFields {
-				fields[k] = v
-			}
+			maps.Copy(fields, sourceFields)
 			rows[i] = fields
 		}
 		lt := loadedTable{
@@ -235,9 +231,7 @@ func (l *LoaderMysql) loadTable(tx *sql.Tx, ctx *loadContext, t string, rows tab
 		if err != nil {
 			return err
 		}
-		for k, v := range row {
-			baseRow[k] = v
-		}
+		maps.Copy(baseRow, row)
 		rows[i] = baseRow
 	}
 
@@ -330,7 +324,7 @@ func fetchRow(rows *sql.Rows) (row, error) {
 
 	rawResult := make([]sql.RawBytes, len(cols))
 
-	dest := make([]interface{}, len(cols))
+	dest := make([]any, len(cols))
 	for i := range rawResult {
 		dest[i] = &rawResult[i]
 	}
@@ -421,7 +415,7 @@ func (l *LoaderMysql) buildInsertQuery(ctx *loadContext, t string, row row) (str
 	), nil
 }
 
-func (l *LoaderMysql) rowInsertValue(ctx *loadContext, val interface{}) (string, error) {
+func (l *LoaderMysql) rowInsertValue(ctx *loadContext, val any) (string, error) {
 	// resolve references
 	if stringValue, ok := val.(string); ok {
 		if strings.HasPrefix(stringValue, "$") {
@@ -483,7 +477,7 @@ func (l *LoaderMysql) resolveReference(refs rowsDict, refName string) (row, erro
 
 // resolveFieldReference finds previously stored reference by name
 // and return value of its field
-func (l *LoaderMysql) resolveFieldReference(refs rowsDict, ref string) (interface{}, error) {
+func (l *LoaderMysql) resolveFieldReference(refs rowsDict, ref string) (any, error) {
 	parts := strings.SplitN(ref, ".", 2)
 	if len(parts) < 2 || len(parts[0]) < 2 || len(parts[1]) < 1 {
 		return nil, fmt.Errorf("invalid reference %s, correct form is $refName.field", ref)
@@ -507,18 +501,12 @@ func (l *LoaderMysql) resolveFieldReference(refs rowsDict, ref string) (interfac
 
 // inArray checks whether the needle is present in haystack slice
 func inArray(needle string, haystack []string) bool {
-	for _, e := range haystack {
-		if needle == e {
-			return true
-		}
-	}
-
-	return false
+	return slices.Contains(haystack, needle)
 }
 
 // toDbValue prepares value to be passed in SQL query
 // with respect to its type and converts it to string
-func toDbValue(value interface{}) (string, error) {
+func toDbValue(value any) (string, error) {
 	if value == nil {
 		return "NULL", nil
 	}
@@ -556,7 +544,7 @@ func quoteLiteral(s string) string {
 	return "'" + s + "'"
 }
 
-func (l *LoaderMysql) printDebug(a ...interface{}) {
+func (l *LoaderMysql) printDebug(a ...any) {
 	if l.debug {
 		fmt.Println(a...)
 	}

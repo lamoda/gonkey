@@ -62,7 +62,7 @@ func getExpectedStatusCodes(responses map[int]string) []int {
 }
 
 func compareJsonBody(t models.TestInterface, expectedBody string, result *models.Result) ([]error, error) {
-	var expected interface{}
+	var expected any
 	if err := json.Unmarshal([]byte(expectedBody), &expected); err != nil {
 		return nil, fmt.Errorf(
 			"invalid JSON in response for test %s (status %d): %s",
@@ -72,7 +72,7 @@ func compareJsonBody(t models.TestInterface, expectedBody string, result *models
 		)
 	}
 
-	var actual interface{}
+	var actual any
 	if err := json.Unmarshal([]byte(result.ResponseBody), &actual); err != nil {
 		return []error{models.NewBodyErrorWithCause(err, "could not parse response")}, nil
 	}

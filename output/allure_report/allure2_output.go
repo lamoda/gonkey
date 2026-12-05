@@ -415,10 +415,8 @@ func categorizeErrors(errs []error) map[models.ErrorCategory]ErrorsByIdentifier 
 	categories := make(map[models.ErrorCategory]ErrorsByIdentifier)
 
 	for _, err := range errs {
-		var checkErr *models.CheckError
-		var mockErr *mocks.Error
 
-		if errors.As(err, &checkErr) {
+		if checkErr, ok := errors.AsType[*models.CheckError](err); ok {
 			category := checkErr.GetCategory()
 			identifier := checkErr.GetIdentifier()
 
@@ -426,7 +424,7 @@ func categorizeErrors(errs []error) map[models.ErrorCategory]ErrorsByIdentifier 
 				categories[category] = make(ErrorsByIdentifier)
 			}
 			categories[category][identifier] = append(categories[category][identifier], err)
-		} else if errors.As(err, &mockErr) {
+		} else if mockErr, ok := errors.AsType[*mocks.Error](err); ok {
 			if categories[models.ErrorCategoryMock] == nil {
 				categories[models.ErrorCategoryMock] = make(ErrorsByIdentifier)
 			}
@@ -466,12 +464,11 @@ func groupErrorsByEndpoint(errs []error) map[string][]error {
 
 	for _, err := range errs {
 		var constraintErr *mocks.RequestConstraintError
-		var callsErr *mocks.CallsMismatchError
 
 		if errors.As(err, &constraintErr) && constraintErr.Endpoint != "" {
 			endpoint := extractURIFromPath(constraintErr.Endpoint)
 			grouped[endpoint] = append(grouped[endpoint], err)
-		} else if errors.As(err, &callsErr) {
+		} else if callsErr, ok := errors.AsType[*mocks.CallsMismatchError](err); ok {
 			endpoint := extractURIFromPath(callsErr.Path)
 			grouped[endpoint] = append(grouped[endpoint], err)
 		} else {
@@ -518,17 +515,15 @@ func extractURIFromPath(path string) string {
 }
 
 func formatConstraintError(err error) string {
-	var constraintErr *mocks.RequestConstraintError
-	var callsErr *mocks.CallsMismatchError
 
-	if errors.As(err, &constraintErr) {
+	if constraintErr, ok := errors.AsType[*mocks.RequestConstraintError](err); ok {
 		kind := reflect.TypeOf(constraintErr.Constraint).String()
 		kind = strings.TrimPrefix(kind, "*mocks.")
 		kind = strings.TrimSuffix(kind, "Constraint")
 		kind = strings.TrimSuffix(kind, "constraint")
 		return fmt.Sprintf("%s: %s", kind, constraintErr.Unwrap().Error())
 	}
-	if errors.As(err, &callsErr) {
+	if callsErr, ok := errors.AsType[*mocks.CallsMismatchError](err); ok {
 		return fmt.Sprintf("calls: expected %d, actual %d", callsErr.Expected, callsErr.Actual)
 	}
 	return err.Error()

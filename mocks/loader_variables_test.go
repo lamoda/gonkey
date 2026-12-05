@@ -10,15 +10,15 @@ import (
 func Test_Loader_LoadDefinition_VariablesToSet(t *testing.T) {
 	tests := []struct {
 		name           string
-		rawDef         map[string]interface{}
+		rawDef         map[string]any
 		wantExtractors map[string]string // name -> fromCall
 	}{
 		{
 			name: "short form",
-			rawDef: map[string]interface{}{
+			rawDef: map[string]any{
 				"strategy": "constant",
 				"body":     "ok",
-				"variablesToSet": map[string]interface{}{
+				"variablesToSet": map[string]any{
 					"userId": `{{ .request.Json.user.id }}`,
 				},
 			},
@@ -26,11 +26,11 @@ func Test_Loader_LoadDefinition_VariablesToSet(t *testing.T) {
 		},
 		{
 			name: "full form with fromCall",
-			rawDef: map[string]interface{}{
+			rawDef: map[string]any{
 				"strategy": "constant",
 				"body":     "ok",
-				"variablesToSet": map[string]interface{}{
-					"userId": map[string]interface{}{
+				"variablesToSet": map[string]any{
+					"userId": map[string]any{
 						"template": `{{ .request.Json.user.id }}`,
 						"fromCall": "first",
 					},
@@ -40,11 +40,11 @@ func Test_Loader_LoadDefinition_VariablesToSet(t *testing.T) {
 		},
 		{
 			name: "full form defaults to last",
-			rawDef: map[string]interface{}{
+			rawDef: map[string]any{
 				"strategy": "constant",
 				"body":     "ok",
-				"variablesToSet": map[string]interface{}{
-					"userId": map[string]interface{}{
+				"variablesToSet": map[string]any{
+					"userId": map[string]any{
 						"template": `{{ .request.Json.user.id }}`,
 					},
 				},
@@ -71,18 +71,18 @@ func Test_Loader_LoadDefinition_VariablesToSet(t *testing.T) {
 func Test_Loader_LoadDefinition_VariablesToSet_Errors(t *testing.T) {
 	tests := []struct {
 		name            string
-		variablesToSet  interface{}
+		variablesToSet  any
 		wantErrContains string
 	}{
 		{
 			name:            "not a map",
-			variablesToSet:  []interface{}{"userId"},
+			variablesToSet:  []any{"userId"},
 			wantErrContains: "`variablesToSet` requires map",
 		},
 		{
 			name: "unknown fromCall",
-			variablesToSet: map[string]interface{}{
-				"userId": map[string]interface{}{
+			variablesToSet: map[string]any{
+				"userId": map[string]any{
 					"template": `{{ .request.Json.user.id }}`,
 					"fromCall": "second",
 				},
@@ -91,8 +91,8 @@ func Test_Loader_LoadDefinition_VariablesToSet_Errors(t *testing.T) {
 		},
 		{
 			name: "full form without template",
-			variablesToSet: map[string]interface{}{
-				"userId": map[string]interface{}{
+			variablesToSet: map[string]any{
+				"userId": map[string]any{
 					"fromCall": "first",
 				},
 			},
@@ -100,8 +100,8 @@ func Test_Loader_LoadDefinition_VariablesToSet_Errors(t *testing.T) {
 		},
 		{
 			name: "full form with unexpected key",
-			variablesToSet: map[string]interface{}{
-				"userId": map[string]interface{}{
+			variablesToSet: map[string]any{
+				"userId": map[string]any{
 					"template": `{{ .request.Json.user.id }}`,
 					"calls":    1,
 				},
@@ -110,14 +110,14 @@ func Test_Loader_LoadDefinition_VariablesToSet_Errors(t *testing.T) {
 		},
 		{
 			name: "malformed template",
-			variablesToSet: map[string]interface{}{
+			variablesToSet: map[string]any{
 				"userId": `{{ .request.Json.user.id `,
 			},
 			wantErrContains: "template",
 		},
 		{
 			name: "value is neither string nor map",
-			variablesToSet: map[string]interface{}{
+			variablesToSet: map[string]any{
 				"userId": 42,
 			},
 			wantErrContains: "userId",
@@ -126,7 +126,7 @@ func Test_Loader_LoadDefinition_VariablesToSet_Errors(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			loader := NewLoader(NewNop("service"))
-			rawDef := map[string]interface{}{
+			rawDef := map[string]any{
 				"strategy":       "constant",
 				"body":           "ok",
 				"variablesToSet": tt.variablesToSet,

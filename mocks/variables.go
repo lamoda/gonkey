@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"text/template"
 )
@@ -118,7 +119,5 @@ func (d *Definition) CapturedVariables() map[string]string {
 }
 
 func mergeVariables(dst, src map[string]string) {
-	for name, value := range src {
-		dst[name] = value
-	}
+	maps.Copy(dst, src)
 }

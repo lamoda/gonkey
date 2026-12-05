@@ -19,7 +19,7 @@ type mockInfo struct {
 }
 
 // extractMockInfo extracts structured information about mock services
-func extractMocksInfo(mocks map[string]interface{}) []mockInfo {
+func extractMocksInfo(mocks map[string]any) []mockInfo {
 	if len(mocks) == 0 {
 		return nil
 	}
@@ -30,7 +30,7 @@ func extractMocksInfo(mocks map[string]interface{}) []mockInfo {
 			ServiceName: serviceName,
 		}
 
-		defMap, ok := def.(map[interface{}]interface{})
+		defMap, ok := def.(map[any]any)
 		if !ok {
 			info.Strategy = "unknown"
 			infos = append(infos, info)
@@ -44,7 +44,7 @@ func extractMocksInfo(mocks map[string]interface{}) []mockInfo {
 				info.EndpointCount = len(info.Endpoints)
 
 				if strategyStr == "sequence" {
-					if seq, ok := defMap["sequence"].([]interface{}); ok {
+					if seq, ok := defMap["sequence"].([]any); ok {
 						info.StepsCount = len(seq)
 					}
 				}
@@ -62,7 +62,7 @@ func extractMocksInfo(mocks map[string]interface{}) []mockInfo {
 }
 
 // extractEndpoints extracts endpoint information based on strategy
-func extractEndpoints(strategy string, def map[interface{}]interface{}) []string {
+func extractEndpoints(strategy string, def map[any]any) []string {
 	var endpoints []string
 
 	switch strategy {
@@ -79,7 +79,7 @@ func extractEndpoints(strategy string, def map[interface{}]interface{}) []string
 		}
 
 	case "uriVary":
-		if uris, ok := def["uris"].(map[interface{}]interface{}); ok {
+		if uris, ok := def["uris"].(map[any]any); ok {
 			for uri := range uris {
 				if uriStr, ok := uri.(string); ok {
 					endpoints = append(endpoints, uriStr)
@@ -89,7 +89,7 @@ func extractEndpoints(strategy string, def map[interface{}]interface{}) []string
 		}
 
 	case "methodVary":
-		if methods, ok := def["methods"].(map[interface{}]interface{}); ok {
+		if methods, ok := def["methods"].(map[any]any); ok {
 			for method := range methods {
 				if methodStr, ok := method.(string); ok {
 					endpoints = append(endpoints, methodStr)
@@ -99,14 +99,14 @@ func extractEndpoints(strategy string, def map[interface{}]interface{}) []string
 		}
 
 	case "basedOnRequest":
-		if uris, ok := def["uris"].([]interface{}); ok {
+		if uris, ok := def["uris"].([]any); ok {
 			for i := range uris {
 				endpoints = append(endpoints, fmt.Sprintf("case %d", i))
 			}
 		}
 
 	case "sequence":
-		if seq, ok := def["sequence"].([]interface{}); ok {
+		if seq, ok := def["sequence"].([]any); ok {
 			for i := range seq {
 				endpoints = append(endpoints, fmt.Sprintf("step %d", i))
 			}

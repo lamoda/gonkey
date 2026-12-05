@@ -48,14 +48,14 @@ func NewStatusCodeError(expected, actual int) error {
 	}
 }
 
-func NewBodyError(msg string, args ...interface{}) error {
+func NewBodyError(msg string, args ...any) error {
 	return &CheckError{
 		Category: ErrorCategoryResponseBody,
 		Message:  fmt.Sprintf(msg, args...),
 	}
 }
 
-func NewBodyErrorWithCause(err error, msg string, args ...interface{}) error {
+func NewBodyErrorWithCause(err error, msg string, args ...any) error {
 	return &CheckError{
 		Category: ErrorCategoryResponseBody,
 		Message:  fmt.Sprintf(msg, args...),
@@ -63,21 +63,21 @@ func NewBodyErrorWithCause(err error, msg string, args ...interface{}) error {
 	}
 }
 
-func NewHeaderError(msg string, args ...interface{}) error {
+func NewHeaderError(msg string, args ...any) error {
 	return &CheckError{
 		Category: ErrorCategoryResponseHeader,
 		Message:  fmt.Sprintf(msg, args...),
 	}
 }
 
-func NewDatabaseError(msg string, args ...interface{}) error {
+func NewDatabaseError(msg string, args ...any) error {
 	return &CheckError{
 		Category: ErrorCategoryDatabase,
 		Message:  fmt.Sprintf(msg, args...),
 	}
 }
 
-func NewDatabaseErrorWithCause(err error, msg string, args ...interface{}) error {
+func NewDatabaseErrorWithCause(err error, msg string, args ...any) error {
 	return &CheckError{
 		Category: ErrorCategoryDatabase,
 		Message:  fmt.Sprintf(msg, args...),
@@ -85,7 +85,7 @@ func NewDatabaseErrorWithCause(err error, msg string, args ...interface{}) error
 	}
 }
 
-func NewDatabaseErrorWithIdentifier(queryIndex int, msg string, args ...interface{}) error {
+func NewDatabaseErrorWithIdentifier(queryIndex int, msg string, args ...any) error {
 	return &CheckError{
 		Category:   ErrorCategoryDatabase,
 		Identifier: fmt.Sprintf("%d", queryIndex),
@@ -93,14 +93,14 @@ func NewDatabaseErrorWithIdentifier(queryIndex int, msg string, args ...interfac
 	}
 }
 
-func NewMockError(msg string, args ...interface{}) error {
+func NewMockError(msg string, args ...any) error {
 	return &CheckError{
 		Category: ErrorCategoryMock,
 		Message:  fmt.Sprintf(msg, args...),
 	}
 }
 
-func NewMockErrorWithService(serviceName, msg string, args ...interface{}) error {
+func NewMockErrorWithService(serviceName, msg string, args ...any) error {
 	return &CheckError{
 		Category:   ErrorCategoryMock,
 		Identifier: serviceName,

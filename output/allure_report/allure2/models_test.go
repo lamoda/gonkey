@@ -122,7 +122,7 @@ func TestResultJSONStructure(t *testing.T) {
 	data, err := json.MarshalIndent(result, "", "  ")
 	require.NoError(t, err)
 
-	var jsonMap map[string]interface{}
+	var jsonMap map[string]any
 	err = json.Unmarshal(data, &jsonMap)
 	require.NoError(t, err)
 
@@ -138,7 +138,7 @@ func TestResultJSONStructure(t *testing.T) {
 	assert.Contains(t, jsonMap, "attachments")
 	assert.Contains(t, jsonMap, "statusDetails")
 
-	statusDetails := jsonMap["statusDetails"].(map[string]interface{})
+	statusDetails := jsonMap["statusDetails"].(map[string]any)
 	assert.Equal(t, "Assertion failed", statusDetails["message"])
 	assert.Equal(t, "stack trace here", statusDetails["trace"])
 }
@@ -151,7 +151,7 @@ func TestResultOmitEmptyFields(t *testing.T) {
 	data, err := json.Marshal(result)
 	require.NoError(t, err)
 
-	var jsonMap map[string]interface{}
+	var jsonMap map[string]any
 	err = json.Unmarshal(data, &jsonMap)
 	require.NoError(t, err)
 
@@ -359,7 +359,7 @@ func TestAddAttachment_JSONFormatting(t *testing.T) {
 	content, err := os.ReadFile(attachmentPath)
 	require.NoError(t, err)
 
-	var data interface{}
+	var data any
 	err = json.Unmarshal(content, &data)
 	require.NoError(t, err, "Attachment content should be valid JSON")
 
@@ -383,7 +383,7 @@ func TestStepAddAttachment_JSONFormatting(t *testing.T) {
 	content, err := os.ReadFile(attachmentPath)
 	require.NoError(t, err)
 
-	var data interface{}
+	var data any
 	err = json.Unmarshal(content, &data)
 	require.NoError(t, err, "Attachment content should be valid JSON")
 

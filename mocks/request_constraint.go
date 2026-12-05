@@ -30,7 +30,7 @@ func (c *nopConstraint) Verify(r *http.Request) []error {
 }
 
 type bodyMatchesXMLConstraint struct {
-	expectedBody  interface{}
+	expectedBody  any
 	compareParams compare.Params
 }
 
@@ -67,12 +67,12 @@ func (c *bodyMatchesXMLConstraint) Verify(r *http.Request) []error {
 }
 
 type bodyMatchesJSONConstraint struct {
-	expectedBody  interface{}
+	expectedBody  any
 	compareParams compare.Params
 }
 
 func newBodyMatchesJSONConstraint(expected string, params compare.Params) (verifier, error) {
-	var expectedBody interface{}
+	var expectedBody any
 	err := json.Unmarshal([]byte(expected), &expectedBody)
 	if err != nil {
 		return nil, err
@@ -94,7 +94,7 @@ func (c *bodyMatchesJSONConstraint) Verify(r *http.Request) []error {
 	if len(body) == 0 {
 		return []error{errors.New("request is empty")}
 	}
-	var actual interface{}
+	var actual any
 	err = json.Unmarshal(body, &actual)
 	if err != nil {
 		return []error{err}
@@ -104,12 +104,12 @@ func (c *bodyMatchesJSONConstraint) Verify(r *http.Request) []error {
 
 type bodyJSONFieldMatchesJSONConstraint struct {
 	path          string
-	expected      interface{}
+	expected      any
 	compareParams compare.Params
 }
 
 func newBodyJSONFieldMatchesJSONConstraint(path, expected string, params compare.Params) (verifier, error) {
-	var v interface{}
+	var v any
 	err := json.Unmarshal([]byte(expected), &v)
 	if err != nil {
 		return nil, err
@@ -139,7 +139,7 @@ func (c *bodyJSONFieldMatchesJSONConstraint) Verify(r *http.Request) []error {
 		return []error{fmt.Errorf("json field %s is empty", c.path)}
 	}
 
-	var actual interface{}
+	var actual any
 	err = json.Unmarshal([]byte(value.String()), &actual)
 	if err != nil {
 		return []error{err}

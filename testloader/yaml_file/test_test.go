@@ -24,10 +24,10 @@ func TestNewTestWithCases(t *testing.T) {
 		},
 		Cases: []CaseData{
 			{
-				RequestArgs: map[string]interface{}{
+				RequestArgs: map[string]any{
 					"hello": `"world"`,
 				},
-				ResponseArgs: map[int]map[string]interface{}{
+				ResponseArgs: map[int]map[string]any{
 					200: {
 						"hello": "world",
 					},
@@ -37,10 +37,10 @@ func TestNewTestWithCases(t *testing.T) {
 				},
 			},
 			{
-				RequestArgs: map[string]interface{}{
+				RequestArgs: map[string]any{
 					"hello": `"world2"`,
 				},
-				ResponseArgs: map[int]map[string]interface{}{
+				ResponseArgs: map[int]map[string]any{
 					200: {
 						"hello": "world2",
 					},

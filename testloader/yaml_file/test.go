@@ -109,7 +109,7 @@ func (t *Test) FixturesMultiDb() models.FixturesMultiDb {
 	return t.FixturesListMultiDb
 }
 
-func (t *Test) ServiceMocks() map[string]interface{} {
+func (t *Test) ServiceMocks() map[string]any {
 	return t.MocksDefinition
 }
 
