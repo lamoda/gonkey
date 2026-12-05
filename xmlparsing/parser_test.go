@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 )
 
 type parseTestCase struct {
@@ -15,9 +15,9 @@ type parseTestCase struct {
 
 func (tc *parseTestCase) runTest(t *testing.T) {
 	data, err := Parse(tc.rawXml)
-	if assert.NoError(t, err) {
+	if testutils.Assert(t).NoError(err) {
 		j, _ := json.Marshal(data)
-		assert.JSONEq(t, tc.expectedJson, string(j))
+		testutils.Assert(t).JSONEq(tc.expectedJson, string(j))
 	}
 }
 

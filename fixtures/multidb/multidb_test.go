@@ -6,12 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stretchr/testify/require"
 	"gopkg.in/DATA-DOG/go-sqlmock.v1"
 
 	"github.com/lamoda/gonkey/v2/fixtures"
 	"github.com/lamoda/gonkey/v2/fixtures/mysql"
 	"github.com/lamoda/gonkey/v2/fixtures/postgres"
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 	"github.com/lamoda/gonkey/v2/models"
 )
 
@@ -40,11 +40,11 @@ func TestMultiDBLoader(t *testing.T) {
 	}
 
 	mysqlDb, mysqlMock, err := sqlmock.New()
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 	defer func() { _ = mysqlDb.Close() }()
 
 	pgDb, pgMock, err := sqlmock.New()
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 	defer func() { _ = pgDb.Close() }()
 
 	l := New(map[string]fixtures.Loader{

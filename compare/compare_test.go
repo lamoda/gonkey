@@ -6,7 +6,8 @@ import (
 	"testing"
 
 	"github.com/fatih/color"
-	"github.com/stretchr/testify/assert"
+
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 )
 
 func makeErrorString(path, msg string, expected, actual any) string {
@@ -175,7 +176,7 @@ func TestCompareArraysFewErrors(t *testing.T) {
 	array1 := []string{"1", "2", "3"}
 	array2 := []string{"1", "3", "4"}
 	errors := Compare(array1, array2, Params{})
-	assert.Len(t, errors, 2)
+	testutils.Assert(t).Len(errors, 2)
 }
 
 func TestCompareNestedEqualArrays(t *testing.T) {
@@ -361,7 +362,7 @@ func TestCompareMapsWithFewErrors(t *testing.T) {
 	array1 := map[string]string{"a": "1", "b": "2", "c": "5"}
 	array2 := map[string]string{"a": "1", "b": "3", "d": "4"}
 	errors := Compare(array1, array2, Params{})
-	assert.Len(t, errors, 2)
+	testutils.Assert(t).Len(errors, 2)
 }
 
 func TestCompareEqualNestedMaps(t *testing.T) {

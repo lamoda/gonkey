@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/stretchr/testify/require"
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 )
 
 func TestMultipartFormData(t *testing.T) {
@@ -31,7 +31,7 @@ type multipartResponse struct {
 func testServerMultipartFormData(t *testing.T) *httptest.Server {
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
-		require.NoError(t, err)
+		testutils.Require(t).NoError(err)
 		r.Body = io.NopCloser(bytes.NewReader(body))
 
 		resp := multipartResponse{
@@ -40,12 +40,12 @@ func testServerMultipartFormData(t *testing.T) *httptest.Server {
 		}
 
 		respData, err := json.Marshal(resp)
-		require.NoError(t, err)
+		testutils.Require(t).NoError(err)
 
 		w.Header().Set("Content-Type", "application/json")
 
 		_, err = w.Write(respData)
-		require.NoError(t, err)
+		testutils.Require(t).NoError(err)
 
 	}))
 }

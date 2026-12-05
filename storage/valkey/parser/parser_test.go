@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/assert"
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 )
 
 func TestRedisFixtureParser_Load(t *testing.T) {
@@ -711,8 +711,8 @@ func TestRedisFixtureParser_Load(t *testing.T) {
 				t.Errorf("ParseFiles - unexpected error: %s", err)
 				return
 			}
-			assert.Equal(t, test.want.fixtures, fixtures)
-			assert.Equal(t, test.want.ctx, ctx)
+			testutils.Assert(t).Equal(test.want.fixtures, fixtures)
+			testutils.Assert(t).Equal(test.want.ctx, ctx)
 		})
 	}
 }

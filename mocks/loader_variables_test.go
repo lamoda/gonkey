@@ -3,8 +3,7 @@ package mocks
 import (
 	"testing"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 )
 
 func Test_Loader_LoadDefinition_VariablesToSet(t *testing.T) {
@@ -58,12 +57,12 @@ func Test_Loader_LoadDefinition_VariablesToSet(t *testing.T) {
 
 			def, err := loader.loadDefinition("$", tt.rawDef)
 
-			require.NoError(t, err)
+			testutils.Require(t).NoError(err)
 			got := map[string]string{}
 			for _, e := range def.variablesToSet {
 				got[e.name] = e.fromCall
 			}
-			assert.Equal(t, tt.wantExtractors, got)
+			testutils.Assert(t).Equal(tt.wantExtractors, got)
 		})
 	}
 }
@@ -134,8 +133,8 @@ func Test_Loader_LoadDefinition_VariablesToSet_Errors(t *testing.T) {
 
 			_, err := loader.loadDefinition("$", rawDef)
 
-			require.Error(t, err)
-			assert.Contains(t, err.Error(), tt.wantErrContains)
+			testutils.Require(t).Error(err)
+			testutils.Assert(t).Contains(err.Error(), tt.wantErrContains)
 		})
 	}
 }

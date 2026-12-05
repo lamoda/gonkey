@@ -8,15 +8,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	"gopkg.in/DATA-DOG/go-sqlmock.v1"
+
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 )
 
 func TestBuildInsertQuery(t *testing.T) {
 
 	ymlFile, err := os.ReadFile("../testdata/sql.yaml")
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	expected := []string{
 		"INSERT INTO `table` (`field1`, `field2`) VALUES ('value1', 1)",
@@ -32,21 +32,19 @@ func TestBuildInsertQuery(t *testing.T) {
 
 	l := New(&sql.DB{}, "", false)
 
-	require.NoError(t,
-		l.loadYml(ymlFile, &ctx),
-	)
+	testutils.Require(t).NoError(l.loadYml(ymlFile, &ctx))
 
 	for i, row := range ctx.tables[0].rows {
 		query, err := l.buildInsertQuery(&ctx, "table", row)
-		require.NoError(t, err)
+		testutils.Require(t).NoError(err)
 
-		assert.Equal(t, expected[i], query)
+		testutils.Assert(t).Equal(expected[i], query)
 	}
 }
 
 func TestLoadTablesShouldResolveRefs(t *testing.T) {
 	yml, err := os.ReadFile("../testdata/sql_refs.yaml")
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	db, mock, err := sqlmock.New()
 	if err != nil {
@@ -112,7 +110,7 @@ func TestLoadTablesShouldResolveRefs(t *testing.T) {
 
 func TestLoadTablesShouldExtendRows(t *testing.T) {
 	yml, err := os.ReadFile("../testdata/sql_extend.yaml")
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	db, mock, err := sqlmock.New()
 	if err != nil {

@@ -3,7 +3,7 @@ package allure_report
 import (
 	"testing"
 
-	"github.com/stretchr/testify/assert"
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 )
 
 func TestFormatMockBrief(t *testing.T) {
@@ -92,7 +92,7 @@ func TestFormatMockBrief(t *testing.T) {
 			t.Parallel()
 
 			got := formatMockBrief(tt.info)
-			assert.Equal(t, tt.want, got)
+			testutils.Assert(t).Equal(tt.want, got)
 		})
 	}
 }
@@ -201,7 +201,7 @@ func TestExtractMocksInfo(t *testing.T) {
 			t.Parallel()
 
 			got := extractMocksInfo(tt.mocks)
-			assert.Equal(t, tt.want, got)
+			testutils.Assert(t).Equal(tt.want, got)
 		})
 	}
 }
@@ -275,7 +275,7 @@ func TestExtractEndpoints(t *testing.T) {
 			t.Parallel()
 
 			got := extractEndpoints(tt.strategy, tt.def)
-			assert.Equal(t, tt.want, got)
+			testutils.Assert(t).Equal(tt.want, got)
 		})
 	}
 }

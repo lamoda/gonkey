@@ -5,9 +5,8 @@ go 1.27
 require (
 	github.com/aerospike/aerospike-client-go/v5 v5.11.0
 	github.com/goccy/go-yaml v1.19.2
+	github.com/lamoda/gonkey/v2 v2.0.0
 )
-
-require github.com/stretchr/testify v1.12.1
 
 require (
 	github.com/yuin/gopher-lua v1.1.2 // indirect

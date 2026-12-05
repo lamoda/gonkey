@@ -4,8 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 
 	"github.com/lamoda/gonkey/v2/models"
 )
@@ -46,10 +45,10 @@ func TestError_Unwrap(t *testing.T) {
 			}
 
 			var checkErr *models.CheckError
-			require.True(t, errors.As(wrappedErr, &checkErr), "errors.As should extract CheckError from mocks.Error")
+			testutils.Require(t).True(errors.As(wrappedErr, &checkErr), "errors.As should extract CheckError from mocks.Error")
 
-			assert.Equal(t, tt.wantCategory, checkErr.GetCategory())
-			assert.Equal(t, tt.wantIdentifier, checkErr.GetIdentifier())
+			testutils.Assert(t).Equal(tt.wantCategory, checkErr.GetCategory())
+			testutils.Assert(t).Equal(tt.wantIdentifier, checkErr.GetIdentifier())
 		})
 	}
 }
@@ -86,10 +85,10 @@ func TestRequestConstraintError_Unwrap(t *testing.T) {
 			}
 
 			var checkErr *models.CheckError
-			require.True(t, errors.As(wrappedErr, &checkErr), "errors.As should extract CheckError from RequestConstraintError")
+			testutils.Require(t).True(errors.As(wrappedErr, &checkErr), "errors.As should extract CheckError from RequestConstraintError")
 
-			assert.Equal(t, tt.wantCategory, checkErr.GetCategory())
-			assert.Equal(t, tt.wantIdentifier, checkErr.GetIdentifier())
+			testutils.Assert(t).Equal(tt.wantCategory, checkErr.GetCategory())
+			testutils.Assert(t).Equal(tt.wantIdentifier, checkErr.GetIdentifier())
 		})
 	}
 }
@@ -109,8 +108,8 @@ func TestError_UnwrapChain(t *testing.T) {
 	}
 
 	var extractedErr *models.CheckError
-	require.True(t, errors.As(constraintErr, &extractedErr), "errors.As should extract CheckError from deeply wrapped error")
+	testutils.Require(t).True(errors.As(constraintErr, &extractedErr), "errors.As should extract CheckError from deeply wrapped error")
 
-	assert.Equal(t, models.ErrorCategoryMock, extractedErr.GetCategory())
-	assert.Equal(t, "my-service", extractedErr.GetIdentifier())
+	testutils.Assert(t).Equal(models.ErrorCategoryMock, extractedErr.GetCategory())
+	testutils.Assert(t).Equal("my-service", extractedErr.GetIdentifier())
 }

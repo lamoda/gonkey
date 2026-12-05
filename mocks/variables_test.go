@@ -6,8 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 
 	"github.com/lamoda/gonkey/v2/compare"
 )
@@ -66,7 +65,7 @@ func Test_Definition_CaptureVariables(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ext, err := newVariableExtractor(tt.varName, tt.template, "")
-			require.NoError(t, err)
+			testutils.Require(t).NoError(err)
 
 			def := NewDefinition("$", nil, NewConstantReplyWithCode([]byte("ok"), 200, nil), CallsNoConstraint)
 			def.variablesToSet = []*variableExtractor{ext}
@@ -81,8 +80,8 @@ func Test_Definition_CaptureVariables(t *testing.T) {
 
 			errs := def.Execute(w, r)
 
-			require.Empty(t, errs)
-			assert.Equal(t, tt.want, def.CapturedVariables())
+			testutils.Require(t).Empty(errs)
+			testutils.Assert(t).Equal(tt.want, def.CapturedVariables())
 		})
 	}
 }
@@ -112,17 +111,17 @@ func Test_Definition_CaptureVariables_FromCall(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ext, err := newVariableExtractor("val", `{{ .request.Json.val }}`, tt.fromCall)
-			require.NoError(t, err)
+			testutils.Require(t).NoError(err)
 
 			def := NewDefinition("$", nil, NewConstantReplyWithCode([]byte("ok"), 200, nil), CallsNoConstraint)
 			def.variablesToSet = []*variableExtractor{ext}
 
 			errs := execDefinition(t, def, "POST", "/", `{"val": "first"}`)
-			require.Empty(t, errs)
+			testutils.Require(t).Empty(errs)
 			errs = execDefinition(t, def, "POST", "/", `{"val": "second"}`)
-			require.Empty(t, errs)
+			testutils.Require(t).Empty(errs)
 
-			assert.Equal(t, map[string]string{"val": tt.want}, def.CapturedVariables())
+			testutils.Assert(t).Equal(map[string]string{"val": tt.want}, def.CapturedVariables())
 		})
 	}
 }
@@ -152,50 +151,50 @@ func Test_newVariableExtractor_Errors(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := newVariableExtractor("val", tt.template, tt.fromCall)
-			assert.Error(t, err)
+			testutils.Assert(t).Error(err)
 		})
 	}
 }
 
 func Test_Definition_CaptureVariables_MissingJSONFieldFails(t *testing.T) {
 	ext, err := newVariableExtractor("val", `{{ .request.Json.missing }}`, "")
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	def := NewDefinition("$", nil, NewConstantReplyWithCode([]byte("ok"), 200, nil), CallsNoConstraint)
 	def.variablesToSet = []*variableExtractor{ext}
 
 	errs := execDefinition(t, def, "POST", "/", `{"val": "first"}`)
 
-	require.Len(t, errs, 1)
-	assert.Contains(t, errs[0].Error(), "val")
-	assert.Empty(t, def.CapturedVariables())
+	testutils.Require(t).Len(errs, 1)
+	testutils.Assert(t).Contains(errs[0].Error(), "val")
+	testutils.Assert(t).Empty(def.CapturedVariables())
 }
 
 func Test_Definition_CaptureVariables_SkippedWhenConstraintsFail(t *testing.T) {
 	constraint, err := newBodyMatchesJSONConstraint(`{"expected": "body"}`, defaultCompareParams())
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	ext, err := newVariableExtractor("val", `{{ .request.Json.val }}`, "")
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	def := NewDefinition("$", []verifier{constraint}, NewConstantReplyWithCode([]byte("ok"), 200, nil), CallsNoConstraint)
 	def.variablesToSet = []*variableExtractor{ext}
 
 	errs := execDefinition(t, def, "POST", "/", `{"val": "first"}`)
 
-	require.NotEmpty(t, errs)
-	assert.Empty(t, def.CapturedVariables())
+	testutils.Require(t).NotEmpty(errs)
+	testutils.Assert(t).Empty(def.CapturedVariables())
 }
 
 func Test_Definition_CaptureVariables_BodyStaysReadableForConstraintsAndTemplate(t *testing.T) {
 	constraint, err := newBodyMatchesJSONConstraint(`{"val": "first"}`, defaultCompareParams())
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	replyStrategy, err := newTemplateReply(`{"echo": "{{ .request.Json.val }}"}`, 200, nil)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	ext, err := newVariableExtractor("val", `{{ .request.Json.val }}`, "")
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	def := NewDefinition("$", []verifier{constraint}, replyStrategy, CallsNoConstraint)
 	def.variablesToSet = []*variableExtractor{ext}
@@ -205,24 +204,24 @@ func Test_Definition_CaptureVariables_BodyStaysReadableForConstraintsAndTemplate
 
 	errs := def.Execute(w, r)
 
-	require.Empty(t, errs)
-	assert.Equal(t, `{"echo": "first"}`, w.Body.String())
-	assert.Equal(t, map[string]string{"val": "first"}, def.CapturedVariables())
+	testutils.Require(t).Empty(errs)
+	testutils.Assert(t).Equal(`{"echo": "first"}`, w.Body.String())
+	testutils.Assert(t).Equal(map[string]string{"val": "first"}, def.CapturedVariables())
 }
 
 func Test_Definition_ResetRunningContext_ClearsCapturedVariables(t *testing.T) {
 	ext, err := newVariableExtractor("val", `{{ .request.Json.val }}`, "")
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	def := NewDefinition("$", nil, NewConstantReplyWithCode([]byte("ok"), 200, nil), CallsNoConstraint)
 	def.variablesToSet = []*variableExtractor{ext}
 
 	errs := execDefinition(t, def, "POST", "/", `{"val": "first"}`)
-	require.Empty(t, errs)
+	testutils.Require(t).Empty(errs)
 
 	def.ResetRunningContext()
 
-	assert.Empty(t, def.CapturedVariables())
+	testutils.Assert(t).Empty(def.CapturedVariables())
 }
 
 func defaultCompareParams() compare.Params {
@@ -243,7 +242,7 @@ func loadTestDefinition(t *testing.T, rawDef map[string]any) *Definition {
 	t.Helper()
 
 	def, err := NewLoader(NewNop("service")).loadDefinition("$", rawDef)
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	return def
 }
@@ -270,11 +269,11 @@ func Test_Definition_CapturedVariables_UriVary(t *testing.T) {
 	})
 
 	errs := execDefinition(t, def, "POST", "/users", `{"id": "u1"}`)
-	require.Empty(t, errs)
+	testutils.Require(t).Empty(errs)
 	errs = execDefinition(t, def, "POST", "/orders", `{"id": "o1"}`)
-	require.Empty(t, errs)
+	testutils.Require(t).Empty(errs)
 
-	assert.Equal(t, map[string]string{"userId": "u1", "orderId": "o1"}, def.CapturedVariables())
+	testutils.Assert(t).Equal(map[string]string{"userId": "u1", "orderId": "o1"}, def.CapturedVariables())
 }
 
 func Test_Definition_CapturedVariables_MethodVary(t *testing.T) {
@@ -292,9 +291,9 @@ func Test_Definition_CapturedVariables_MethodVary(t *testing.T) {
 	})
 
 	errs := execDefinition(t, def, "POST", "/", `{"id": "c1"}`)
-	require.Empty(t, errs)
+	testutils.Require(t).Empty(errs)
 
-	assert.Equal(t, map[string]string{"created": "c1"}, def.CapturedVariables())
+	testutils.Assert(t).Equal(map[string]string{"created": "c1"}, def.CapturedVariables())
 }
 
 func Test_Definition_CapturedVariables_Sequence(t *testing.T) {
@@ -319,11 +318,11 @@ func Test_Definition_CapturedVariables_Sequence(t *testing.T) {
 	})
 
 	errs := execDefinition(t, def, "POST", "/", `{"id": "1"}`)
-	require.Empty(t, errs)
+	testutils.Require(t).Empty(errs)
 	errs = execDefinition(t, def, "POST", "/", `{"id": "2"}`)
-	require.Empty(t, errs)
+	testutils.Require(t).Empty(errs)
 
-	assert.Equal(t, map[string]string{"firstCall": "1", "secondCall": "2"}, def.CapturedVariables())
+	testutils.Assert(t).Equal(map[string]string{"firstCall": "1", "secondCall": "2"}, def.CapturedVariables())
 }
 
 func Test_Definition_CapturedVariables_BasedOnRequest(t *testing.T) {
@@ -360,11 +359,11 @@ func Test_Definition_CapturedVariables_BasedOnRequest(t *testing.T) {
 	})
 
 	errs := execDefinition(t, def, "POST", "/?kind=user", `{"id": "u1"}`)
-	require.Empty(t, errs)
+	testutils.Require(t).Empty(errs)
 	errs = execDefinition(t, def, "POST", "/?kind=order", `{"id": "o1"}`)
-	require.Empty(t, errs)
+	testutils.Require(t).Empty(errs)
 
-	assert.Equal(t, map[string]string{"userId": "u1", "orderId": "o1"}, def.CapturedVariables())
+	testutils.Assert(t).Equal(map[string]string{"userId": "u1", "orderId": "o1"}, def.CapturedVariables())
 }
 
 func Test_Mocks_CapturedVariables_AggregatesServices(t *testing.T) {
@@ -386,12 +385,12 @@ func Test_Mocks_CapturedVariables_AggregatesServices(t *testing.T) {
 			},
 		},
 	})
-	require.NoError(t, err)
+	testutils.Require(t).NoError(err)
 
 	errs := execServiceMock(t, m.Service("users"), `{"id": "u1"}`)
-	require.Empty(t, errs)
+	testutils.Require(t).Empty(errs)
 	errs = execServiceMock(t, m.Service("orders"), `{"id": "o1"}`)
-	require.Empty(t, errs)
+	testutils.Require(t).Empty(errs)
 
-	assert.Equal(t, map[string]string{"userId": "u1", "orderId": "o1"}, m.CapturedVariables())
+	testutils.Assert(t).Equal(map[string]string{"userId": "u1", "orderId": "o1"}, m.CapturedVariables())
 }

@@ -6,8 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
-
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 	"github.com/lamoda/gonkey/v2/models"
 )
 
@@ -88,7 +87,7 @@ func TestBuildAllureDefaultLabels(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, buildAllureDefaultLabels(tt.params))
+			testutils.Assert(t).Equal(tt.want, buildAllureDefaultLabels(tt.params))
 		})
 	}
 }
