@@ -14,7 +14,6 @@ type Loader struct {
 	mocks *Mocks
 }
 
-// goccy/go-yaml decodes positive integers as uint64.
 func toInt(v any) (int, bool) {
 	switch n := v.(type) {
 	case int:
