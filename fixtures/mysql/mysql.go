@@ -212,7 +212,7 @@ func (l *LoaderMysql) loadTables(ctx *loadContext) error {
 }
 
 func (l *LoaderMysql) truncateTable(tx *sql.Tx, name string) error {
-	query := fmt.Sprintf("TRUNCATE TABLE `%s`", name)
+	query := fmt.Sprintf("TRUNCATE TABLE %#q", name)
 
 	l.printDebug("Issuing SQL:", query)
 
@@ -358,7 +358,7 @@ func (l *LoaderMysql) insertedRows(tx *sql.Tx, insertRes sql.Result, t string) (
 	}
 
 	//nolint:gosec // Obviously shouldn't be used with production DB.
-	query := fmt.Sprintf("SELECT * FROM `%s` WHERE `id` = ?", t)
+	query := fmt.Sprintf("SELECT * FROM %#q WHERE `id` = ?", t)
 
 	rows, err := tx.Query(query, lastID)
 	if err != nil {

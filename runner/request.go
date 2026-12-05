@@ -47,7 +47,7 @@ func newRequest(host string, test models.TestInterface) (req *http.Request, err 
 	}
 
 	for k, v := range test.Cookies() {
-		req.AddCookie(&http.Cookie{Name: k, Value: v})
+		req.AddCookie(&http.Cookie{Name: k, Value: v}) //nolint:gosec // it's for tests.
 	}
 
 	return req, nil
