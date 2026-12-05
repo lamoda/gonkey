@@ -1,6 +1,6 @@
 module github.com/lamoda/gonkey/v2
 
-go 1.26.0
+go 1.27
 
 require (
 	github.com/fatih/color v1.19.0

@@ -1,4 +1,4 @@
-FROM golang:1.26 as build
+FROM golang:1.27 as build
 
 ENV GOOS linux
 ENV GOARCH amd64

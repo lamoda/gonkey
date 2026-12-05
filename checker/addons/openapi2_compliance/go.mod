@@ -1,6 +1,6 @@
 module github.com/lamoda/gonkey/v2/checker/addons/openapi2_compliance
 
-go 1.13
+go 1.27
 
 require (
 	github.com/go-openapi/errors v0.20.0
