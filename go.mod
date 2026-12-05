@@ -6,7 +6,6 @@ require (
 	github.com/fatih/color v1.19.0
 	github.com/goccy/go-yaml v1.19.2
 	github.com/joho/godotenv v1.5.1
-	github.com/kylelemons/godebug v1.1.0
 	github.com/lib/pq v1.12.3
 	github.com/tidwall/gjson v1.21.2
 	gopkg.in/DATA-DOG/go-sqlmock.v1 v1.3.0

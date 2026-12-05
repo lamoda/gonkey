@@ -7,10 +7,10 @@ import (
 	"strings"
 
 	"github.com/fatih/color"
-	"github.com/kylelemons/godebug/pretty"
 
 	"github.com/lamoda/gonkey/v2/checker"
 	"github.com/lamoda/gonkey/v2/compare"
+	"github.com/lamoda/gonkey/v2/internal/diff"
 	"github.com/lamoda/gonkey/v2/models"
 )
 
@@ -130,7 +130,7 @@ func compareDbResponseLength(expected, actual []string, query any) error {
 			color.CyanString("%v", len(expected)),
 			color.CyanString("%v", len(actual)),
 			color.CyanString("%v", query),
-			color.CyanString("%v", pretty.Compare(expected, actual)),
+			color.CyanString("%v", diff.Slices(expected, actual)),
 		)
 	}
 
