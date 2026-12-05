@@ -8,8 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"time"
-
-	"github.com/google/uuid"
+	"uuid"
 )
 
 type Result struct {
