@@ -35,6 +35,7 @@ func (items *MapSlice) UnmarshalYAML(node *yaml.Node) error {
 	}
 
 	*items = result
+
 	return nil
 }
 
@@ -99,10 +100,7 @@ func (p legacyMergeKey) MergeMappings(input yaml.MergeKeyInput) (*yaml.Node, err
 		}
 
 		if len(mappings) > 1 {
-			merged, mergeErr := mergeMappingKeys(mappings, input.Key)
-			if mergeErr != nil {
-				return nil, mergeErr
-			}
+			merged := mergeMappingKeys(mappings, input.Key)
 			result.Content[i+1] = merged
 		}
 	}
@@ -117,13 +115,14 @@ func dereferenceMapping(node *yaml.Node) *yaml.Node {
 	if node == nil || node.Kind != yaml.MappingNode {
 		return nil
 	}
+
 	return node
 }
 
 // mergeMappingKeys overlays mapping entries from left to right. Values are
 // kept whole so an explicitly overridden service definition replaces its base
 // definition, as it did when yaml.v2 decoded the mocks field into a Go map.
-func mergeMappingKeys(mappings []*yaml.Node, keyFor func(*yaml.Node) (any, error)) (*yaml.Node, error) {
+func mergeMappingKeys(mappings []*yaml.Node, keyFor func(*yaml.Node) (any, error)) *yaml.Node {
 	base := *mappings[0]
 	base.Anchor = ""
 	base.Content = append([]*yaml.Node(nil), mappings[0].Content...)
@@ -150,7 +149,7 @@ func mergeMappingKeys(mappings []*yaml.Node, keyFor func(*yaml.Node) (any, error
 		}
 	}
 
-	return &base, nil
+	return &base
 }
 
 // Normalize recursively converts YAML mappings into string-keyed maps.
@@ -161,16 +160,19 @@ func Normalize(value any) any {
 		for key, nestedValue := range value {
 			result[fmt.Sprint(key)] = Normalize(nestedValue)
 		}
+
 		return result
 	case map[string]any:
 		for key, nestedValue := range value {
 			value[key] = Normalize(nestedValue)
 		}
+
 		return value
 	case []any:
 		for i := range value {
 			value[i] = Normalize(value[i])
 		}
+
 		return value
 	default:
 		return value

@@ -176,15 +176,18 @@ func splitProjectionFields(expression string) ([]string, bool) {
 		if quote != 0 {
 			if escaped {
 				escaped = false
+
 				continue
 			}
 			if char == '\\' {
 				escaped = true
+
 				continue
 			}
 			if char == quote {
 				quote = 0
 			}
+
 			continue
 		}
 
@@ -226,6 +229,7 @@ func splitProjectionFields(expression string) ([]string, bool) {
 	if part == "" {
 		return nil, false
 	}
+
 	return append(parts, part), true
 }
 
@@ -239,15 +243,18 @@ func projectionSeparator(expression string, separator byte) int {
 		if quote != 0 {
 			if escaped {
 				escaped = false
+
 				continue
 			}
 			if char == '\\' {
 				escaped = true
+
 				continue
 			}
 			if char == quote {
 				quote = 0
 			}
+
 			continue
 		}
 
@@ -288,6 +295,7 @@ func projectionName(name string) (string, bool) {
 	if err := json.Unmarshal([]byte(name), &decoded); err != nil || decoded == "" {
 		return "", false
 	}
+
 	return decoded, true
 }
 
