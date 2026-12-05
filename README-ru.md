@@ -110,8 +110,8 @@ Gonkey протестирует ваши сервисы, используя их
 
 ```go
 import (
-    "github.com/lamoda/gonkey/runner"
-    "github.com/lamoda/gonkey/mocks"
+    "github.com/lamoda/gonkey/v2/runner"
+    "github.com/lamoda/gonkey/v2/mocks"
 )
 ```
 
@@ -123,9 +123,9 @@ package test
 import (
   "testing"
 
-  "github.com/lamoda/gonkey/fixtures"
-  "github.com/lamoda/gonkey/mocks"
-  "github.com/lamoda/gonkey/runner"
+  "github.com/lamoda/gonkey/v2/fixtures"
+  "github.com/lamoda/gonkey/v2/mocks"
+  "github.com/lamoda/gonkey/v2/runner"
 )
 
 func TestFuncCases(t *testing.T) {
@@ -181,11 +181,11 @@ import (
   "net/http/httptest"
   "testing"
 
-  "github.com/lamoda/gonkey/fixtures"
-  redisLoader "github.com/lamoda/gonkey/fixtures/redis"
+  "github.com/lamoda/gonkey/v2/fixtures"
+  redisLoader "github.com/lamoda/gonkey/v2/fixtures/redis"
   // redisLoader "custom_module/gonkey-redis" // внешняя библиотека, содержащая реализацию интерфейса fixtures.Loader
   redisClient "github.com/redis/go-redis/v9"
-  "github.com/lamoda/gonkey/runner"
+  "github.com/lamoda/gonkey/v2/runner"
 )
 
 func TestFuncCases(t *testing.T) {

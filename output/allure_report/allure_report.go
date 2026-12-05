@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/lamoda/gonkey/models"
+	"github.com/lamoda/gonkey/v2/models"
 )
 
 type AllureReportOutput struct {

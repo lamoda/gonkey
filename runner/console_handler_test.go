@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/lamoda/gonkey/models"
+	"github.com/lamoda/gonkey/v2/models"
 )
 
 func TestConsoleHandler_HandleTest_Summary(t *testing.T) {

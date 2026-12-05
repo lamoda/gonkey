@@ -10,7 +10,7 @@ import (
 
 	"github.com/goccy/go-yaml"
 
-	"github.com/lamoda/gonkey/models"
+	"github.com/lamoda/gonkey/v2/models"
 )
 
 const (

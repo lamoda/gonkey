@@ -70,7 +70,7 @@ formatters:
       sections:
         - standard
         - default
-        - prefix(github.com/lamoda/gonkey)
+        - prefix(github.com/lamoda/gonkey/v2)
       custom-order: false
       no-lex-order: false
   exclusions:

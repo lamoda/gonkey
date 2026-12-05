@@ -12,7 +12,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/lamoda/gonkey/mocks"
+	"github.com/lamoda/gonkey/v2/mocks"
 )
 
 func Test_MockVariablesToSet(t *testing.T) {

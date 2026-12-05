@@ -6,8 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/lamoda/gonkey/models"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/lamoda/gonkey/v2/models"
 )
 
 func TestDontFollowRedirects(t *testing.T) {

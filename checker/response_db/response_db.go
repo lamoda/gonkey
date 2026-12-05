@@ -9,9 +9,9 @@ import (
 	"github.com/fatih/color"
 	"github.com/kylelemons/godebug/pretty"
 
-	"github.com/lamoda/gonkey/checker"
-	"github.com/lamoda/gonkey/compare"
-	"github.com/lamoda/gonkey/models"
+	"github.com/lamoda/gonkey/v2/checker"
+	"github.com/lamoda/gonkey/v2/compare"
+	"github.com/lamoda/gonkey/v2/models"
 )
 
 type ResponseDbChecker struct {

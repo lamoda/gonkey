@@ -14,16 +14,16 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/lamoda/gonkey/checker/response_body"
-	"github.com/lamoda/gonkey/checker/response_db"
-	"github.com/lamoda/gonkey/fixtures"
-	redisLoader "github.com/lamoda/gonkey/fixtures/redis"
-	"github.com/lamoda/gonkey/output/allure_report"
-	"github.com/lamoda/gonkey/output/console_colored"
-	"github.com/lamoda/gonkey/runner"
-	aerospikeAdapter "github.com/lamoda/gonkey/storage/aerospike"
-	"github.com/lamoda/gonkey/testloader/yaml_file"
-	"github.com/lamoda/gonkey/variables"
+	"github.com/lamoda/gonkey/v2/checker/response_body"
+	"github.com/lamoda/gonkey/v2/checker/response_db"
+	"github.com/lamoda/gonkey/v2/fixtures"
+	redisLoader "github.com/lamoda/gonkey/v2/fixtures/redis"
+	"github.com/lamoda/gonkey/v2/output/allure_report"
+	"github.com/lamoda/gonkey/v2/output/console_colored"
+	"github.com/lamoda/gonkey/v2/runner"
+	aerospikeAdapter "github.com/lamoda/gonkey/v2/storage/aerospike"
+	"github.com/lamoda/gonkey/v2/testloader/yaml_file"
+	"github.com/lamoda/gonkey/v2/variables"
 )
 
 type config struct {

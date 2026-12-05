@@ -1,4 +1,4 @@
-module github.com/lamoda/gonkey
+module github.com/lamoda/gonkey/v2
 
 go 1.25.0
 

@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/lamoda/gonkey/checker"
-	"github.com/lamoda/gonkey/compare"
-	"github.com/lamoda/gonkey/models"
-	"github.com/lamoda/gonkey/xmlparsing"
+	"github.com/lamoda/gonkey/v2/checker"
+	"github.com/lamoda/gonkey/v2/compare"
+	"github.com/lamoda/gonkey/v2/models"
+	"github.com/lamoda/gonkey/v2/xmlparsing"
 )
 
 type ResponseBodyChecker struct{}
