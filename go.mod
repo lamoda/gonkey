@@ -1,6 +1,6 @@
 module github.com/lamoda/gonkey/v2
 
-go 1.25.0
+go 1.26
 
 require (
 	github.com/aerospike/aerospike-client-go/v5 v5.11.0
