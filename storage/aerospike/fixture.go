@@ -56,6 +56,7 @@ func (items *yamlMapSlice) UnmarshalYAML(node *yaml.Node) error {
 	}
 
 	*items = result
+
 	return nil
 }
 
@@ -221,21 +222,36 @@ func binMapFromValue(mapItemValue interface{}) (binMap, error) {
 
 func normalizeAerospikeYAMLValue(value any) any {
 	switch value := value.(type) {
+	case int:
+		if value >= 0 {
+			return uint64(value)
+		}
+
+		return value
+	case int64:
+		if value >= 0 {
+			return uint64(value)
+		}
+
+		return value
 	case map[any]any:
 		result := make(map[string]any, len(value))
 		for key, nestedValue := range value {
 			result[fmt.Sprint(key)] = normalizeAerospikeYAMLValue(nestedValue)
 		}
+
 		return result
 	case map[string]any:
 		for key, nestedValue := range value {
 			value[key] = normalizeAerospikeYAMLValue(nestedValue)
 		}
+
 		return value
 	case []any:
 		for i := range value {
 			value[i] = normalizeAerospikeYAMLValue(value[i])
 		}
+
 		return value
 	default:
 		return value

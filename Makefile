@@ -23,7 +23,7 @@ build: @build
 	echo "VERSION=$(VERSION)" > .artifact
 
 test:
-	go test ./...
+	go test -v ./... && (cd storage/aerospike && go test -v ./...) && (cd storage/valkey && go test -v ./...)
 
 lint:
 	docker run --rm -v $(PWD):/app -w /app golangci/golangci-lint:v2.11.4 golangci-lint run -v
