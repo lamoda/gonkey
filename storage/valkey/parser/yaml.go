@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/goccy/go-yaml"
+	"go.yaml.in/yaml/v4"
 )
 
 type redisYamlParser struct {
@@ -472,7 +472,7 @@ func (p *redisYamlParser) Parse(ctx *Context, filename string) (*Fixture, error)
 	}
 
 	var fixture Fixture
-	if err := yaml.Unmarshal(data, &fixture); err != nil {
+	if err := yaml.Load(data, &fixture, yaml.WithUniqueKeys(false), yaml.WithSingleDocument()); err != nil {
 		return nil, fmt.Errorf("yaml unmarshal: %w", err)
 	}
 

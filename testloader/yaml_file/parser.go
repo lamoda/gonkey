@@ -8,8 +8,7 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/goccy/go-yaml"
-
+	"github.com/lamoda/gonkey/v2/internal/yamlcompat"
 	"github.com/lamoda/gonkey/v2/models"
 )
 
@@ -29,8 +28,11 @@ func parseTestDefinitionFile(absPath string) ([]Test, error) {
 	var testDefinitions []TestDefinition
 
 	// reading the test source file
-	if err := yaml.Unmarshal(data, &testDefinitions); err != nil {
+	if err := yamlcompat.UnmarshalTestDefinitions(data, &testDefinitions); err != nil {
 		return nil, fmt.Errorf("failed to unmarshall %s:\n%s", absPath, err)
+	}
+	for i := range testDefinitions {
+		normalizeTestDefinition(&testDefinitions[i])
 	}
 
 	var tests []Test
@@ -45,6 +47,28 @@ func parseTestDefinitionFile(absPath string) ([]Test, error) {
 	}
 
 	return tests, nil
+}
+
+func normalizeTestDefinition(definition *TestDefinition) {
+	normalizeStringAnyMap(definition.MocksDefinition)
+	for i := range definition.Cases {
+		c := &definition.Cases[i]
+		normalizeStringAnyMap(c.RequestArgs)
+		normalizeStringAnyMap(c.BeforeScriptArgs)
+		normalizeStringAnyMap(c.AfterRequestScriptArgs)
+		normalizeStringAnyMap(c.DbQueryArgs)
+		normalizeStringAnyMap(c.DbResponseArgs)
+		normalizeStringAnyMap(c.Variables)
+		for _, responseArgs := range c.ResponseArgs {
+			normalizeStringAnyMap(responseArgs)
+		}
+	}
+}
+
+func normalizeStringAnyMap(values map[string]any) {
+	for key, value := range values {
+		values[key] = yamlcompat.Normalize(value)
+	}
 }
 
 func substituteArgs(tmpl string, args map[string]any) (string, error) {

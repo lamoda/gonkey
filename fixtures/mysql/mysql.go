@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/goccy/go-yaml"
+	"github.com/lamoda/gonkey/v2/internal/yamlcompat"
 )
 
 type LoaderMysql struct {
@@ -33,8 +33,8 @@ type rowsDict map[string]row
 
 type fixture struct {
 	Inherits  []string
-	Tables    yaml.MapSlice
-	Templates yaml.MapSlice
+	Tables    yamlcompat.MapSlice
+	Templates yamlcompat.MapSlice
 }
 
 type loadedTable struct {
@@ -114,7 +114,7 @@ func (l *LoaderMysql) loadFile(name string, ctx *loadContext) error {
 func (l *LoaderMysql) loadYml(data []byte, ctx *loadContext) error {
 	// read yml into struct
 	var loadedFixture fixture
-	if err := yaml.Unmarshal(data, &loadedFixture); err != nil {
+	if err := yamlcompat.Unmarshal(data, &loadedFixture); err != nil {
 		return err
 	}
 
@@ -131,7 +131,10 @@ func (l *LoaderMysql) loadYml(data []byte, ctx *loadContext) error {
 			return fmt.Errorf("unable to load template %s: duplicating ref name", name)
 		}
 
-		fields := template.Value.(map[string]any)
+		fields, ok := yamlcompat.Normalize(template.Value).(map[string]any)
+		if !ok {
+			return fmt.Errorf("expected map as template %s", name)
+		}
 		row := make(row, len(fields))
 		maps.Copy(row, fields)
 
@@ -159,7 +162,10 @@ func (l *LoaderMysql) loadYml(data []byte, ctx *loadContext) error {
 		}
 		rows := make(table, len(sourceRows))
 		for i := range sourceRows {
-			sourceFields := sourceRows[i].(map[string]any)
+			sourceFields, ok := yamlcompat.Normalize(sourceRows[i]).(map[string]any)
+			if !ok {
+				return errors.New("expected map as table row")
+			}
 			fields := make(row, len(sourceFields))
 			maps.Copy(fields, sourceFields)
 			rows[i] = fields

@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/goccy/go-yaml"
+	"github.com/lamoda/gonkey/v2/internal/yamlcompat"
 )
 
 type LoaderPostgres struct {
@@ -31,8 +31,8 @@ type rowsDict map[string]row
 
 type fixture struct {
 	Inherits  []string
-	Tables    yaml.MapSlice
-	Templates yaml.MapSlice
+	Tables    yamlcompat.MapSlice
+	Templates yamlcompat.MapSlice
 }
 
 type loadedTable struct {
@@ -154,7 +154,7 @@ func (f *LoaderPostgres) loadFile(name string, ctx *loadContext) error {
 func (f *LoaderPostgres) loadYml(data []byte, ctx *loadContext) error {
 	// read yml into struct
 	var loadedFixture fixture
-	if err := yaml.Unmarshal(data, &loadedFixture); err != nil {
+	if err := yamlcompat.Unmarshal(data, &loadedFixture); err != nil {
 		return err
 	}
 
@@ -165,18 +165,16 @@ func (f *LoaderPostgres) loadYml(data []byte, ctx *loadContext) error {
 		}
 	}
 
-	// loadedFixture.templates
-	// yaml.MapSlice{
-	//    string => yaml.MapSlice{
-	//        string => interface{}
-	//    }
-	// }
+	// loadedFixture.templates preserves declaration order.
 	for _, template := range loadedFixture.Templates {
 		name := template.Key.(string)
 		if _, ok := ctx.refsDefinition[name]; ok {
 			return fmt.Errorf("unable to load template %s: duplicating ref name", name)
 		}
-		fields := template.Value.(map[string]any)
+		fields, ok := yamlcompat.Normalize(template.Value).(map[string]any)
+		if !ok {
+			return fmt.Errorf("expected map as template %s", name)
+		}
 		row := make(row, len(fields))
 		maps.Copy(row, fields)
 		if base, ok := row["$extend"]; ok {
@@ -195,14 +193,7 @@ func (f *LoaderPostgres) loadYml(data []byte, ctx *loadContext) error {
 		}
 	}
 
-	// loadedFixture.tables
-	// yaml.MapSlice{
-	//    string => []interface{
-	//        yaml.MapSlice{
-	//            string => interface{}
-	//        }
-	//    }
-	// }
+	// loadedFixture.tables preserves declaration order.
 	for _, sourceTable := range loadedFixture.Tables {
 		sourceRows, ok := sourceTable.Value.([]any)
 		if !ok {
@@ -210,7 +201,10 @@ func (f *LoaderPostgres) loadYml(data []byte, ctx *loadContext) error {
 		}
 		rows := make(table, len(sourceRows))
 		for i := range sourceRows {
-			sourceFields := sourceRows[i].(map[string]any)
+			sourceFields, ok := yamlcompat.Normalize(sourceRows[i]).(map[string]any)
+			if !ok {
+				return errors.New("expected map as table row")
+			}
 			fields := make(row, len(sourceFields))
 			maps.Copy(fields, sourceFields)
 			rows[i] = fields

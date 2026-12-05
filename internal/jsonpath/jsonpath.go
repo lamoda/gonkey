@@ -75,6 +75,10 @@ func GetMany(data []byte, paths ...string) []Result {
 }
 
 func get(root json.RawMessage, path string) Result {
+	if projection, ok := parseObjectProjection(path); ok {
+		return project(root, projection)
+	}
+
 	current := root
 	if path == "" {
 		return Result{raw: current, exists: true}
@@ -117,4 +121,204 @@ func get(root json.RawMessage, path string) Result {
 	}
 
 	return Result{raw: current, exists: true}
+}
+
+type projectionField struct {
+	name string
+	path string
+}
+
+// parseObjectProjection recognizes GJSON's object projection form, such as
+// {name:author.name,active:author.active}. Fields without matching source
+// values are omitted from the resulting object.
+func parseObjectProjection(path string) ([]projectionField, bool) {
+	path = strings.TrimSpace(path)
+	if len(path) < 2 || path[0] != '{' || path[len(path)-1] != '}' {
+		return nil, false
+	}
+
+	parts, ok := splitProjectionFields(path[1 : len(path)-1])
+	if !ok {
+		return nil, false
+	}
+
+	fields := make([]projectionField, 0, len(parts))
+	for _, part := range parts {
+		separator := projectionSeparator(part, ':')
+		if separator < 0 {
+			return nil, false
+		}
+
+		name, ok := projectionName(strings.TrimSpace(part[:separator]))
+		fieldPath := strings.TrimSpace(part[separator+1:])
+		if !ok || fieldPath == "" {
+			return nil, false
+		}
+		fields = append(fields, projectionField{name: name, path: fieldPath})
+	}
+
+	return fields, true
+}
+
+func splitProjectionFields(expression string) ([]string, bool) {
+	if strings.TrimSpace(expression) == "" {
+		return nil, false
+	}
+
+	var parts []string
+	start := 0
+	var quote byte
+	escaped := false
+	curlyDepth, squareDepth, parenDepth := 0, 0, 0
+
+	for i := 0; i < len(expression); i++ {
+		char := expression[i]
+		if quote != 0 {
+			if escaped {
+				escaped = false
+
+				continue
+			}
+			if char == '\\' {
+				escaped = true
+
+				continue
+			}
+			if char == quote {
+				quote = 0
+			}
+
+			continue
+		}
+
+		switch char {
+		case '"', '\'':
+			quote = char
+		case '{':
+			curlyDepth++
+		case '}':
+			curlyDepth--
+		case '[':
+			squareDepth++
+		case ']':
+			squareDepth--
+		case '(':
+			parenDepth++
+		case ')':
+			parenDepth--
+		case ',':
+			if curlyDepth == 0 && squareDepth == 0 && parenDepth == 0 {
+				part := strings.TrimSpace(expression[start:i])
+				if part == "" {
+					return nil, false
+				}
+				parts = append(parts, part)
+				start = i + 1
+			}
+		}
+
+		if curlyDepth < 0 || squareDepth < 0 || parenDepth < 0 {
+			return nil, false
+		}
+	}
+
+	if quote != 0 || curlyDepth != 0 || squareDepth != 0 || parenDepth != 0 {
+		return nil, false
+	}
+	part := strings.TrimSpace(expression[start:])
+	if part == "" {
+		return nil, false
+	}
+
+	return append(parts, part), true
+}
+
+func projectionSeparator(expression string, separator byte) int {
+	var quote byte
+	escaped := false
+	curlyDepth, squareDepth, parenDepth := 0, 0, 0
+
+	for i := 0; i < len(expression); i++ {
+		char := expression[i]
+		if quote != 0 {
+			if escaped {
+				escaped = false
+
+				continue
+			}
+			if char == '\\' {
+				escaped = true
+
+				continue
+			}
+			if char == quote {
+				quote = 0
+			}
+
+			continue
+		}
+
+		if char == separator && curlyDepth == 0 && squareDepth == 0 && parenDepth == 0 {
+			return i
+		}
+
+		switch char {
+		case '"', '\'':
+			quote = char
+		case '{':
+			curlyDepth++
+		case '}':
+			curlyDepth--
+		case '[':
+			squareDepth++
+		case ']':
+			squareDepth--
+		case '(':
+			parenDepth++
+		case ')':
+			parenDepth--
+		}
+	}
+
+	return -1
+}
+
+func projectionName(name string) (string, bool) {
+	if name == "" {
+		return "", false
+	}
+	if name[0] != '"' {
+		return name, true
+	}
+
+	var decoded string
+	if err := json.Unmarshal([]byte(name), &decoded); err != nil || decoded == "" {
+		return "", false
+	}
+
+	return decoded, true
+}
+
+func project(root json.RawMessage, fields []projectionField) Result {
+	var projected bytes.Buffer
+	projected.WriteByte('{')
+	first := true
+	for _, field := range fields {
+		value := get(root, field.path)
+		if !value.exists {
+			continue
+		}
+
+		if !first {
+			projected.WriteByte(',')
+		}
+		first = false
+		name, _ := json.Marshal(field.name)
+		projected.Write(name)
+		projected.WriteByte(':')
+		projected.Write(bytes.TrimSpace(value.raw))
+	}
+	projected.WriteByte('}')
+
+	return Result{raw: projected.Bytes(), exists: true}
 }

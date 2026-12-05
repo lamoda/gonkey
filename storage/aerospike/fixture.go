@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/goccy/go-yaml"
+	"go.yaml.in/yaml/v4"
 )
 
 type FixtureClient interface {
@@ -27,8 +27,37 @@ type (
 
 type fixture struct {
 	Inherits  []string
-	Sets      yaml.MapSlice
-	Templates yaml.MapSlice
+	Sets      yamlMapSlice
+	Templates yamlMapSlice
+}
+
+type yamlMapItem struct {
+	Key   any
+	Value any
+}
+
+type yamlMapSlice []yamlMapItem
+
+func (items *yamlMapSlice) UnmarshalYAML(node *yaml.Node) error {
+	if node.Kind != yaml.MappingNode {
+		return fmt.Errorf("expected YAML mapping, got node kind %d", node.Kind)
+	}
+
+	result := make(yamlMapSlice, 0, len(node.Content)/2)
+	for i := 0; i < len(node.Content); i += 2 {
+		var key, value any
+		if err := node.Content[i].Load(&key, yaml.WithUniqueKeys(false)); err != nil {
+			return err
+		}
+		if err := node.Content[i+1].Load(&value, yaml.WithUniqueKeys(false)); err != nil {
+			return err
+		}
+		result = append(result, yamlMapItem{Key: key, Value: value})
+	}
+
+	*items = result
+
+	return nil
 }
 
 type loadedSet struct {
@@ -102,7 +131,7 @@ func (l *LoaderAerospike) loadFile(name string, ctx *loadContext) error {
 func (l *LoaderAerospike) loadYml(data []byte, ctx *loadContext) error {
 	// read yml into struct
 	var loadedFixture fixture
-	if err := yaml.Unmarshal(data, &loadedFixture); err != nil {
+	if err := yaml.Load(data, &loadedFixture, yaml.WithUniqueKeys(false), yaml.WithSingleDocument()); err != nil {
 		return err
 	}
 
@@ -114,11 +143,7 @@ func (l *LoaderAerospike) loadYml(data []byte, ctx *loadContext) error {
 	}
 
 	// loadedFixture.templates
-	// yaml.MapSlice{
-	//    string => yaml.MapSlice{  --- template name
-	//        string => interface{} --- bin name: value
-	//    }
-	// }
+	// yamlMapSlice preserves the order of template definitions.
 	for _, template := range loadedFixture.Templates {
 		name := template.Key.(string)
 		if _, ok := ctx.refsDefinition[name]; ok {
@@ -149,13 +174,7 @@ func (l *LoaderAerospike) loadYml(data []byte, ctx *loadContext) error {
 	}
 
 	// loadedFixture.sets
-	// yaml.MapSlice{
-	//    string => yaml.MapSlice{      --- set name
-	//        string => yaml.MapSlice{  --- key name
-	//            string => interface{} --- bin name: value
-	//        }
-	//    }
-	// }
+	// yamlMapSlice preserves the order of set definitions.
 	for _, yamlSet := range loadedFixture.Sets {
 		set, err := setFromYaml(yamlSet)
 		if err != nil {
@@ -171,8 +190,8 @@ func (l *LoaderAerospike) loadYml(data []byte, ctx *loadContext) error {
 	return nil
 }
 
-func setFromYaml(mapItem yaml.MapItem) (set, error) {
-	entries, ok := mapItem.Value.(map[string]interface{})
+func setFromYaml(mapItem yamlMapItem) (set, error) {
+	entries, ok := normalizeAerospikeYAMLValue(mapItem.Value).(map[string]any)
 	if !ok {
 		return nil, errors.New("expected map/array as set")
 	}
@@ -190,28 +209,53 @@ func setFromYaml(mapItem yaml.MapItem) (set, error) {
 }
 
 func binMapFromValue(mapItemValue interface{}) (binMap, error) {
-	var bins map[string]interface{}
-
-	switch v := mapItemValue.(type) {
-	case map[string]interface{}:
-		bins = v
-	case yaml.MapItem:
-		value, ok := v.Value.(map[string]interface{})
-		if !ok {
-			return nil, errors.New("expected map/array as binmap")
-		}
-
-		bins = value
-	default:
+	if item, ok := mapItemValue.(yamlMapItem); ok {
+		mapItemValue = item.Value
+	}
+	bins, ok := normalizeAerospikeYAMLValue(mapItemValue).(map[string]any)
+	if !ok {
 		return nil, errors.New("expected map/array as binmap")
 	}
 
-	binmap := make(binMap, len(bins))
-	for k, v := range bins {
-		binmap[k] = v
-	}
+	return binMap(bins), nil
+}
 
-	return binmap, nil
+func normalizeAerospikeYAMLValue(value any) any {
+	switch value := value.(type) {
+	case int:
+		if value >= 0 {
+			return uint64(value)
+		}
+
+		return value
+	case int64:
+		if value >= 0 {
+			return uint64(value)
+		}
+
+		return value
+	case map[any]any:
+		result := make(map[string]any, len(value))
+		for key, nestedValue := range value {
+			result[fmt.Sprint(key)] = normalizeAerospikeYAMLValue(nestedValue)
+		}
+
+		return result
+	case map[string]any:
+		for key, nestedValue := range value {
+			value[key] = normalizeAerospikeYAMLValue(nestedValue)
+		}
+
+		return value
+	case []any:
+		for i := range value {
+			value[i] = normalizeAerospikeYAMLValue(value[i])
+		}
+
+		return value
+	default:
+		return value
+	}
 }
 
 func (l *LoaderAerospike) loadSets(ctx *loadContext) error {
