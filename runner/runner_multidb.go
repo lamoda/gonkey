@@ -24,8 +24,9 @@ import (
 )
 
 type DbMapInstance struct {
-	DB     *sql.DB
-	DbType fixtures.DbType
+	DB            *sql.DB
+	DbType        fixtures.DbType
+	FixtureLoader fixtures.Loader
 }
 
 type RunWithMultiDbParams struct {
@@ -34,7 +35,6 @@ type RunWithMultiDbParams struct {
 	Mocks         *mocks.Mocks
 	FixturesDir   string
 	DbMap         map[string]*DbMapInstance
-	Aerospike     Aerospike
 	EnvFilePath   string
 	OutputFunc    output.OutputInterface
 	Checkers      []checker.CheckerInterface
@@ -66,6 +66,10 @@ func RunWithMultiDb(t *testing.T, params *RunWithMultiDbParams) {
 		debug := os.Getenv("GONKEY_DEBUG") != ""
 		loaders := make(map[string]fixtures.Loader, len(params.DbMap))
 		for connName, dbInstance := range params.DbMap {
+			if dbInstance.FixtureLoader != nil {
+				loaders[connName] = dbInstance.FixtureLoader
+				continue
+			}
 			loaders[connName] = fixtures.NewLoader(&fixtures.Config{
 				DB:       dbInstance.DB,
 				Location: params.FixturesDir,

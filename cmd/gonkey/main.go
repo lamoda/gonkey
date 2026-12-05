@@ -17,11 +17,11 @@ import (
 	"github.com/lamoda/gonkey/v2/checker/response_body"
 	"github.com/lamoda/gonkey/v2/checker/response_db"
 	"github.com/lamoda/gonkey/v2/fixtures"
-	redisLoader "github.com/lamoda/gonkey/v2/fixtures/redis"
 	"github.com/lamoda/gonkey/v2/output/allure_report"
 	"github.com/lamoda/gonkey/v2/output/console_colored"
 	"github.com/lamoda/gonkey/v2/runner"
 	aerospikeAdapter "github.com/lamoda/gonkey/v2/storage/aerospike"
+	valkeyLoader "github.com/lamoda/gonkey/v2/storage/valkey"
 	"github.com/lamoda/gonkey/v2/testloader/yaml_file"
 	"github.com/lamoda/gonkey/v2/variables"
 )
@@ -123,20 +123,25 @@ func initLoaders(storages storages, cfg config) fixtures.Loader {
 
 	var fixturesLoader fixtures.Loader
 	switch {
-	case storages.db != nil || storages.aerospike != nil:
+	case storages.aerospike != nil:
+		fixturesLoader = aerospikeAdapter.NewLoader(
+			storages.aerospike,
+			cfg.FixturesLocation,
+			cfg.Debug,
+		)
+	case storages.db != nil:
 		fixturesLoader = fixtures.NewLoader(&fixtures.Config{
-			DB:        storages.db,
-			Aerospike: storages.aerospike,
-			Location:  cfg.FixturesLocation,
-			Debug:     cfg.Debug,
-			DbType:    fixtures.FetchDbType(cfg.DbType),
+			DB:       storages.db,
+			Location: cfg.FixturesLocation,
+			Debug:    cfg.Debug,
+			DbType:   fixtures.FetchDbType(cfg.DbType),
 		})
 	case cfg.DbType == fixtures.RedisParam:
 		redisOptions, err := redis.ParseURL(cfg.RedisURL)
 		if err != nil {
 			log.Panic("redis_url attribute is not a valid URL")
 		}
-		fixturesLoader = redisLoader.New(redisLoader.LoaderOptions{
+		fixturesLoader = valkeyLoader.New(valkeyLoader.LoaderOptions{
 			FixtureDir: cfg.FixturesLocation,
 			Redis:      redisOptions,
 		})

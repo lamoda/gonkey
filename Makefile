@@ -14,7 +14,7 @@ build: @build
 	docker build --force-rm --pull -t $(REPO)/$(NAME):$(DOCKER_TAG) .
 
 @build:
-	go build -a -o gonkey
+	cd cmd/gonkey && go build -a -o ../../gonkey .
 
 @push:
 	docker push $(REPO)/$(NAME):$(DOCKER_TAG)

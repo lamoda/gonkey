@@ -15,3 +15,7 @@ debug
 
 # local env-file
 .*.env
+!cmd/gonkey/
+!cmd/gonkey/main.go
+!cmd/gonkey/go.mod
+!cmd/gonkey/go.sum
