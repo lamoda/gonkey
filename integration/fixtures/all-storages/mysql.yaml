@@ -1,0 +1,6 @@
+tables:
+  my_table:
+    - my_field: all-storages
+      amount: 1.00
+      details: '{}'
+      note: MySQL

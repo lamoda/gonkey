@@ -2,70 +2,70 @@ package valkey
 
 import (
 	"context"
+	"fmt"
+	"strconv"
+	"time"
 
-	"github.com/redis/go-redis/v9"
+	"github.com/valkey-io/valkey-go"
 
 	"github.com/lamoda/gonkey/v2/storage/valkey/parser"
 )
 
 type Loader struct {
 	locations []string
-	client    *redis.Client
+	options   valkey.ClientOption
 }
 
 type LoaderOptions struct {
 	FixtureDir string
-	Redis      *redis.Options
+	Valkey     valkey.ClientOption
 }
 
 func New(opts LoaderOptions) *Loader {
-	client := redis.NewClient(opts.Redis)
-
 	return &Loader{
 		locations: []string{opts.FixtureDir},
-		client:    client,
+		options:   opts.Valkey,
 	}
 }
 
 func (l *Loader) Load(names []string) error {
-	ctx := parser.NewContext()
 	fileParser := parser.New(l.locations)
-	fixtureList, err := fileParser.ParseFiles(ctx, names)
+	fixtures, err := fileParser.ParseFiles(parser.NewContext(), names)
 	if err != nil {
 		return err
 	}
 
-	return l.loadData(fixtureList)
-}
-
-func (l *Loader) loadKeys(ctx context.Context, pipe redis.Pipeliner, db parser.Database) error {
-	if db.Keys == nil {
-		return nil
-	}
-	for k, v := range db.Keys.Values {
-		if err := pipe.Set(ctx, k, v.Value.Value, v.Expiration).Err(); err != nil {
-			return err
+	ctx := context.Background()
+	clients := make(map[int]valkey.Client)
+	defer func() {
+		for _, client := range clients {
+			client.Close()
 		}
-	}
+	}()
 
-	return nil
-}
-
-func (l *Loader) loadSets(ctx context.Context, pipe redis.Pipeliner, db parser.Database) error {
-	if db.Sets == nil {
-		return nil
-	}
-	for setKey, setRecord := range db.Sets.Values {
-		values := make([]interface{}, 0, len(setRecord.Values))
-		for _, v := range setRecord.Values {
-			values = append(values, v.Value.Value)
-		}
-		if err := pipe.SAdd(ctx, setKey, values).Err(); err != nil {
-			return err
-		}
-		if setRecord.Expiration > 0 {
-			if err := pipe.Expire(ctx, setKey, setRecord.Expiration).Err(); err != nil {
-				return err
+	for _, fixture := range fixtures {
+		for dbID, db := range fixture.Databases {
+			if dbID < 0 {
+				return fmt.Errorf("invalid Valkey database number %d", dbID)
+			}
+			client := clients[dbID]
+			if client == nil {
+				options := l.options
+				options.SelectDB = dbID
+				options.ForceSingleClient = true
+				client, err = valkey.NewClient(options)
+				if client != nil {
+					clients[dbID] = client
+				}
+				if err != nil {
+					return fmt.Errorf("connect to Valkey database %d: %w", dbID, err)
+				}
+				if err := client.Do(ctx, client.B().Flushdb().Build()).Error(); err != nil {
+					return fmt.Errorf("flush Valkey database %d: %w", dbID, err)
+				}
+			}
+			if err := loadDatabase(ctx, client, db); err != nil {
+				return fmt.Errorf("load Valkey database %d: %w", dbID, err)
 			}
 		}
 	}
@@ -73,131 +73,86 @@ func (l *Loader) loadSets(ctx context.Context, pipe redis.Pipeliner, db parser.D
 	return nil
 }
 
-func (l *Loader) loadHashes(ctx context.Context, pipe redis.Pipeliner, db parser.Database) error {
-	if db.Hashes == nil {
-		return nil
+func loadDatabase(ctx context.Context, client valkey.Client, db parser.Database) error {
+	b := client.B()
+	var commands []valkey.Completed
+
+	expire := func(key string, ttl time.Duration) {
+		if ttl > 0 {
+			commands = append(commands, b.Pexpire().Key(key).Milliseconds(max(1, ttl.Milliseconds())).Build())
+		}
 	}
-	for key, record := range db.Hashes.Values {
-		values := make([]interface{}, 0, len(record.Values)*2)
-		for _, v := range record.Values {
-			values = append(values, v.Key.Value, v.Value.Value)
-		}
-		if err := pipe.HSet(ctx, key, values...).Err(); err != nil {
-			return err
-		}
-		if record.Expiration > 0 {
-			if err := pipe.Expire(ctx, key, record.Expiration).Err(); err != nil {
-				return err
+
+	if db.Keys != nil {
+		for key, record := range db.Keys.Values {
+			set := b.Set().Key(key).Value(encodeValue(record.Value))
+			switch {
+			case record.Expiration == -1: // go-redis KeepTTL
+				commands = append(commands, set.Keepttl().Build())
+			case record.Expiration > 0:
+				commands = append(commands, set.PxMilliseconds(max(1, record.Expiration.Milliseconds())).Build())
+			default:
+				commands = append(commands, set.Build())
 			}
+		}
+	}
+	if db.Sets != nil {
+		for key, record := range db.Sets.Values {
+			members := make([]string, 0, len(record.Values))
+			for _, v := range record.Values {
+				members = append(members, encodeValue(v.Value))
+			}
+			commands = append(commands, b.Sadd().Key(key).Member(members...).Build())
+			expire(key, record.Expiration)
+		}
+	}
+	if db.Hashes != nil {
+		for key, record := range db.Hashes.Values {
+			hash := b.Hset().Key(key).FieldValue()
+			for _, v := range record.Values {
+				hash = hash.FieldValue(encodeValue(v.Key), encodeValue(v.Value))
+			}
+			commands = append(commands, hash.Build())
+			expire(key, record.Expiration)
+		}
+	}
+	if db.Lists != nil {
+		for key, record := range db.Lists.Values {
+			elements := make([]string, 0, len(record.Values))
+			for _, v := range record.Values {
+				elements = append(elements, encodeValue(v.Value))
+			}
+			commands = append(commands, b.Rpush().Key(key).Element(elements...).Build())
+			expire(key, record.Expiration)
+		}
+	}
+	if db.ZSets != nil {
+		for key, record := range db.ZSets.Values {
+			sortedSet := b.Zadd().Key(key).ScoreMember()
+			for _, v := range record.Values {
+				sortedSet = sortedSet.ScoreMember(v.Score, encodeValue(v.Value))
+			}
+			commands = append(commands, sortedSet.Build())
+			expire(key, record.Expiration)
+		}
+	}
+
+	for _, result := range client.DoMulti(ctx, commands...) {
+		if err := result.Error(); err != nil {
+			return err
 		}
 	}
 
 	return nil
 }
 
-func (l *Loader) loadLists(ctx context.Context, pipe redis.Pipeliner, db parser.Database) error {
-	if db.Lists == nil {
-		return nil
+func encodeValue(v parser.Value) string {
+	if value, ok := v.Value.(float64); ok {
+		return strconv.FormatFloat(value, 'f', -1, 64)
 	}
-	for key, record := range db.Lists.Values {
-		values := make([]interface{}, 0, len(record.Values))
-		for _, v := range record.Values {
-			values = append(values, v.Value.Value)
-		}
-		if err := pipe.RPush(ctx, key, values...).Err(); err != nil {
-			return err
-		}
-		if record.Expiration > 0 {
-			if err := pipe.Expire(ctx, key, record.Expiration).Err(); err != nil {
-				return err
-			}
-		}
+	if v.Value == nil {
+		return ""
 	}
 
-	return nil
-}
-
-func (l *Loader) loadSortedSets(ctx context.Context, pipe redis.Pipeliner, db parser.Database) error {
-	if db.ZSets == nil {
-		return nil
-	}
-	for key, record := range db.ZSets.Values {
-		values := make([]redis.Z, 0, len(record.Values))
-		for _, v := range record.Values {
-			values = append(values, redis.Z{
-				Score:  v.Score,
-				Member: v.Value.Value,
-			})
-		}
-		if err := pipe.ZAdd(ctx, key, values...).Err(); err != nil {
-			return err
-		}
-		if record.Expiration > 0 {
-			if err := pipe.Expire(ctx, key, record.Expiration).Err(); err != nil {
-				return err
-			}
-		}
-	}
-
-	return nil
-}
-
-func (l *Loader) loadRedisDatabase(ctx context.Context, dbID int, db parser.Database, needTruncate bool) error {
-	pipe := l.client.Pipeline()
-	err := pipe.Select(ctx, dbID).Err()
-	if err != nil {
-		return err
-	}
-
-	if needTruncate {
-		if err := pipe.FlushDB(ctx).Err(); err != nil {
-			return err
-		}
-	}
-
-	if err := l.loadKeys(ctx, pipe, db); err != nil {
-		return err
-	}
-
-	if err := l.loadSets(ctx, pipe, db); err != nil {
-		return err
-	}
-
-	if err := l.loadHashes(ctx, pipe, db); err != nil {
-		return err
-	}
-
-	if err := l.loadLists(ctx, pipe, db); err != nil {
-		return err
-	}
-
-	if err := l.loadSortedSets(ctx, pipe, db); err != nil {
-		return err
-	}
-
-	if _, err := pipe.Exec(ctx); err != nil {
-		return err
-	}
-
-	return nil
-}
-
-func (l *Loader) loadData(fixtures []*parser.Fixture) error {
-	truncatedDatabases := make(map[int]struct{})
-
-	for _, redisFixture := range fixtures {
-		for dbID, db := range redisFixture.Databases {
-			var needTruncate bool
-			if _, ok := truncatedDatabases[dbID]; !ok {
-				truncatedDatabases[dbID] = struct{}{}
-				needTruncate = true
-			}
-			err := l.loadRedisDatabase(context.Background(), dbID, db, needTruncate)
-			if err != nil {
-				return err
-			}
-		}
-	}
-
-	return nil
+	return fmt.Sprint(v.Value)
 }

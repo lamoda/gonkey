@@ -1,0 +1,4 @@
+tables:
+  pgx_users:
+    - id: 314
+      name: PGX

@@ -1,0 +1,4 @@
+collections:
+  app.users:
+    - _id: 314
+      name: MongoDB

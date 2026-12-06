@@ -1,0 +1,6 @@
+databases:
+  1:
+    keys:
+      values:
+        extra:
+          value: additional fixture

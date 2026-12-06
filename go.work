@@ -7,6 +7,7 @@ use (
 	./storage/aerospike
 	./storage/mongo
 	./storage/pgx
+	./storage/redis
 	./storage/valkey
 	checker/addons/openapi2_compliance
 )
@@ -14,4 +15,6 @@ use (
 replace github.com/lamoda/gonkey/v2 v2.0.0 => .
 replace github.com/lamoda/gonkey/v2/storage/aerospike v1.0.0 => ./storage/aerospike
 replace github.com/lamoda/gonkey/v2/storage/mongo v1.0.0 => ./storage/mongo
+replace github.com/lamoda/gonkey/v2/storage/pgx v1.0.0 => ./storage/pgx
+replace github.com/lamoda/gonkey/v2/storage/redis v1.0.0 => ./storage/redis
 replace github.com/lamoda/gonkey/v2/storage/valkey v1.0.0 => ./storage/valkey

@@ -23,7 +23,7 @@ build: @build
 	echo "VERSION=$(VERSION)" > .artifact
 
 test:
-	go test -v ./... && (cd storage/aerospike && go test -v ./...) && (cd storage/valkey && go test -v ./...)
+	go test -v ./... ./storage/aerospike/... ./storage/redis/... ./storage/valkey/...
 
 test-integration:
 	sh integration/run.sh

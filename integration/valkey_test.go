@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/redis/go-redis/v9"
+	"github.com/valkey-io/valkey-go"
 
 	"github.com/lamoda/gonkey/v2/runner"
 	valkeyStorage "github.com/lamoda/gonkey/v2/storage/valkey"
@@ -32,7 +33,7 @@ func TestValkeyFixtureLoader(t *testing.T) {
 		TestsDir: "cases/valkey",
 		FixtureLoader: valkeyStorage.New(valkeyStorage.LoaderOptions{
 			FixtureDir: "fixtures/valkey",
-			Redis:      &redis.Options{Addr: addr},
+			Valkey:     valkey.ClientOption{InitAddress: []string{addr}},
 		}),
 	})
 }

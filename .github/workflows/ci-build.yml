@@ -30,10 +30,6 @@ jobs:
     - name: Check out code into the Go module directory
       uses: actions/checkout@v7
 
-    - name: Get dependencies
-      run: |
-        go get -v -t -d ./...
-
     - name: Build
       run: go build -v ./...
 
@@ -41,10 +37,7 @@ jobs:
       run: cd cmd/gonkey && go build -v .
 
     - name: Test
-      run: |
-        go test -v ./...
-        cd storage/aerospike && go test -v ./...
-        cd ../valkey && go test -v ./...
+      run: go test -v ./... ./storage/aerospike/... ./storage/redis/... ./storage/valkey/...
 
   integration:
     name: Storage integration tests

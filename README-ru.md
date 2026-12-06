@@ -6,7 +6,7 @@ Gonkey протестирует ваши сервисы, используя их
 
 - работает с REST/JSON API
 - проверка API сервиса на соответствие OpenAPI-спеке
-- заполнение БД сервиса данными из фикстур (PostgreSQL, MySQL, Aerospike, Redis; MongoDB доступна как дополнительный загрузчик при использовании библиотеки)
+- заполнение БД сервиса данными из фикстур (PostgreSQL, MySQL, Aerospike, Redis, Valkey; MongoDB доступна как дополнительный загрузчик при использовании библиотеки)
 - моки для имитации внешних сервисов
 - можно подключить к проекту как библиотеку и запускать вместе с юнит-тестами
 - запись результата тестов в виде отчета [Allure](http://allure.qatools.ru/) с поддержкой интеграции с TMS (TestIT, Allure TestOps)
@@ -95,9 +95,10 @@ CLI находится в отдельном Go-модуле. Установит
 - `-spec <...>` путь к файлу или URL со swagger-спецификацией сервиса
 - `-host <...>` хост:порт сервиса
 - `-tests <...>` файл или директория с тестами
-- `-db-type <...>` - тип базы данных. В данный момент поддерживается PostgreSQL, Aerospike, Redis.
+- `-db-type <...>` - тип базы данных. Поддерживаются PostgreSQL, MySQL, Aerospike, Redis и Valkey.
 - `-db_dsn <...>` dsn для вашей тестовой SQL базы данных (бд будет очищена перед наполнением!), поддерживается только PostgreSQL
 - `-aerospike_host <...>` при использовании Aerospike - URL для подключения к нему в формате `host:port/namespace`
+- `-valkey_url <...>` при использовании Valkey, например `valkey://localhost:6379`.
 - `-redis_url <...>` при использовании Redis - адрес для подключения к Redis, например `redis://user:password@localhost:6789/1?dial_timeout=1&db=1&read_timeout=6s&max_retries=2`
 - `-fixtures <...>` директория с вашими фикстурами
 - `-allure` генерировать allure-отчет
@@ -186,7 +187,7 @@ import (
   "testing"
 
   "github.com/lamoda/gonkey/v2/fixtures"
-  redisLoader "github.com/lamoda/gonkey/v2/storage/valkey"
+  redisLoader "github.com/lamoda/gonkey/v2/storage/redis"
   // redisLoader "custom_module/gonkey-redis" // внешняя библиотека, содержащая реализацию интерфейса fixtures.Loader
   redisClient "github.com/redis/go-redis/v9"
   "github.com/lamoda/gonkey/v2/runner"
@@ -1052,7 +1053,12 @@ sets:
 
 ### Redis
 
-Загрузчик фикстур для Redis/Valkey находится в отдельном необязательном модуле `github.com/lamoda/gonkey/v2/storage/valkey`. Подключите его командой `go get github.com/lamoda/gonkey/v2/storage/valkey` и передайте созданный загрузчик в поле `FixtureLoader` параметров `runner.RunWithTesting`.
+Redis и Valkey используют одинаковый формат фикстур. Для Redis подключите
+`github.com/lamoda/gonkey/v2/storage/redis` и передайте `redis.Options` из
+`go-redis`. Для Valkey подключите `github.com/lamoda/gonkey/v2/storage/valkey` и
+передайте `valkey.ClientOption` из `valkey-go` в поле `LoaderOptions.Valkey`.
+При использовании Gonkey как библиотеки передайте загрузчик в поле
+`FixtureLoader` параметров `runner.RunWithTesting`.
 
 Список, поддерживаемых структур данных:
 

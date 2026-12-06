@@ -11,9 +11,11 @@ require (
 	github.com/lamoda/gonkey/v2/storage/aerospike v1.0.0
 	github.com/lamoda/gonkey/v2/storage/mongo v1.0.0
 	github.com/lamoda/gonkey/v2/storage/pgx v0.0.0
+	github.com/lamoda/gonkey/v2/storage/redis v1.0.0
 	github.com/lamoda/gonkey/v2/storage/valkey v1.0.0
 	github.com/lib/pq v1.10.9
 	github.com/redis/go-redis/v9 v9.24.1
+	github.com/valkey-io/valkey-go v1.0.80
 	go.mongodb.org/mongo-driver/v2 v2.10.1
 )
 
@@ -48,11 +50,11 @@ require (
 	go.mongodb.org/mongo-driver v1.17.7 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
 	go.yaml.in/yaml/v4 v4.0.0 // indirect
-	golang.org/x/crypto v0.54.0 // indirect
-	golang.org/x/net v0.56.0 // indirect
+	golang.org/x/crypto v0.58.0 // indirect
+	golang.org/x/net v0.62.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
-	golang.org/x/text v0.41.0 // indirect
+	golang.org/x/text v0.44.0 // indirect
 	gopkg.in/yaml.v2 v2.4.0 // indirect
 )
 
@@ -67,3 +69,5 @@ replace github.com/lamoda/gonkey/v2/storage/mongo => ../storage/mongo
 replace github.com/lamoda/gonkey/v2/storage/pgx => ../storage/pgx
 
 replace github.com/lamoda/gonkey/v2/storage/valkey => ../storage/valkey
+
+replace github.com/lamoda/gonkey/v2/storage/redis => ../storage/redis

@@ -1,0 +1,8 @@
+- name: Load key/value fixtures
+  method: GET
+  path: /health
+  fixtures:
+    - records
+    - extra
+  response:
+    200: '{"status":"ok"}'

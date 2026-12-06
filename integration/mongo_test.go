@@ -17,7 +17,8 @@ import (
 	mongoStorage "github.com/lamoda/gonkey/v2/storage/mongo"
 )
 
-func TestMongoFixtureLoader(t *testing.T) {
+func openMongo(t *testing.T) *mongo.Client {
+	t.Helper()
 	uri := storageEnv(t, "GONKEY_TEST_MONGO_URI")
 
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -28,17 +29,23 @@ func TestMongoFixtureLoader(t *testing.T) {
 		t.Fatalf("connect to MongoDB: %v", err)
 	}
 
-	defer func() {
+	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		if err := client.Disconnect(ctx); err != nil {
 			t.Errorf("disconnect from MongoDB: %v", err)
 		}
-	}()
+	})
 
 	if err := client.Ping(ctx, nil); err != nil {
 		t.Fatalf("ping MongoDB: %v", err)
 	}
+
+	return client
+}
+
+func TestMongoFixtureLoader(t *testing.T) {
+	client := openMongo(t)
 
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		cursor, err := client.Database("app").Collection("users").Find(r.Context(), bson.D{}, options.Find().SetSort(bson.D{{Key: "_id", Value: 1}}))
