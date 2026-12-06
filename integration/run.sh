@@ -28,10 +28,11 @@ mysql_addr=$(compose port mysql 3306)
 mongo_addr=$(compose port mongo 27017)
 GONKEY_TEST_AEROSPIKE_ADDR=$(compose port aerospike 3000)
 GONKEY_TEST_VALKEY_ADDR=$(compose port valkey 6379)
+GONKEY_TEST_REDIS_ADDR=$(compose port redis 6379)
 
 export GONKEY_TEST_POSTGRES_DSN="postgres://gonkey:gonkey@$postgres_addr/gonkey_test?sslmode=disable"
 export GONKEY_TEST_MYSQL_DSN="gonkey:gonkey@tcp($mysql_addr)/gonkey_test"
 export GONKEY_TEST_MONGO_URI="mongodb://$mongo_addr"
-export GONKEY_TEST_AEROSPIKE_ADDR GONKEY_TEST_VALKEY_ADDR
+export GONKEY_TEST_AEROSPIKE_ADDR GONKEY_TEST_VALKEY_ADDR GONKEY_TEST_REDIS_ADDR
 
 GOWORK=off go test -count=1 -v ./...

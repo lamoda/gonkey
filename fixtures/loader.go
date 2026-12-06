@@ -17,6 +17,7 @@ const (
 	Aerospike
 	Redis
 	CustomLoader // using external loader if gonkey used as a library
+	Valkey
 )
 
 const (
@@ -24,6 +25,7 @@ const (
 	MysqlParam     = "mysql"
 	AerospikeParam = "aerospike"
 	RedisParam     = "redis"
+	ValkeyParam    = "valkey"
 )
 
 type Config struct {
@@ -64,7 +66,7 @@ func NewLoader(cfg *Config) Loader {
 			location,
 			cfg.Debug,
 		)
-	case Aerospike, Redis:
+	case Aerospike, Redis, Valkey:
 		panic("this storage requires its optional module and a custom fixture loader")
 	default:
 		panic("unknown db type")
@@ -83,6 +85,8 @@ func FetchDbType(dbType string) DbType {
 		return Aerospike
 	case RedisParam:
 		return Redis
+	case ValkeyParam:
+		return Valkey
 	default:
 		panic("unknown db type param")
 	}

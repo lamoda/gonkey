@@ -1,0 +1,36 @@
+databases:
+  1:
+    keys:
+      values:
+        shared:
+          value: first
+          expiration: 1m
+    sets:
+      values:
+        numbers:
+          values:
+            - value: 2.5
+            - value: 1
+    hashes:
+      values:
+        profile:
+          values:
+            - key: name
+              value: Ada
+    lists:
+      values:
+        queue:
+          values:
+            - value: 2
+            - value: 1
+    zsets:
+      values:
+        ranking:
+          values:
+            - value: Ada
+              score: 1.5
+  2:
+    keys:
+      values:
+        shared:
+          value: second

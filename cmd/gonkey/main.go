@@ -14,6 +14,7 @@ import (
 	"github.com/joho/godotenv"
 	_ "github.com/lib/pq"
 	"github.com/redis/go-redis/v9"
+	"github.com/valkey-io/valkey-go"
 
 	"github.com/lamoda/gonkey/v2/checker/response_body"
 	"github.com/lamoda/gonkey/v2/checker/response_db"
@@ -22,6 +23,7 @@ import (
 	"github.com/lamoda/gonkey/v2/output/console_colored"
 	"github.com/lamoda/gonkey/v2/runner"
 	aerospikeAdapter "github.com/lamoda/gonkey/v2/storage/aerospike"
+	redisLoader "github.com/lamoda/gonkey/v2/storage/redis"
 	valkeyLoader "github.com/lamoda/gonkey/v2/storage/valkey"
 	"github.com/lamoda/gonkey/v2/testloader/yaml_file"
 	"github.com/lamoda/gonkey/v2/variables"
@@ -33,6 +35,7 @@ type config struct {
 	DbDsn            string
 	AerospikeHost    string
 	RedisURL         string
+	ValkeyURL        string
 	FixturesLocation string
 	EnvFile          string
 	Allure           bool
@@ -142,9 +145,18 @@ func initLoaders(storages storages, cfg config) fixtures.Loader {
 		if err != nil {
 			log.Panic("redis_url attribute is not a valid URL")
 		}
-		fixturesLoader = valkeyLoader.New(valkeyLoader.LoaderOptions{
+		fixturesLoader = redisLoader.New(redisLoader.LoaderOptions{
 			FixtureDir: cfg.FixturesLocation,
 			Redis:      redisOptions,
+		})
+	case cfg.DbType == fixtures.ValkeyParam:
+		valkeyOptions, err := valkey.ParseURL(cfg.ValkeyURL)
+		if err != nil {
+			log.Fatal("valkey_url attribute is not a valid URL")
+		}
+		fixturesLoader = valkeyLoader.New(valkeyLoader.LoaderOptions{
+			FixtureDir: cfg.FixturesLocation,
+			Valkey:     valkeyOptions,
 		})
 	default:
 		log.Fatal(errors.New("you should specify db_dsn to load fixtures"))
@@ -239,6 +251,7 @@ func getConfig() config {
 		"Aerospike host for fixtures in form of 'host:port/namespace' (WARNING! Aerospike sets will be truncated)",
 	)
 	flag.StringVar(&cfg.RedisURL, "redis_url", "", "Redis server URL for fixture loading")
+	flag.StringVar(&cfg.ValkeyURL, "valkey_url", "", "Valkey server URL for fixture loading")
 	flag.StringVar(&cfg.FixturesLocation, "fixtures", "", "Path to fixtures directory")
 	flag.StringVar(&cfg.EnvFile, "env-file", "", "Path to env-file")
 	flag.BoolVar(&cfg.Allure, "allure", true, "Make Allure report")
@@ -249,7 +262,7 @@ func getConfig() config {
 		&cfg.DbType,
 		"db-type",
 		fixtures.PostgresParam,
-		"Type of database (options: postgres, mysql, aerospike, redis)",
+		"Type of database (options: postgres, mysql, aerospike, redis, valkey)",
 	)
 
 	flag.Parse()

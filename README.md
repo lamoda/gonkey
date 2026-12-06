@@ -8,7 +8,7 @@ Capabilities:
 
 - works with REST/JSON API
 - tests service API for compliance with OpenAPI-specs
-- seeds the DB with fixtures data (supports PostgreSQL, MySQL, Aerospike, Redis, and optional MongoDB loading when used as a library)
+- seeds the DB with fixtures data (supports PostgreSQL, MySQL, Aerospike, Redis, Valkey, and optional MongoDB loading when used as a library)
 - provides mocks for external services
 - can be used as a library and ran together with unit-tests
 - stores the results as an [Allure](http://allure.qatools.ru/) report with TMS integration support (TestIT, Allure TestOps)
@@ -97,8 +97,9 @@ The CLI is a separate module. Install it with `go install github.com/lamoda/gonk
 - `-spec <...>` path to a file or URL with the swagger-specs for the service
 - `-host <...>` service host:port
 - `-tests <...>` test file or directory
-- `-db-type <...>` - database type. PostgreSQL, Aerospike, Redis are currently supported.
+- `-db-type <...>` - database type. PostgreSQL, MySQL, Aerospike, Redis, and Valkey are supported.
 - `-aerospike_host <...>` when using Aerospike - connection URL in a form of `host:port/namespace`
+- `-valkey_url <...>` when using Valkey, for example `valkey://localhost:6379`.
 - `-redis_url <...>` when using Redis - connection address, for example `redis://user:password@localhost:6789/1?dial_timeout=1&db=1&read_timeout=6s&max_retries=2`
 - `-db_dsn <...>` DSN for the test DB (the DB will be cleared before seeding!), supports only PostgreSQL
 - `-fixtures <...>` fixtures directory
@@ -188,7 +189,7 @@ import (
   "testing"
 
   "github.com/lamoda/gonkey/v2/fixtures"
-  redisLoader "github.com/lamoda/gonkey/v2/storage/valkey"
+  redisLoader "github.com/lamoda/gonkey/v2/storage/redis"
   // redisLoader "custom_module/gonkey-redis" // custom implementation of a fixtures.Loader interface
   redisClient "github.com/redis/go-redis/v9"
   "github.com/lamoda/gonkey/v2/runner"
@@ -1056,7 +1057,11 @@ Records linking and expressions are currently not supported.
 
 ### Redis
 
-Supports loading test data with fixtures for Redis/Valkey key/value storage. This support is provided by the optional module `github.com/lamoda/gonkey/v2/storage/valkey`; add it with `go get github.com/lamoda/gonkey/v2/storage/valkey`. Pass its loader as `FixtureLoader` when using Gonkey as a library.
+Redis and Valkey use the same fixture format. For Redis, use the optional module
+`github.com/lamoda/gonkey/v2/storage/redis` with `redis.Options` from `go-redis`.
+For Valkey, use `github.com/lamoda/gonkey/v2/storage/valkey` with
+`LoaderOptions.Valkey` set to a `valkey.ClientOption` from `valkey-go`.
+Pass either loader as `FixtureLoader` when using Gonkey as a library.
 
 List of supported data structures:
 

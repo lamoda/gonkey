@@ -7,7 +7,7 @@ import (
 	"github.com/lamoda/gonkey/v2/internal/testutils"
 )
 
-func TestRedisFixtureParser_Load(t *testing.T) {
+func TestValkeyFixtureParser_Load(t *testing.T) {
 	type args struct {
 		fixtures []string
 	}
@@ -25,7 +25,7 @@ func TestRedisFixtureParser_Load(t *testing.T) {
 		{
 			name: "test basic",
 			args: args{
-				fixtures: []string{"redis"},
+				fixtures: []string{"valkey"},
 			},
 			want: want{
 				fixtures: []*Fixture{
@@ -156,7 +156,7 @@ func TestRedisFixtureParser_Load(t *testing.T) {
 		{
 			name: "extend",
 			args: args{
-				fixtures: []string{"redis_extend"},
+				fixtures: []string{"valkey_extend"},
 			},
 			want: want{
 				fixtures: []*Fixture{
@@ -468,12 +468,12 @@ func TestRedisFixtureParser_Load(t *testing.T) {
 		{
 			name: "inherits",
 			args: args{
-				fixtures: []string{"redis_inherits"},
+				fixtures: []string{"valkey_inherits"},
 			},
 			want: want{
 				fixtures: []*Fixture{
 					{
-						Inherits: []string{"redis_extend"},
+						Inherits: []string{"valkey_extend"},
 						Databases: map[int]Database{
 							1: {
 								Keys: &Keys{
@@ -698,7 +698,7 @@ func TestRedisFixtureParser_Load(t *testing.T) {
 	p := New([]string{"../testdata"})
 
 	// test parsing example file from README
-	_, err := p.ParseFiles(NewContext(), []string{"redis_example"})
+	_, err := p.ParseFiles(NewContext(), []string{"valkey_example"})
 	if err != nil {
 		t.Errorf("example file test error: %s", err)
 	}

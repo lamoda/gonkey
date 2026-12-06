@@ -6,7 +6,7 @@ Run from the repository root with Go and Docker Compose installed.
 make test-integration
 ```
 
-The target starts five services in an isolated Compose project, waits for their
+The target starts six services in an isolated Compose project, waits for their
 health checks, and runs the Go tests. It publishes random ports on loopback
 and removes the containers, network, and volumes on exit. GitHub Actions runs
 the same target in a separate Linux job. Run `make test` for the regular suite
@@ -19,7 +19,8 @@ without Docker.
 | MySQL | SQL fixtures, typed row checks, and named `dbChecks` |
 | MongoDB | Document fixtures, HTTP readback, and `dbChecks` |
 | Aerospike | Record fixtures and `dbChecks` |
-| Valkey | Fixtures for the Redis/Valkey adapter and HTTP readback |
+| Redis | Strings, sets, hashes, lists, sorted sets, TTL, and logical database isolation |
+| Valkey | The same fixture coverage and HTTP readback |
 
 The multi-database scenario loads named PostgreSQL and MySQL fixtures in the
 same run. The HTTP scenarios cover response bodies, headers, and the OpenAPI 2
@@ -39,4 +40,17 @@ from the repository root. The fixture loader clears the test tables.
 ```sh
 cd integration
 GOWORK=off go test -count=1 -v -run '^TestPGXDatabaseChecker$' .
+```
+
+## Redis and Valkey
+
+[`TestKeyValueFixtures`](key_value_test.go) runs the same fixture scenario with
+both loaders. To run it against existing disposable servers, set
+`GONKEY_TEST_REDIS_ADDR` and `GONKEY_TEST_VALKEY_ADDR` to their `host:port`
+addresses. The fixture loaders clear the logical databases named in the
+fixtures.
+
+```sh
+cd integration
+GOWORK=off go test -count=1 -v -run '^TestKeyValueFixtures$' .
 ```
