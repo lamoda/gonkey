@@ -12,6 +12,8 @@ Gonkey протестирует ваши сервисы, используя их
 - запись результата тестов в виде отчета [Allure](http://allure.qatools.ru/) с поддержкой интеграции с TMS (TestIT, Allure TestOps)
 - имеется [JSON-schema](#json-schema) для автодополнения и валидации YAML-файлов Gonkey
 
+Для проверки изменений на реальных хранилищах запустите [`make test-integration`](integration).
+
 ## Содержание
 
 - [Gonkey: инструмент автоматизации тестирования](#gonkey-инструмент-автоматизации-тестирования)
@@ -968,7 +970,7 @@ runner.RunWithTesting(t, &runner.RunWithTestingParams{
 })
 ```
 
-Используйте обычные PostgreSQL-фикстуры и SQL-проверки (`dbQuery`, `dbResponse` и `dbChecks`). По умолчанию перед вставкой загрузчик очищает таблицы из фикстур командой `TRUNCATE ... CASCADE`. Запускайте сценарии на тестовой БД. См. [пример с pgx](_example/checkers#postgresql-with-pgx).
+Используйте обычные PostgreSQL-фикстуры и SQL-проверки (`dbQuery`, `dbResponse` и `dbChecks`). По умолчанию перед вставкой загрузчик очищает таблицы из фикстур командой `TRUNCATE ... CASCADE`. Запускайте сценарии на тестовой БД. См. [интеграционный тест с pgx](integration#postgresql-with-pgx).
 
 ### Aerospike
 

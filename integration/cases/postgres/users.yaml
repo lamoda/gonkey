@@ -1,0 +1,11 @@
+- name: load PostgreSQL fixtures and check rows through database/sql
+  method: POST
+  path: /users
+  request: '{"name":"Ada"}'
+  response:
+    201: '{"id":42}'
+  fixtures:
+    - postgres.yaml
+  dbQuery: 'SELECT id, name FROM users WHERE id = 42'
+  dbResponse:
+    - '{"id":42,"name":"Ada"}'

@@ -6,7 +6,7 @@ VERSION=$(shell git describe --tags 2> /dev/null || git rev-parse --short HEAD)
 
 DOCKER_TAG ?= latest
 
-.PHONY: @dockerbuild @push @stub test
+.PHONY: @dockerbuild @push @stub test test-integration
 
 build: @build
 
@@ -24,6 +24,9 @@ build: @build
 
 test:
 	go test -v ./... && (cd storage/aerospike && go test -v ./...) && (cd storage/valkey && go test -v ./...)
+
+test-integration:
+	sh integration/run.sh
 
 lint:
 	docker run --rm -v $(PWD):/app -w /app golangci/golangci-lint:v2.11.4 golangci-lint run -v

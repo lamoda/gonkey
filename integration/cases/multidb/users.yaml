@@ -1,0 +1,26 @@
+- name: load named MySQL and PostgreSQL fixtures
+  method: GET
+  path: /health
+  fixturesWithDb:
+    - dbName: mysql
+      files:
+        - mysql-multidb.yaml
+    - dbName: postgres
+      files:
+        - postgres-multidb.yaml
+  response:
+    200: '{"status":"ok"}'
+  dbChecks:
+    - dbName: postgres
+      dbQuery: 'SELECT id, name FROM users WHERE id = 43'
+      dbResponse:
+        - '{"id":43,"name":"Grace"}'
+    - dbName: mysql
+      dbQuery: |
+        SELECT id, my_field, amount, details, note
+        FROM my_table
+        WHERE id = 1 OR my_field = 'a;b'
+        ORDER BY id;
+      dbResponse:
+        - '{"id":1,"my_field":"654321","amount":12.5,"details":{"active":true},"note":null}'
+        - '{"id":2,"my_field":"a;b","amount":0.25,"details":{"active":false},"note":"second"}'

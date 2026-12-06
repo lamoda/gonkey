@@ -1,0 +1,10 @@
+- name: check a MySQL text column
+  method: GET
+  path: /health
+  response:
+    200: '{"status":"ok"}'
+  fixtures:
+    - mysql.yaml
+  dbQuery: SELECT my_field FROM my_table WHERE id = 1
+  dbResponse:
+    - '{"my_field": "123456"}'

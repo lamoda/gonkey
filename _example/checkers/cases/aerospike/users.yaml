@@ -1,9 +1,0 @@
-- name: check an Aerospike record
-  method: GET
-  path: /records/aerospike/user-1
-  response:
-    200: '{"name":"Ada","active":true}'
-  dbChecks:
-    - dbQuery: '{"set":"users","key":"user-1"}'
-      dbResponse:
-        - '{"name":"Ada","active":true}'

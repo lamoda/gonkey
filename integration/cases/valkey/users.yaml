@@ -1,0 +1,7 @@
+- name: return a user loaded from Valkey fixtures
+  method: GET
+  path: /users/1
+  fixtures:
+    - users.yaml
+  response:
+    200: 'Ada'

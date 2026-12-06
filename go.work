@@ -3,13 +3,11 @@ go 1.27
 use (
 	.
 	./cmd/gonkey
+	./integration
 	./storage/aerospike
 	./storage/mongo
 	./storage/pgx
 	./storage/valkey
-	_example
-	_example/mongo
-	_example/checkers
 	checker/addons/openapi2_compliance
 )
 

@@ -1,0 +1,5 @@
+sets:
+  users:
+    user-1:
+      name: Ada
+      active: true
