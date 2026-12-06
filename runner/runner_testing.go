@@ -10,8 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/joho/godotenv"
-
 	"github.com/lamoda/gonkey/v2/checker"
 	"github.com/lamoda/gonkey/v2/checker/response_body"
 	"github.com/lamoda/gonkey/v2/checker/response_db"
@@ -34,7 +32,6 @@ type RunWithTestingParams struct {
 	DB          *sql.DB
 	// If DB parameter present, used to recognize type of database, if not set, by default uses Postgres
 	DbType        fixtures.DbType
-	EnvFilePath   string
 	OutputFunc    output.OutputInterface
 	Checkers      []checker.CheckerInterface
 	FixtureLoader fixtures.Loader
@@ -64,12 +61,6 @@ func RunWithTesting(t *testing.T, params *RunWithTestingParams) {
 	if params.Mocks != nil {
 		mocksLoader = mocks.NewLoader(params.Mocks)
 		registerMocksEnvironment(params.Mocks)
-	}
-
-	if params.EnvFilePath != "" {
-		if err := godotenv.Load(params.EnvFilePath); err != nil {
-			t.Fatal(err)
-		}
 	}
 
 	debug := os.Getenv("GONKEY_DEBUG") != ""

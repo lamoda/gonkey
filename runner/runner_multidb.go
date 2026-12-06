@@ -7,8 +7,6 @@ import (
 	"os"
 	"testing"
 
-	"github.com/joho/godotenv"
-
 	"github.com/lamoda/gonkey/v2/checker"
 	"github.com/lamoda/gonkey/v2/checker/response_body"
 	"github.com/lamoda/gonkey/v2/checker/response_db"
@@ -35,7 +33,6 @@ type RunWithMultiDbParams struct {
 	Mocks         *mocks.Mocks
 	FixturesDir   string
 	DbMap         map[string]*DbMapInstance
-	EnvFilePath   string
 	OutputFunc    output.OutputInterface
 	Checkers      []checker.CheckerInterface
 	FixtureLoader fixtures.LoaderMultiDb
@@ -51,12 +48,6 @@ func RunWithMultiDb(t *testing.T, params *RunWithMultiDbParams) {
 	if params.Mocks != nil {
 		mocksLoader = mocks.NewLoader(params.Mocks)
 		registerMocksEnvironment(params.Mocks)
-	}
-
-	if params.EnvFilePath != "" {
-		if err := godotenv.Load(params.EnvFilePath); err != nil {
-			t.Fatal(err)
-		}
 	}
 
 	// Configure fixture loader
