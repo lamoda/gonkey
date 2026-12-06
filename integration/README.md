@@ -22,9 +22,10 @@ without Docker.
 | Redis | Strings, sets, hashes, lists, sorted sets, TTL, and logical database isolation |
 | Valkey | The same fixture coverage and HTTP readback |
 
-The multi-database scenario loads named PostgreSQL and MySQL fixtures in the
-same run. The HTTP scenarios cover response bodies, headers, and the OpenAPI 2
-checker.
+[`TestAllStorageFixtures`](all_storages_test.go) uses `fixturesWithDb` in one
+scenario to load all six services, including PostgreSQL through both
+`database/sql` and pgx. A single HTTP response verifies the data read back from
+each connection. The HTTP checker scenarios also cover headers and OpenAPI 2.
 
 ## PostgreSQL with pgx
 

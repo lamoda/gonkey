@@ -142,6 +142,7 @@ func loadDatabase(ctx context.Context, client valkey.Client, db parser.Database)
 			return err
 		}
 	}
+
 	return nil
 }
 
@@ -152,5 +153,6 @@ func encodeValue(v parser.Value) string {
 	if v.Value == nil {
 		return ""
 	}
+
 	return fmt.Sprint(v.Value)
 }

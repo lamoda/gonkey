@@ -128,15 +128,29 @@ func storageEnv(t *testing.T, name string) string {
 }
 
 func TestPGXDatabaseChecker(t *testing.T) {
-	dsn := storageEnv(t, "GONKEY_TEST_POSTGRES_DSN")
-
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
+	pool := openPGX(t, ctx)
+
+	server := newServer()
+	defer server.Close()
+	runner.RunWithTesting(t, &runner.RunWithTestingParams{
+		Server:        server,
+		TestsDir:      "cases/pgx",
+		FixtureLoader: pgxStorage.NewLoader(ctx, pool, "fixtures/pgx", false),
+		Checkers:      []checker.CheckerInterface{pgxStorage.NewChecker(ctx, pool)},
+	})
+}
+
+func openPGX(t *testing.T, ctx context.Context) *pgxpool.Pool {
+	t.Helper()
+	dsn := storageEnv(t, "GONKEY_TEST_POSTGRES_DSN")
+
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
 		t.Fatalf("create pgx pool: %v", err)
 	}
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 
 	if _, err := pool.Exec(ctx, `
 		CREATE TABLE IF NOT EXISTS pgx_users (
@@ -151,17 +165,11 @@ func TestPGXDatabaseChecker(t *testing.T) {
 		t.Fatalf("create PostgreSQL fixture tables: %v", err)
 	}
 
-	server := newServer()
-	defer server.Close()
-	runner.RunWithTesting(t, &runner.RunWithTestingParams{
-		Server:        server,
-		TestsDir:      "cases/pgx",
-		FixtureLoader: pgxStorage.NewLoader(ctx, pool, "fixtures/pgx", false),
-		Checkers:      []checker.CheckerInterface{pgxStorage.NewChecker(ctx, pool)},
-	})
+	return pool
 }
 
-func TestAerospikeChecker(t *testing.T) {
+func openAerospike(t *testing.T) *aerospikeClient.Client {
+	t.Helper()
 	hosts, err := aerospikeClient.NewHosts(storageEnv(t, "GONKEY_TEST_AEROSPIKE_ADDR"))
 	if err != nil {
 		t.Fatalf("parse Aerospike address: %v", err)
@@ -170,8 +178,13 @@ func TestAerospikeChecker(t *testing.T) {
 	if err != nil {
 		t.Fatalf("connect to Aerospike: %v", err)
 	}
-	defer client.Close()
+	t.Cleanup(client.Close)
 
+	return client
+}
+
+func TestAerospikeChecker(t *testing.T) {
+	client := openAerospike(t)
 	storage := aerospikeStorage.New(client, "test")
 
 	server := newServer()

@@ -1,0 +1,29 @@
+- name: load and read fixtures from every storage
+  method: GET
+  path: /records
+  fixturesWithDb:
+    - dbName: postgres
+      files: [postgres.yaml]
+    - dbName: pgx
+      files: [pgx.yaml]
+    - dbName: mysql
+      files: [mysql.yaml]
+    - dbName: mongo
+      files: [mongo.yaml]
+    - dbName: aerospike
+      files: [aerospike.yaml]
+    - dbName: redis
+      files: [key-value.yaml]
+    - dbName: valkey
+      files: [key-value.yaml]
+  response:
+    200: |
+      {
+        "postgres": "Postgres",
+        "pgx": "PGX",
+        "mysql": "MySQL",
+        "mongo": "MongoDB",
+        "aerospike": "Aerospike",
+        "redis": "loaded",
+        "valkey": "loaded"
+      }

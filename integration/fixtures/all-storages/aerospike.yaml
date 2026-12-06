@@ -1,0 +1,4 @@
+sets:
+  users:
+    all-storages:
+      name: Aerospike
