@@ -222,6 +222,24 @@ The tests can be now ran with `go test`, for example: `go test ./...`.
 
 ## Test scenario example
 
+Request and expected response JSON can also be stored in separate files. Paths
+are relative to the scenario YAML file. `overrideParams` replaces values in
+the parsed JSON; use dotted object keys and bracket notation for array indexes.
+`responseFromFile` represents the expected HTTP 200 response.
+
+```yaml
+- method: POST
+  path: /orders
+  requestFromFile:
+    file: requests/create-order.json
+    overrideParams:
+      order[0].amount: 1000.01
+  responseFromFile:
+    file: responses/create-order.json
+    overrideParams:
+      order[0].amount: 1000.01
+```
+
 ```yaml
 - name: WHEN the list of orders is requested MUST successfully response
   method: GET

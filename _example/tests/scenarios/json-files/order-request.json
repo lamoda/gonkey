@@ -1,0 +1,9 @@
+{
+  "order": [
+    {
+      "id": "order-42",
+      "amount": 12.5,
+      "currency": "RUB"
+    }
+  ]
+}
