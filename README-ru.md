@@ -25,6 +25,7 @@ Gonkey протестирует ваши сервисы, используя их
   - [Переменные](#переменные)
     - [Способы присвоения](#способы-присвоения)
       - [В описании самого теста](#в-описании-самого-теста)
+      - [Из зарегистрированной функции](#из-зарегистрированной-функции)
       - [Из результатов предыдущего запроса](#из-результатов-предыдущего-запроса)
       - [Из результата текущего запроса](#из-результата-текущего-запроса)
       - [Из запроса, пойманного моком](#из-запроса-пойманного-моком)
@@ -523,6 +524,35 @@ runner.RunWithTesting(t, &runner.RunWithTestingParams{
   request: '{"reqParam": "{{ $reqParam }}"}'
   response:
     200: "{{ $resp }}"
+```
+
+#### Из зарегистрированной функции
+
+При использовании Gonkey как Go-библиотеки зарегистрируйте функции по имени через `VariableFunctions` в `RunWithTestingParams`, `RunWithMultiDbParams` или `runner.Config`. Сигнатура функции — `func() (string, error)`. В примере используется пакет `uuid` из стандартной библиотеки Go.
+
+```go
+runner.RunWithTesting(t, &runner.RunWithTestingParams{
+    Server:   srv,
+    TestsDir: "cases",
+    VariableFunctions: map[string]runner.VariableFunction{
+        "generateUUID4": func() (string, error) {
+            return uuid.NewV4().String(), nil
+        },
+    },
+})
+```
+
+Чтобы вызвать зарегистрированную функцию, укажите `$имя()` как полное значение переменной. Gonkey вычисляет значение переменной один раз для каждого теста или кейса и использует его в запросе и проверках. Если функция вернёт ошибку, тест завершится до отправки запроса.
+
+```yaml
+- name: Echo a generated UUID
+  method: POST
+  path: /echo
+  variables:
+    myUUID: $generateUUID4()
+  request: "{{$myUUID}}"
+  response:
+    200: "{{$myUUID}}"
 ```
 
 #### Из результатов предыдущего запроса

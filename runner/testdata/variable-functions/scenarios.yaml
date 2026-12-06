@@ -1,0 +1,38 @@
+- name: Generate a UUID
+  method: POST
+  path: /echo
+  variables:
+    id: $generateUUID4()
+    literal: $unregistered()
+  headers:
+    X-Literal: "{{$literal}}"
+  request: "{{$id}}"
+  response:
+    200: "{{$id}}"
+  responseHeaders:
+    200:
+      X-Literal: "$unregistered()"
+
+- name: Reuse the UUID in the next test
+  method: POST
+  path: /echo
+  variables:
+    matcher: '$matchRegexp(^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$)'
+  request: "{{$id}}"
+  response:
+    200: "{{$matcher}}"
+
+- name: Generate a UUID per case
+  method: POST
+  path: /echo
+  request: "{{$caseID}}"
+  response:
+    200: "{{$caseID}}"
+  cases:
+    - name: defines the function
+      variables:
+        caseID: $generateUUID4()
+    - name: inherits the function
+    - name: overrides the function
+      variables:
+        caseID: fixed

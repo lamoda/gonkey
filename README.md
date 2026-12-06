@@ -27,6 +27,7 @@ Capabilities:
   - [Variables](#variables)
     - [Assignment](#assignment)
       - [In the description of the test](#in-the-description-of-the-test)
+      - [From a registered function](#from-a-registered-function)
       - [From the response of the previous test](#from-the-response-of-the-previous-test)
       - [From the response of currently running test](#from-the-response-of-currently-running-test)
       - [From a request caught by a mock](#from-a-request-caught-by-a-mock)
@@ -523,6 +524,35 @@ Example:
   request: '{"reqParam": "{{ $reqParam }}"}'
   response:
     200: "{{ $resp }}"
+```
+
+#### From a registered function
+
+When using Gonkey as a Go library, register functions by name through `VariableFunctions` in `RunWithTestingParams`, `RunWithMultiDbParams`, or `runner.Config`. Each function has the signature `func() (string, error)`. This example uses `uuid` from the Go standard library.
+
+```go
+runner.RunWithTesting(t, &runner.RunWithTestingParams{
+    Server:   srv,
+    TestsDir: "cases",
+    VariableFunctions: map[string]runner.VariableFunction{
+        "generateUUID4": func() (string, error) {
+            return uuid.NewV4().String(), nil
+        },
+    },
+})
+```
+
+Set a variable's entire value to `$name()` to call a registered function. Gonkey evaluates the variable once per test or case and reuses its value in the request and checks. If the function returns an error, the test fails before sending the request.
+
+```yaml
+- name: Echo a generated UUID
+  method: POST
+  path: /echo
+  variables:
+    myUUID: $generateUUID4()
+  request: "{{$myUUID}}"
+  response:
+    200: "{{$myUUID}}"
 ```
 
 #### From the response of the previous test
