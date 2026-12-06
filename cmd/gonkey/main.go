@@ -12,6 +12,7 @@ import (
 
 	"github.com/aerospike/aerospike-client-go/v5"
 	"github.com/joho/godotenv"
+	_ "github.com/lib/pq"
 	"github.com/redis/go-redis/v9"
 
 	"github.com/lamoda/gonkey/v2/checker/response_body"
