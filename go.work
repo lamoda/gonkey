@@ -5,6 +5,7 @@ use (
 	./cmd/gonkey
 	./storage/aerospike
 	./storage/valkey
+	_example
 )
 
 replace github.com/lamoda/gonkey/v2 v2.0.0 => .
