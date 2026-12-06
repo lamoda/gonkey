@@ -14,13 +14,23 @@ import (
 )
 
 type ResponseDbChecker struct {
-	db *sql.DB
+	query func(string) ([]string, error)
 }
 
 func NewChecker(dbConnect *sql.DB) checker.CheckerInterface {
-	return &ResponseDbChecker{
-		db: dbConnect,
-	}
+	return newSQLChecker(dbConnect)
+}
+
+func newSQLChecker(db *sql.DB) *ResponseDbChecker {
+	return &ResponseDbChecker{query: func(query string) ([]string, error) {
+		return newQuery(query, db)
+	}}
+}
+
+// NewCheckerWithQuery creates a checker that uses query to execute dbQuery
+// and return one JSON string per row.
+func NewCheckerWithQuery(query func(string) ([]string, error)) checker.CheckerInterface {
+	return &ResponseDbChecker{query: query}
 }
 
 func (c *ResponseDbChecker) Check(t models.TestInterface, result *models.Result) ([]error, error) {
@@ -51,10 +61,8 @@ func (c *ResponseDbChecker) check(
 	result *models.Result,
 	queryIndex int,
 ) ([]error, error) {
-	var errors []error
-
 	if t.DbQueryString() == "" && t.DbResponseJson() == nil {
-		return errors, nil
+		return nil, nil
 	}
 
 	if t.DbQueryString() == "" {
@@ -65,7 +73,7 @@ func (c *ResponseDbChecker) check(
 		return nil, fmt.Errorf("expected DB response not found for test \"%s\"", testName)
 	}
 
-	actualDbResponse, err := newQuery(t.DbQueryString(), c.db)
+	actualDbResponse, err := c.query(t.DbQueryString())
 	if err != nil {
 		return nil, err
 	}
@@ -75,29 +83,7 @@ func (c *ResponseDbChecker) check(
 		models.DatabaseResult{Query: t.DbQueryString(), Response: actualDbResponse},
 	)
 
-	if err := compareDbResponseLength(t.DbResponseJson(), actualDbResponse, t.DbQueryString()); err != nil {
-		errors = append(errors, models.NewDatabaseErrorWithIdentifier(queryIndex, "%s", err.Error()))
-
-		return errors, nil
-	}
-	expectedItems, err := toJSONArray(t.DbResponseJson(), "expected", testName)
-	if err != nil {
-		return nil, err
-	}
-	actualItems, err := toJSONArray(actualDbResponse, "actual", testName)
-	if err != nil {
-		return nil, err
-	}
-
-	errs := compare.Compare(expectedItems, actualItems, compare.Params{
-		IgnoreArraysOrdering: ignoreOrdering,
-	})
-
-	for _, err := range errs {
-		errors = append(errors, models.NewDatabaseErrorWithIdentifier(queryIndex, "%s", err.Error()))
-	}
-
-	return errors, nil
+	return CompareResponse(testName, ignoreOrdering, t.DbQueryString(), t.DbResponseJson(), actualDbResponse, queryIndex)
 }
 
 func toJSONArray(items []string, qual, testName string) ([]any, error) {

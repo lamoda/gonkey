@@ -5,6 +5,7 @@ use (
 	./cmd/gonkey
 	./storage/aerospike
 	./storage/mongo
+	./storage/pgx
 	./storage/valkey
 	_example
 	_example/mongo

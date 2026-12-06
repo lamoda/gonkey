@@ -1,7 +1,6 @@
 package postgres
 
 import (
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,7 +16,7 @@ import (
 )
 
 type LoaderPostgres struct {
-	db              *sql.DB
+	begin           func() (Transaction, error)
 	location        string
 	debug           bool
 	resetWithDelete bool
@@ -86,19 +85,6 @@ func WithDeleteReset() Option {
 	return func(l *LoaderPostgres) {
 		l.resetWithDelete = true
 	}
-}
-
-func New(db *sql.DB, location string, debug bool, opts ...Option) *LoaderPostgres {
-	l := &LoaderPostgres{
-		db:       db,
-		location: location,
-		debug:    debug,
-	}
-	for _, opt := range opts {
-		opt(l)
-	}
-
-	return l
 }
 
 func (f *LoaderPostgres) Load(names []string) error {
@@ -220,7 +206,11 @@ func (f *LoaderPostgres) loadYml(data []byte, ctx *loadContext) error {
 }
 
 func (f *LoaderPostgres) loadTables(ctx *loadContext) error {
-	tx, err := f.db.Begin()
+	if len(ctx.tables) == 0 {
+		return nil
+	}
+
+	tx, err := f.begin()
 	if err != nil {
 		return err
 	}
@@ -249,7 +239,7 @@ func (f *LoaderPostgres) loadTables(ctx *loadContext) error {
 }
 
 // truncateTables truncates table
-func (f *LoaderPostgres) truncateTables(tx *sql.Tx, tables ...loadedTable) error {
+func (f *LoaderPostgres) truncateTables(tx Transaction, tables ...loadedTable) error {
 	set := make(map[string]struct{})
 	tablesToTruncate := make([]string, 0, len(tables))
 	for _, t := range tables {
@@ -271,7 +261,7 @@ func (f *LoaderPostgres) truncateTables(tx *sql.Tx, tables ...loadedTable) error
 	if f.debug {
 		fmt.Println("Issuing SQL:", query)
 	}
-	_, err := tx.Exec(query)
+	err := tx.Exec(query)
 	if err != nil {
 		return err
 	}
@@ -283,28 +273,25 @@ func (f *LoaderPostgres) truncateTables(tx *sql.Tx, tables ...loadedTable) error
 // session_replication_role = replica (scoped to the transaction) disables FK
 // triggers so tables can be cleared in any order without CASCADE; the role is
 // then restored so the subsequent inserts still enforce foreign keys.
-func (f *LoaderPostgres) deleteTables(tx *sql.Tx, tables []string) error {
-	if _, err := tx.Exec("SET LOCAL session_replication_role = replica"); err != nil {
+func (f *LoaderPostgres) deleteTables(tx Transaction, tables []string) error {
+	if err := tx.Exec("SET LOCAL session_replication_role = replica"); err != nil {
 		return err
 	}
 
 	for _, table := range tables {
-		//nolint:gosec // Table names come from fixture definitions, not user input.
 		query := fmt.Sprintf("DELETE FROM %s", table)
 		if f.debug {
 			fmt.Println("Issuing SQL:", query)
 		}
-		if _, err := tx.Exec(query); err != nil {
+		if err := tx.Exec(query); err != nil {
 			return err
 		}
 	}
 
-	_, err := tx.Exec("SET LOCAL session_replication_role = DEFAULT")
-
-	return err
+	return tx.Exec("SET LOCAL session_replication_role = DEFAULT")
 }
 
-func (f *LoaderPostgres) loadTable(ctx *loadContext, tx *sql.Tx, t tableName, rows table) error {
+func (f *LoaderPostgres) loadTable(ctx *loadContext, tx Transaction, t tableName, rows table) error {
 	// $extend keyword allows to import values from a named row
 	for i, row := range rows {
 		if _, ok := row["$extend"]; !ok {
@@ -379,7 +366,7 @@ func (f *LoaderPostgres) loadTable(ctx *loadContext, tx *sql.Tx, t tableName, ro
 	return err
 }
 
-func (f *LoaderPostgres) fixSequences(tx *sql.Tx) error {
+func (f *LoaderPostgres) fixSequences(tx Transaction) error {
 	query := `
 DO $$
 DECLARE
@@ -406,9 +393,8 @@ END$$
 	if f.debug {
 		fmt.Println("Issuing SQL:", query)
 	}
-	_, err := tx.Exec(query)
 
-	return err
+	return tx.Exec(query)
 }
 
 // buildInsertQuery builds SQL query for data insertion

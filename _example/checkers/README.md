@@ -44,6 +44,23 @@ The multi-database runner uses the same checks with a `dbName` on each entry in
 `dbChecks`. The Docker Compose run executes both single-database and named
 multi-database SQL examples.
 
+## PostgreSQL with pgx
+
+`TestPGXDatabaseChecker` uses a single `pgxpool.Pool` for
+`pgxStorage.NewLoader` and `pgxStorage.NewChecker`. It loads
+[PostgreSQL fixtures](fixtures/pgx/users.yaml) with a row reference and runs
+both `dbQuery` and `dbChecks` from the [scenario](cases/pgx/users.yaml).
+
+Run the pgx example on its own with PostgreSQL:
+
+```sh
+docker compose -f compose.yml up -d --wait postgres
+GOWORK=off go test -v -run '^TestPGXDatabaseChecker$' .
+docker compose -f compose.yml down
+```
+
+Set `CHECKER_POSTGRES_DSN` to connect to a different test database.
+
 ## OpenAPI response schema
 
 The OpenAPI 2 checker is an optional module. Add the module to the application,

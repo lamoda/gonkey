@@ -1,0 +1,8 @@
+tables:
+  pgx_users:
+    - $name: ada
+      id: 42
+      name: Ada
+  pgx_profiles:
+    - user_id: $ada.id
+      bio: "Mathematician; programmer"

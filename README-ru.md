@@ -39,6 +39,7 @@ Gonkey протестирует ваши сервисы, используя их
     - [Наследование записей](#наследование-записей)
     - [Связывание записей](#связывание-записей)
     - [Выражения](#выражения)
+    - [PostgreSQL через pgx](#postgresql-через-pgx)
     - [Aerospike](#aerospike)
     - [Redis](#redis)
     - [MongoDB](#mongodb)
@@ -908,6 +909,36 @@ tables:
   comments:
     - created_at: $eval(NOW())
 ```
+
+### PostgreSQL через pgx
+
+При использовании Gonkey как библиотеки подключите модуль командой `go get github.com/lamoda/gonkey/v2/storage/pgx`. Загрузчик фикстур и checker принимают `*pgxpool.Pool` или `*pgx.Conn`.
+
+```go
+import (
+    "github.com/jackc/pgx/v5/pgxpool"
+
+    "github.com/lamoda/gonkey/v2/checker"
+    "github.com/lamoda/gonkey/v2/runner"
+    pgxStorage "github.com/lamoda/gonkey/v2/storage/pgx"
+)
+
+ctx := t.Context()
+pool, err := pgxpool.New(ctx, dsn)
+if err != nil {
+    t.Fatal(err)
+}
+defer pool.Close()
+
+runner.RunWithTesting(t, &runner.RunWithTestingParams{
+    Server:        server,
+    TestsDir:      "./cases",
+    FixtureLoader: pgxStorage.NewLoader(ctx, pool, "./fixtures", false),
+    Checkers:      []checker.CheckerInterface{pgxStorage.NewChecker(ctx, pool)},
+})
+```
+
+Используйте обычные PostgreSQL-фикстуры и SQL-проверки (`dbQuery`, `dbResponse` и `dbChecks`). По умолчанию перед вставкой загрузчик очищает таблицы из фикстур командой `TRUNCATE ... CASCADE`. Запускайте сценарии на тестовой БД. См. [пример с pgx](_example/checkers#postgresql-with-pgx).
 
 ### Aerospike
 
