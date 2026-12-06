@@ -6,9 +6,9 @@ Run the complete integration example from this directory:
 make test
 ```
 
-The Makefile starts PostgreSQL, MongoDB, and Aerospike with Docker Compose,
+The Makefile starts PostgreSQL, MySQL, MongoDB, and Aerospike with Docker Compose,
 runs the checker examples, and removes the containers afterwards. The examples
-connect to localhost ports 54330, 27028, and 3001 respectively.
+connect to localhost ports 54330, 33080, 27028, and 3001 respectively.
 
 Gonkey adds the response body and response header checkers automatically. Add
 `response` to compare a response body and `responseHeaders` to compare headers:
@@ -43,6 +43,13 @@ with `dbResponse`:
 The multi-database runner uses the same checks with a `dbName` on each entry in
 `dbChecks`. The Docker Compose run executes both single-database and named
 multi-database SQL examples.
+
+## MySQL
+
+`TestMySQLDatabaseChecker` uses `fixtures.Mysql` and a temporary table to run
+the [`dbQuery` scenario](cases/mysql/rows.yaml) and the
+[`dbChecks` scenario](cases/mysql-multidb/rows.yaml). Set `CHECKER_MYSQL_DSN` to
+connect to a different MySQL test database.
 
 ## PostgreSQL with pgx
 

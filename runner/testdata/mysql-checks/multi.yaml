@@ -1,0 +1,14 @@
+- name: SQL named connections
+  method: GET
+  path: /
+  response:
+    200: '{}'
+  dbChecks:
+    - dbName: my_db
+      dbQuery: SELECT my_field FROM my_table WHERE id = 1
+      dbResponse:
+        - '{"my_field": "123456"}'
+    - dbName: postgres
+      dbQuery: SELECT my_field FROM my_table WHERE id = 1
+      dbResponse:
+        - '{"my_field": "PostgreSQL"}'

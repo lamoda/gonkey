@@ -11,6 +11,7 @@ import (
 	"time"
 
 	aerospikeClient "github.com/aerospike/aerospike-client-go/v5"
+	_ "github.com/go-sql-driver/mysql"
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/lib/pq"
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -27,6 +28,7 @@ import (
 )
 
 const defaultPostgresDSN = "postgres://gonkey:gonkey@localhost:54330/checker_example?sslmode=disable"
+const defaultMySQLDSN = "gonkey:gonkey@tcp(localhost:33080)/checker_example"
 
 func TestHTTPAndOpenAPICheckers(t *testing.T) {
 	schemaChecker := openapiCompliance.NewChecker("openapi.yaml")
@@ -82,6 +84,57 @@ func TestSQLDatabaseChecker(t *testing.T) {
 		TestsDir: "cases/multidb",
 		DbMap: map[string]*runner.DbMapInstance{
 			"primary": {DB: db, DbType: fixtures.Postgres},
+		},
+	})
+}
+
+func TestMySQLDatabaseChecker(t *testing.T) {
+	dsn := os.Getenv("CHECKER_MYSQL_DSN")
+	if dsn == "" {
+		dsn = defaultMySQLDSN
+	}
+	db, err := sql.Open("mysql", dsn)
+	if err != nil {
+		t.Fatalf("open MySQL connection: %v", err)
+	}
+	defer db.Close()
+
+	// MySQL temporary tables are scoped to the connection that created them.
+	db.SetMaxOpenConns(1)
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	if _, err := db.ExecContext(ctx, `
+		CREATE TEMPORARY TABLE my_table (
+			id INT PRIMARY KEY,
+			my_field VARCHAR(32) NOT NULL,
+			amount DECIMAL(8, 2) NOT NULL,
+			details JSON NOT NULL,
+			note VARCHAR(32)
+		)
+	`); err != nil {
+		t.Fatalf("create MySQL temporary table: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `
+		INSERT INTO my_table (id, my_field, amount, details, note) VALUES
+			(1, '123456', 12.50, JSON_OBJECT('active', TRUE), NULL),
+			(2, 'a;b', 0.25, JSON_OBJECT('active', FALSE), 'second')
+	`); err != nil {
+		t.Fatalf("insert MySQL test rows: %v", err)
+	}
+
+	server := newServer()
+	defer server.Close()
+	runner.RunWithTesting(t, &runner.RunWithTestingParams{
+		Server:   server,
+		TestsDir: "cases/mysql",
+		DB:       db,
+		DbType:   fixtures.Mysql,
+	})
+	runner.RunWithMultiDb(t, &runner.RunWithMultiDbParams{
+		Server:   server,
+		TestsDir: "cases/mysql-multidb",
+		DbMap: map[string]*runner.DbMapInstance{
+			"mysql": {DB: db, DbType: fixtures.Mysql},
 		},
 	})
 }

@@ -4,6 +4,7 @@ go 1.27
 
 require (
 	github.com/aerospike/aerospike-client-go/v5 v5.11.0
+	github.com/go-sql-driver/mysql v1.10.2
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/lamoda/gonkey/v2 v2.0.0
 	github.com/lamoda/gonkey/v2/checker/addons/openapi2_compliance v0.0.0
@@ -15,6 +16,7 @@ require (
 )
 
 require (
+	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/PuerkitoBio/purell v1.1.1 // indirect
 	github.com/PuerkitoBio/urlesc v0.0.0-20170810143723-de5bf2ad4578 // indirect
 	github.com/asaskevich/govalidator v0.0.0-20200907205600-7a23bdc65eef // indirect

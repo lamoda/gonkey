@@ -116,7 +116,7 @@ func RunWithMultiDb(t *testing.T, params *RunWithMultiDbParams) {
 
 	runner.AddCheckers(response_body.NewChecker())
 	runner.AddCheckers(response_header.NewChecker())
-	runner.AddCheckers(response_db.NewMultiDbChecker(getDbConnMap(params.DbMap)))
+	runner.AddCheckers(response_db.NewMultiDbCheckerWithConfig(getDbCheckerConfigs(params.DbMap)))
 	runner.AddCheckers(params.Checkers...)
 
 	err := runner.Run()
@@ -125,11 +125,11 @@ func RunWithMultiDb(t *testing.T, params *RunWithMultiDbParams) {
 	}
 }
 
-func getDbConnMap(dbMap map[string]*DbMapInstance) map[string]*sql.DB {
-	result := make(map[string]*sql.DB, len(dbMap))
+func getDbCheckerConfigs(dbMap map[string]*DbMapInstance) map[string]response_db.DBConfig {
+	result := make(map[string]response_db.DBConfig, len(dbMap))
 
 	for dbName, conn := range dbMap {
-		result[dbName] = conn.DB
+		result[dbName] = response_db.DBConfig{DB: conn.DB, DbType: conn.DbType}
 	}
 
 	return result
