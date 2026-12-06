@@ -41,6 +41,7 @@ Capabilities:
     - [Record inheritance](#record-inheritance)
     - [Record linking](#record-linking)
     - [Expressions](#expressions)
+    - [PostgreSQL with pgx](#postgresql-with-pgx)
     - [Aerospike](#aerospike)
     - [Redis](#redis)
     - [MongoDB](#mongodb)
@@ -912,6 +913,36 @@ tables:
   comments:
     - created_at: $eval(NOW())
 ```
+
+### PostgreSQL with pgx
+
+For library use, install the optional module with `go get github.com/lamoda/gonkey/v2/storage/pgx`. The fixture loader and checker accept a `*pgxpool.Pool` or a `*pgx.Conn`.
+
+```go
+import (
+    "github.com/jackc/pgx/v5/pgxpool"
+
+    "github.com/lamoda/gonkey/v2/checker"
+    "github.com/lamoda/gonkey/v2/runner"
+    pgxStorage "github.com/lamoda/gonkey/v2/storage/pgx"
+)
+
+ctx := t.Context()
+pool, err := pgxpool.New(ctx, dsn)
+if err != nil {
+    t.Fatal(err)
+}
+defer pool.Close()
+
+runner.RunWithTesting(t, &runner.RunWithTestingParams{
+    Server:        server,
+    TestsDir:      "./cases",
+    FixtureLoader: pgxStorage.NewLoader(ctx, pool, "./fixtures", false),
+    Checkers:      []checker.CheckerInterface{pgxStorage.NewChecker(ctx, pool)},
+})
+```
+
+Use the same PostgreSQL fixture files and SQL checks (`dbQuery`, `dbResponse`, and `dbChecks`). By default the loader clears fixture tables with `TRUNCATE ... CASCADE` before inserting data, so use a test database. See the [runnable pgx example](_example/checkers#postgresql-with-pgx).
 
 ### Aerospike
 

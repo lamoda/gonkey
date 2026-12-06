@@ -19,9 +19,7 @@ type MultiDBCheckerInstance interface {
 func NewMultiDbChecker(dbMap map[string]*sql.DB) checker.CheckerInterface {
 	checkers := make(map[string]MultiDBCheckerInstance, len(dbMap))
 	for dbName, conn := range dbMap {
-		checkers[dbName] = &ResponseDbChecker{
-			db: conn,
-		}
+		checkers[dbName] = newSQLChecker(conn)
 	}
 
 	return &ResponseMultiDbChecker{checkers: checkers}

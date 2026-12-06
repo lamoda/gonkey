@@ -1,0 +1,14 @@
+- name: load PostgreSQL fixtures and check rows through pgx
+  method: GET
+  path: /health
+  fixtures:
+    - users.yaml
+  response:
+    200: '{"status":"ok"}'
+  dbQuery: SELECT id, name FROM pgx_users
+  dbResponse:
+    - '{"id":42,"name":"Ada"}'
+  dbChecks:
+    - dbQuery: SELECT user_id, bio FROM pgx_profiles WHERE bio = 'Mathematician; programmer';
+      dbResponse:
+        - '{"user_id":42,"bio":"Mathematician; programmer"}'
