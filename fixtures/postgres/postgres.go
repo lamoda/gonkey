@@ -279,7 +279,6 @@ func (f *LoaderPostgres) deleteTables(tx Transaction, tables []string) error {
 	}
 
 	for _, table := range tables {
-		//nolint:gosec // Table names come from fixture definitions, not user input.
 		query := fmt.Sprintf("DELETE FROM %s", table)
 		if f.debug {
 			fmt.Println("Issuing SQL:", query)
@@ -394,6 +393,7 @@ END$$
 	if f.debug {
 		fmt.Println("Issuing SQL:", query)
 	}
+
 	return tx.Exec(query)
 }
 
