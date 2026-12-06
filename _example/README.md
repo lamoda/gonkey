@@ -23,3 +23,12 @@ Docker Compose and execute the full integration example. The separate
 `tests/request_from_file_test.go` shows how to load a YAML scenario whose
 request and expected response bodies live in separate JSON files. The example
 also demonstrates overriding a value inside an array with `overrideParams`.
+
+[`tests/variable_functions_test.go`](tests/variable_functions_test.go) registers
+two Go functions that are called from [YAML scenarios](tests/scenarios/variable-functions).
+`$generateUUID4()` supplies a request ID for a header check, and
+`$unixTimestamp()` supplies a number for the JSON request and expected response.
+
+```sh
+GOWORK=off go test ./tests -run '^TestVariableFunctions$' -v
+```

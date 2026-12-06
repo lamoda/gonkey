@@ -3,6 +3,7 @@ package yaml_file
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"os"
 	"regexp"
 	"strings"
@@ -162,11 +163,8 @@ func makeTestFromDefinition(filePath string, testDefinition TestDefinition) ([]T
 	headersValTmpl := testDefinition.HeadersVal
 	cookiesValTmpl := testDefinition.CookiesVal
 	responseHeadersTmpl := testDefinition.ResponseHeaders
-	combinedVariables := map[string]string{}
-
-	if testDefinition.Variables != nil {
-		combinedVariables = testDefinition.Variables
-	}
+	combinedVariables := make(map[string]string, len(testDefinition.Variables))
+	maps.Copy(combinedVariables, testDefinition.Variables)
 
 	// produce as many tests as cases defined
 	for caseIdx, testCase := range testDefinition.Cases {
@@ -258,7 +256,7 @@ func makeTestFromDefinition(filePath string, testDefinition TestDefinition) ([]T
 		for key, value := range testCase.Variables {
 			combinedVariables[key] = value.(string)
 		}
-		test.CombinedVariables = combinedVariables
+		test.CombinedVariables = maps.Clone(combinedVariables)
 
 		// compile DbResponse
 		if testCase.DbResponse != nil {

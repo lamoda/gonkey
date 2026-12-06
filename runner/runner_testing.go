@@ -31,10 +31,11 @@ type RunWithTestingParams struct {
 	FixturesDir string
 	DB          *sql.DB
 	// If DB parameter present, used to recognize type of database, if not set, by default uses Postgres
-	DbType        fixtures.DbType
-	OutputFunc    output.OutputInterface
-	Checkers      []checker.CheckerInterface
-	FixtureLoader fixtures.Loader
+	DbType            fixtures.DbType
+	OutputFunc        output.OutputInterface
+	Checkers          []checker.CheckerInterface
+	FixtureLoader     fixtures.Loader
+	VariableFunctions map[string]VariableFunction
 
 	// NoSubtests skips the per-case t.Run wrapper. Required inside testing/synctest.Test.
 	NoSubtests bool
@@ -135,12 +136,13 @@ func initRunner(
 	handler := testingHandler{t: t, noSubtests: params.NoSubtests}
 	runner := New(
 		&Config{
-			Host:           params.Server.URL,
-			Mocks:          params.Mocks,
-			MocksLoader:    mocksLoader,
-			FixturesLoader: fixturesLoader,
-			Variables:      variables.New(),
-			HTTPProxyURL:   proxyURL,
+			Host:              params.Server.URL,
+			Mocks:             params.Mocks,
+			MocksLoader:       mocksLoader,
+			FixturesLoader:    fixturesLoader,
+			Variables:         variables.New(),
+			VariableFunctions: params.VariableFunctions,
+			HTTPProxyURL:      proxyURL,
 		},
 		yamlLoader,
 		handler.HandleTest,

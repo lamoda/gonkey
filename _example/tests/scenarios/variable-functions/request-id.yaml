@@ -1,0 +1,12 @@
+- name: Echo a generated request ID in a header
+  method: GET
+  path: /echo
+  variables:
+    requestID: $generateUUID4()
+  headers:
+    X-Request-Id: "{{$requestID}}"
+  response:
+    200: ""
+  responseHeaders:
+    200:
+      X-Request-Id: "{{$requestID}}"

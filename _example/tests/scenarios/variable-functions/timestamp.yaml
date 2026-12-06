@@ -1,0 +1,8 @@
+- name: Echo a Unix timestamp as a JSON number
+  method: POST
+  path: /echo
+  variables:
+    createdAt: $unixTimestamp()
+  request: '{"createdAt": {{$createdAt}}}'
+  response:
+    200: '{"createdAt": {{$createdAt}}}'

@@ -4,8 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -19,6 +21,9 @@ import (
 	"github.com/lamoda/gonkey/v2/variables"
 )
 
+// VariableFunction generates a string value for a test variable.
+type VariableFunction func() (string, error)
+
 type Config struct {
 	Host                  string
 	FixturesLoader        fixtures.Loader
@@ -26,6 +31,7 @@ type Config struct {
 	Mocks                 *mocks.Mocks
 	MocksLoader           *mocks.Loader
 	Variables             *variables.Variables
+	VariableFunctions     map[string]VariableFunction
 	HTTPProxyURL          *url.URL
 }
 
@@ -105,7 +111,7 @@ func (r *Runner) Run() error {
 		}
 		err := r.testExecutionHandler(test, testExecutor)
 		if err != nil {
-			return fmt.Errorf("test %s error: %s", test.GetName(), err)
+			return fmt.Errorf("test %s error: %w", test.GetName(), err)
 		}
 
 	}
@@ -119,7 +125,11 @@ var (
 )
 
 func (r *Runner) executeTest(v models.TestInterface) (*models.Result, error) {
-	r.config.Variables.Load(v.GetCombinedVariables())
+	testVariables, err := r.resolveTestVariables(v.GetCombinedVariables())
+	if err != nil {
+		return nil, err
+	}
+	r.config.Variables.Load(testVariables)
 	v = r.config.Variables.Apply(v)
 
 	// load fixtures
@@ -213,7 +223,7 @@ func (r *Runner) executeTest(v models.TestInterface) (*models.Result, error) {
 		return nil, err
 	}
 
-	r.config.Variables.Load(v.GetCombinedVariables())
+	r.config.Variables.Load(testVariables)
 	v = r.config.Variables.Apply(v)
 
 	for _, c := range r.checkers {
@@ -225,6 +235,37 @@ func (r *Runner) executeTest(v models.TestInterface) (*models.Result, error) {
 	}
 
 	return &result, nil
+}
+
+var variableFunctionCall = regexp.MustCompile(`^\$(\w+)\(\)$`)
+
+func (r *Runner) resolveTestVariables(values map[string]string) (map[string]string, error) {
+	if len(r.config.VariableFunctions) == 0 {
+		return values, nil
+	}
+
+	resolved := maps.Clone(values)
+	for name, value := range values {
+		call := variableFunctionCall.FindStringSubmatch(value)
+		if call == nil {
+			continue
+		}
+		functionName := call[1]
+		function, registered := r.config.VariableFunctions[functionName]
+		if !registered {
+			continue
+		}
+		if function == nil {
+			return nil, fmt.Errorf("variable %q: function %q is nil", name, functionName)
+		}
+		generated, err := function()
+		if err != nil {
+			return nil, fmt.Errorf("variable %q: function %q: %w", name, functionName, err)
+		}
+		resolved[name] = generated
+	}
+
+	return resolved, nil
 }
 
 func (r *Runner) setVariablesFromResponse(t models.TestInterface, contentType, body string, statusCode int) error {

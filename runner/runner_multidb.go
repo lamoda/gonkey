@@ -28,14 +28,15 @@ type DbMapInstance struct {
 }
 
 type RunWithMultiDbParams struct {
-	Server        *httptest.Server
-	TestsDir      string
-	Mocks         *mocks.Mocks
-	FixturesDir   string
-	DbMap         map[string]*DbMapInstance
-	OutputFunc    output.OutputInterface
-	Checkers      []checker.CheckerInterface
-	FixtureLoader fixtures.LoaderMultiDb
+	Server            *httptest.Server
+	TestsDir          string
+	Mocks             *mocks.Mocks
+	FixturesDir       string
+	DbMap             map[string]*DbMapInstance
+	OutputFunc        output.OutputInterface
+	Checkers          []checker.CheckerInterface
+	FixtureLoader     fixtures.LoaderMultiDb
+	VariableFunctions map[string]VariableFunction
 
 	// NoSubtests skips the per-case t.Run wrapper. Required inside testing/synctest.Test.
 	NoSubtests bool
@@ -94,6 +95,7 @@ func RunWithMultiDb(t *testing.T, params *RunWithMultiDbParams) {
 			MocksLoader:           mocksLoader,
 			FixturesLoaderMultiDb: fixturesLoader,
 			Variables:             variables.New(),
+			VariableFunctions:     params.VariableFunctions,
 			HTTPProxyURL:          proxyURL,
 		},
 		yamlLoader,
