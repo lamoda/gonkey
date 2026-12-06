@@ -1,0 +1,8 @@
+- name: response body, headers, and OpenAPI schema
+  method: GET
+  path: /health
+  response:
+    200: '{"status":"ok"}'
+  responseHeaders:
+    200:
+      Content-Type: application/json

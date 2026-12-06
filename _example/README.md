@@ -13,6 +13,12 @@ GOWORK=off go test ./...
 The cases correspond to the loader scenarios in `fixtures/mysql/mysql_test.go`,
 `fixtures/postgres/postgres_test.go`, and `fixtures/multidb/multidb_test.go`.
 
+`checkers/README.md` demonstrates response body and header checks, SQL database
+checks, the optional OpenAPI checker, and Aerospike/Mongo check configuration.
+Run `cd checkers && make test` to start PostgreSQL, MongoDB, and Aerospike with
+Docker Compose and execute the full integration example. The separate
+[`mongo`](mongo) example also demonstrates loading MongoDB fixtures.
+
 `tests/request_from_file_test.go` shows how to load a YAML scenario whose
 request and expected response bodies live in separate JSON files. The example
 also demonstrates overriding a value inside an array with `overrideParams`.

@@ -1,0 +1,9 @@
+- name: check SQL state after creating a user
+  method: POST
+  path: /users
+  request: '{"name":"Ada"}'
+  response:
+    201: '{"id":42}'
+  dbQuery: 'SELECT id, name FROM users WHERE id = 42'
+  dbResponse:
+    - '{"id":42,"name":"Ada"}'

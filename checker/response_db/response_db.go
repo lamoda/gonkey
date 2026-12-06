@@ -136,6 +136,29 @@ func compareDbResponseLength(expected, actual []string, query any) error {
 	return err
 }
 
+// CompareResponse compares database response rows using Gonkey's DB comparison
+// rules and attaches the result index to every mismatch.
+func CompareResponse(testName string, ignoreOrdering bool, query string, expected, actual []string, queryIndex int) ([]error, error) {
+	if err := compareDbResponseLength(expected, actual, query); err != nil {
+		return []error{models.NewDatabaseErrorWithIdentifier(queryIndex, "%s", err.Error())}, nil
+	}
+	expectedItems, err := toJSONArray(expected, "expected", testName)
+	if err != nil {
+		return nil, err
+	}
+	actualItems, err := toJSONArray(actual, "actual", testName)
+	if err != nil {
+		return nil, err
+	}
+
+	var errors []error
+	for _, err := range compare.Compare(expectedItems, actualItems, compare.Params{IgnoreArraysOrdering: ignoreOrdering}) {
+		errors = append(errors, models.NewDatabaseErrorWithIdentifier(queryIndex, "%s", err.Error()))
+	}
+
+	return errors, nil
+}
+
 func newQuery(dbQuery string, db *sql.DB) ([]string, error) {
 	var dbResponse []string
 	var jsonString string

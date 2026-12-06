@@ -1,7 +1,14 @@
 - name: returns users loaded from MongoDB fixtures
+  comparisonParams:
+    ignoreDbOrdering: true
   method: GET
   path: /users
   fixtures:
     - users.yaml
   response:
     200: '{"users":[{"_id":1,"name":"Ada"},{"_id":2,"name":"Grace"}]}'
+  dbChecks:
+    - dbQuery: '{"database":"app","collection":"users","filter":{}}'
+      dbResponse:
+        - '{"_id":1,"name":"Ada"}'
+        - '{"_id":2,"name":"Grace"}'

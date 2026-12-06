@@ -928,6 +928,14 @@ runner.RunWithTesting(t, &runner.RunWithTestingParams{
 })
 ```
 
+Для проверки записей передайте `aerospikeStorage.NewChecker(aerospikeStorage.New(client, "test"))` в `RunWithTestingParams.Checkers`. В `dbQuery` укажите JSON с set и key:
+
+```yaml
+dbQuery: '{"set":"users","key":"user-1"}'
+dbResponse:
+  - '{"name":"Alice","active":true}'
+```
+
 Формат файлов с фикстурами для Aerospike отличается, но смысл остаётся прежним:
 
 ```yaml
@@ -1144,6 +1152,14 @@ runner.RunWithTesting(t, &runner.RunWithTestingParams{
 	DbType: fixtures.CustomLoader,
 	FixtureLoader: loader,
 })
+```
+
+Для проверки документов передайте `mongoStorage.NewChecker(mongoStorage.New(client))` в `RunWithTestingParams.Checkers`. В `dbQuery` укажите Extended JSON с именем базы данных, коллекцией и необязательным фильтром:
+
+```yaml
+dbQuery: '{"database":"app","collection":"users","filter":{"active":true}}'
+dbResponse:
+  - '{"name":"Alice","active":true}'
 ```
 
 Файлы фикстур поддерживают коллекции с указанием базы данных, шаблоны, наследование и ссылки:
