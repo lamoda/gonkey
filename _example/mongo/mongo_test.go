@@ -1,0 +1,75 @@
+package mongo_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"testing"
+	"time"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
+
+	"github.com/lamoda/gonkey/v2/fixtures"
+	"github.com/lamoda/gonkey/v2/runner"
+	mongoStorage "github.com/lamoda/gonkey/v2/storage/mongo"
+)
+
+func TestMongoFixtureLoader(t *testing.T) {
+	uri := os.Getenv("MONGO_URI")
+	if uri == "" {
+		uri = "mongodb://localhost:27027"
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+
+	client, err := mongo.Connect(options.Client().ApplyURI(uri))
+	if err != nil {
+		t.Fatalf("connect to MongoDB: %v", err)
+	}
+
+	defer func() {
+		if err := client.Disconnect(t.Context()); err != nil {
+			t.Errorf("disconnect from MongoDB: %v", err)
+		}
+	}()
+
+	if err := client.Ping(ctx, nil); err != nil {
+		t.Fatalf("ping MongoDB: %v", err)
+	}
+
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cursor, err := client.Database("app").Collection("users").Find(r.Context(), bson.D{})
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		defer cursor.Close(r.Context())
+
+		users := make([]bson.M, 0)
+		if err := cursor.All(r.Context(), &users); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(bson.M{"users": users}); err != nil {
+			t.Errorf("encode response: %v", err)
+		}
+	})
+
+	server := httptest.NewServer(handler)
+	defer server.Close()
+
+	loader := mongoStorage.NewLoader(mongoStorage.New(client), "fixtures", false)
+	runner.RunWithTesting(t, &runner.RunWithTestingParams{
+		Server:        server,
+		TestsDir:      "cases",
+		DbType:        fixtures.CustomLoader,
+		FixtureLoader: loader,
+	})
+}

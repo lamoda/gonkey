@@ -1,0 +1,6 @@
+collections:
+  app.users:
+    - _id: 1
+      name: Ada
+    - _id: 2
+      name: Grace
