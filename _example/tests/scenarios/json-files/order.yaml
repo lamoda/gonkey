@@ -1,0 +1,11 @@
+- name: Create order using JSON body files
+  method: POST
+  path: /orders
+  requestFromFile:
+    file: order-request.json
+    overrideParams:
+      order[0].amount: 1000.01
+  responseFromFile:
+    file: order-response.json
+    overrideParams:
+      order[0].amount: 1000.01

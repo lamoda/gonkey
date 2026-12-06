@@ -16,7 +16,9 @@ type TestDefinition struct {
 	RequestURL               string                    `json:"path" yaml:"path"`
 	QueryParams              string                    `json:"query" yaml:"query"`
 	RequestTmpl              string                    `json:"request" yaml:"request"`
+	RequestFromFile          *JSONFileDefinition       `json:"requestFromFile" yaml:"requestFromFile"`
 	ResponseTmpls            map[int]string            `json:"response" yaml:"response"`
+	ResponseFromFile         *JSONFileDefinition       `json:"responseFromFile" yaml:"responseFromFile"`
 	ResponseHeaders          map[int]map[string]string `json:"responseHeaders" yaml:"responseHeaders"`
 	BeforeScriptParams       scriptParams              `json:"beforeScript" yaml:"beforeScript"`
 	AfterRequestScriptParams scriptParams              `json:"afterRequestScript" yaml:"afterRequestScript"`
@@ -34,6 +36,13 @@ type TestDefinition struct {
 
 	// Allure metadata (for TMS integration: TestIT, Allure TestOps, etc.)
 	Allure *models.AllureMetadata `json:"allure" yaml:"allure"`
+}
+
+// JSONFileDefinition loads a JSON body from a file and optionally replaces
+// values at dotted object paths (array indexes can use bracket notation).
+type JSONFileDefinition struct {
+	File           string         `json:"file" yaml:"file"`
+	OverrideParams map[string]any `json:"overrideParams" yaml:"overrideParams"`
 }
 
 type CaseData struct {

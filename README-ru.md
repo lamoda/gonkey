@@ -220,6 +220,25 @@ func TestFuncCases(t *testing.T) {
 
 ## Пример тестового сценария
 
+JSON тела запроса и ожидаемого ответа можно хранить в отдельных файлах.
+Пути к файлам указываются относительно YAML-файла сценария. `overrideParams`
+заменяет значения в JSON: для вложенных объектов используются ключи через точку,
+для индексов массива — квадратные скобки. `responseFromFile` задаёт ожидаемый
+ответ с HTTP-статусом `200`.
+
+```yaml
+- method: POST
+  path: /orders
+  requestFromFile:
+    file: requests/create-order.json
+    overrideParams:
+      order[0].amount: 1000.01
+  responseFromFile:
+    file: responses/create-order.json
+    overrideParams:
+      order[0].amount: 1000.01
+```
+
 ```yaml
 - name: КОГДА запрашивается список заказов ДОЛЖЕН успешно возвращаться
   method: GET

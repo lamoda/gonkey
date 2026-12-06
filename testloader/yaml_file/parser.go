@@ -104,8 +104,27 @@ func substituteArgsToMap(tmpl map[string]string, args map[string]any) (map[strin
 }
 
 // Make tests from the given test definition.
-func makeTestFromDefinition(filePath string, testDefinition TestDefinition) ([]Test, error) {
+func makeTestFromDefinition(filePath string, testDefinition TestDefinition) ([]Test, error) { //nolint:gocyclo // Нужно уменьшить функцию
 	var tests []Test
+
+	if testDefinition.RequestFromFile != nil {
+		body, err := loadJSONBody(filePath, testDefinition.RequestFromFile)
+		if err != nil {
+			return nil, fmt.Errorf("requestFromFile: %w", err)
+		}
+		testDefinition.RequestTmpl = body
+	}
+
+	if testDefinition.ResponseFromFile != nil {
+		body, err := loadJSONBody(filePath, testDefinition.ResponseFromFile)
+		if err != nil {
+			return nil, fmt.Errorf("responseFromFile: %w", err)
+		}
+		if testDefinition.ResponseTmpls == nil {
+			testDefinition.ResponseTmpls = make(map[int]string)
+		}
+		testDefinition.ResponseTmpls[200] = body
+	}
 
 	// test definition has no cases, so using request/response as is
 	if len(testDefinition.Cases) == 0 {

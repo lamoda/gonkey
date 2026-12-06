@@ -1,8 +1,10 @@
 package yaml_file
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/lamoda/gonkey/v2/internal/testutils"
@@ -103,4 +105,54 @@ func TestParseTestsWithDbChecks(t *testing.T) {
 	testutils.Assert(t).Equal(2, len(tests))
 	testutils.Assert(t).Equal("", tests[0].GetDatabaseChecks()[0].DbNameString())
 	testutils.Assert(t).Equal("connection_name", tests[1].GetDatabaseChecks()[0].DbNameString())
+}
+
+func TestParseTestsWithRequestAndResponseFromFile(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "request.json"), []byte(`{"order":[{"amount":12.5,"currency":"RUB"}]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "response.json"), []byte(`{"order":[{"amount":12.5,"status":"created"}]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	scenario := `
+- method: POST
+  path: /orders
+  requestFromFile:
+    file: request.json
+    overrideParams:
+      order[0].amount: 1000.01
+  responseFromFile:
+    file: response.json
+    overrideParams:
+      order[0].amount: 1000.01
+`
+	scenarioPath := filepath.Join(dir, "scenario.yaml")
+	if err := os.WriteFile(scenarioPath, []byte(scenario), 0600); err != nil {
+		t.Fatal(err)
+	}
+	tests, err := parseTestDefinitionFile(scenarioPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tests) != 1 {
+		t.Fatalf("expected one test, got %d", len(tests))
+	}
+	var request, response map[string]any
+	if err := json.Unmarshal([]byte(tests[0].GetRequest()), &request); err != nil {
+		t.Fatal(err)
+	}
+	if got := request["order"].([]any)[0].(map[string]any)["amount"]; got != float64(1000.01) {
+		t.Errorf("request amount = %v, want 1000.01", got)
+	}
+	responseBody, ok := tests[0].GetResponse(200)
+	if !ok {
+		t.Fatal("response for status 200 is missing")
+	}
+	if err := json.Unmarshal([]byte(responseBody), &response); err != nil {
+		t.Fatal(err)
+	}
+	if got := response["order"].([]any)[0].(map[string]any)["amount"]; got != float64(1000.01) {
+		t.Errorf("response amount = %v, want 1000.01", got)
+	}
 }
