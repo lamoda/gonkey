@@ -932,6 +932,14 @@ runner.RunWithTesting(t, &runner.RunWithTestingParams{
 })
 ```
 
+To check records, pass `aerospikeStorage.NewChecker(aerospikeStorage.New(client, "test"))` in `RunWithTestingParams.Checkers`. Set `dbQuery` to JSON containing the set and key:
+
+```yaml
+dbQuery: '{"set":"users","key":"user-1"}'
+dbResponse:
+  - '{"name":"Alice","active":true}'
+```
+
 Fixtures files format is a bit different, yet the same basic principles applies:
 
 ```yaml
@@ -1146,6 +1154,14 @@ runner.RunWithTesting(t, &runner.RunWithTestingParams{
 	DbType: fixtures.CustomLoader,
 	FixtureLoader: loader,
 })
+```
+
+To check documents, pass `mongoStorage.NewChecker(mongoStorage.New(client))` in `RunWithTestingParams.Checkers`. `dbQuery` is Extended JSON with the database, collection, and optional filter:
+
+```yaml
+dbQuery: '{"database":"app","collection":"users","filter":{"active":true}}'
+dbResponse:
+  - '{"name":"Alice","active":true}'
 ```
 
 Fixture files support database-qualified collection names, templates, inheritance, and references:

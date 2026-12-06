@@ -1,0 +1,17 @@
+swagger: "2.0"
+info:
+  title: Checker example API
+  version: 1.0.0
+paths:
+  /health:
+    get:
+      responses:
+        "200":
+          description: API health status
+          schema:
+            type: object
+            required:
+              - status
+            properties:
+              status:
+                type: string

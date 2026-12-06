@@ -13,6 +13,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	"github.com/lamoda/gonkey/v2/checker"
 	"github.com/lamoda/gonkey/v2/fixtures"
 	"github.com/lamoda/gonkey/v2/runner"
 	mongoStorage "github.com/lamoda/gonkey/v2/storage/mongo"
@@ -65,11 +66,17 @@ func TestMongoFixtureLoader(t *testing.T) {
 	server := httptest.NewServer(handler)
 	defer server.Close()
 
-	loader := mongoStorage.NewLoader(mongoStorage.New(client), "fixtures", false)
+	storage := mongoStorage.New(client)
+	loader := mongoStorage.NewLoader(storage, "fixtures", false)
+	mongoChecker := mongoStorage.NewChecker(storage)
+
 	runner.RunWithTesting(t, &runner.RunWithTestingParams{
 		Server:        server,
 		TestsDir:      "cases",
 		DbType:        fixtures.CustomLoader,
 		FixtureLoader: loader,
+		Checkers: []checker.CheckerInterface{
+			mongoChecker,
+		},
 	})
 }
