@@ -8,7 +8,7 @@ Capabilities:
 
 - works with REST/JSON API
 - tests service API for compliance with OpenAPI-specs
-- seeds the DB with fixtures data (supports PostgreSQL, MySQL, Aerospike, Redis)
+- seeds the DB with fixtures data (supports PostgreSQL, MySQL, Aerospike, Redis, and optional MongoDB loading when used as a library)
 - provides mocks for external services
 - can be used as a library and ran together with unit-tests
 - stores the results as an [Allure](http://allure.qatools.ru/) report with TMS integration support (TestIT, Allure TestOps)
@@ -43,6 +43,7 @@ Capabilities:
     - [Expressions](#expressions)
     - [Aerospike](#aerospike)
     - [Redis](#redis)
+    - [MongoDB](#mongodb)
   - [Mocks](#mocks)
     - [Running mocks while using gonkey as a library](#running-mocks-while-using-gonkey-as-a-library)
     - [Mocks definition in the test file](#mocks-definition-in-the-test-file)
@@ -1098,6 +1099,51 @@ databases:
           expiration: 5s
           value: value4
 ```
+
+### MongoDB
+
+MongoDB fixture support is provided by the optional module `github.com/lamoda/gonkey/v2/storage/mongo`. Add it with `go get github.com/lamoda/gonkey/v2/storage/mongo`, create a MongoDB v2 client, then pass the loader through `FixtureLoader`:
+
+```go
+import (
+	"context"
+
+	mongoStorage "github.com/lamoda/gonkey/v2/storage/mongo"
+	"github.com/lamoda/gonkey/v2/fixtures"
+	"github.com/lamoda/gonkey/v2/runner"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
+)
+
+client, err := mongo.Connect(options.Client().ApplyURI("mongodb://localhost:27017"))
+if err != nil {
+	panic(err)
+}
+defer client.Disconnect(context.Background())
+
+loader := mongoStorage.NewLoader(mongoStorage.New(client), "./fixtures", false)
+runner.RunWithTesting(t, &runner.RunWithTestingParams{
+	Server: srv,
+	TestsDir: "./cases",
+	DbType: fixtures.CustomLoader,
+	FixtureLoader: loader,
+})
+```
+
+Fixture files support database-qualified collection names, templates, inheritance, and references:
+
+```yaml
+collections:
+  app.users:
+    - $name: user
+      _id: 1
+      name: Alice
+  app.orders:
+    - user_id: $user._id
+      total: 42
+```
+
+An unqualified collection name uses the `public` database for compatibility with the previous Mongo fixture loader.
 
 ## Mocks
 

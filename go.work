@@ -4,10 +4,13 @@ use (
 	.
 	./cmd/gonkey
 	./storage/aerospike
+	./storage/mongo
 	./storage/valkey
 	_example
+	_example/mongo
 )
 
 replace github.com/lamoda/gonkey/v2 v2.0.0 => .
 replace github.com/lamoda/gonkey/v2/storage/aerospike v1.0.0 => ./storage/aerospike
+replace github.com/lamoda/gonkey/v2/storage/mongo v1.0.0 => ./storage/mongo
 replace github.com/lamoda/gonkey/v2/storage/valkey v1.0.0 => ./storage/valkey

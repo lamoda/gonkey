@@ -6,7 +6,7 @@ Gonkey протестирует ваши сервисы, используя их
 
 - работает с REST/JSON API
 - проверка API сервиса на соответствие OpenAPI-спеке
-- заполнение БД сервиса данными из фикстур (поддерживается PostgreSQL, MySQL, Aerospike, Redis)
+- заполнение БД сервиса данными из фикстур (PostgreSQL, MySQL, Aerospike, Redis; MongoDB доступна как дополнительный загрузчик при использовании библиотеки)
 - моки для имитации внешних сервисов
 - можно подключить к проекту как библиотеку и запускать вместе с юнит-тестами
 - запись результата тестов в виде отчета [Allure](http://allure.qatools.ru/) с поддержкой интеграции с TMS (TestIT, Allure TestOps)
@@ -41,6 +41,7 @@ Gonkey протестирует ваши сервисы, используя их
     - [Выражения](#выражения)
     - [Aerospike](#aerospike)
     - [Redis](#redis)
+    - [MongoDB](#mongodb)
   - [Моки](#моки)
     - [Запуск моков при использовании gonkey как библиотеки](#запуск-моков-при-использовании-gonkey-как-библиотеки)
     - [Описание моков в файле с тестом](#описание-моков-в-файле-с-тестом)
@@ -1095,6 +1096,51 @@ databases:
           expiration: 5s
           value: value4
 ```
+
+### MongoDB
+
+Загрузчик фикстур MongoDB доступен в отдельном необязательном модуле `github.com/lamoda/gonkey/v2/storage/mongo`. Подключите его командой `go get github.com/lamoda/gonkey/v2/storage/mongo`, создайте MongoDB v2 client и передайте загрузчик через `FixtureLoader`:
+
+```go
+import (
+	"context"
+
+	mongoStorage "github.com/lamoda/gonkey/v2/storage/mongo"
+	"github.com/lamoda/gonkey/v2/fixtures"
+	"github.com/lamoda/gonkey/v2/runner"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
+)
+
+client, err := mongo.Connect(options.Client().ApplyURI("mongodb://localhost:27017"))
+if err != nil {
+	panic(err)
+}
+defer client.Disconnect(context.Background())
+
+loader := mongoStorage.NewLoader(mongoStorage.New(client), "./fixtures", false)
+runner.RunWithTesting(t, &runner.RunWithTestingParams{
+	Server: srv,
+	TestsDir: "./cases",
+	DbType: fixtures.CustomLoader,
+	FixtureLoader: loader,
+})
+```
+
+Файлы фикстур поддерживают коллекции с указанием базы данных, шаблоны, наследование и ссылки:
+
+```yaml
+collections:
+  app.users:
+    - $name: user
+      _id: 1
+      name: Alice
+  app.orders:
+    - user_id: $user._id
+      total: 42
+```
+
+Если имя коллекции указано без базы данных, используется база `public` для совместимости с прежним загрузчиком Mongo.
 
 ## Моки
 
