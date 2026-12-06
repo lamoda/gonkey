@@ -1,0 +1,6 @@
+tables:
+  my_table:
+    - my_field: "123456"
+      amount: 12.50
+      details: '{"active":true}'
+      note: null

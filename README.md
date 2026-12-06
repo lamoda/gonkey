@@ -14,6 +14,8 @@ Capabilities:
 - stores the results as an [Allure](http://allure.qatools.ru/) report with TMS integration support (TestIT, Allure TestOps)
 - there is a [JSON-schema](#json-schema) to add autocomletion and validation for gonkey YAML files
 
+To test changes against real storage services, run [`make test-integration`](integration).
+
 ## Table of contents
 
 - [Gonkey: testing automation tool](#gonkey-testing-automation-tool)
@@ -972,7 +974,7 @@ runner.RunWithTesting(t, &runner.RunWithTestingParams{
 })
 ```
 
-Use the same PostgreSQL fixture files and SQL checks (`dbQuery`, `dbResponse`, and `dbChecks`). By default the loader clears fixture tables with `TRUNCATE ... CASCADE` before inserting data, so use a test database. See the [runnable pgx example](_example/checkers#postgresql-with-pgx).
+Use the same PostgreSQL fixture files and SQL checks (`dbQuery`, `dbResponse`, and `dbChecks`). By default the loader clears fixture tables with `TRUNCATE ... CASCADE` before inserting data, so use a test database. See the [pgx integration test](integration#postgresql-with-pgx).
 
 ### Aerospike
 

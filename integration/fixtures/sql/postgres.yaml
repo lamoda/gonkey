@@ -1,0 +1,4 @@
+tables:
+  users:
+    - id: 42
+      name: Ada

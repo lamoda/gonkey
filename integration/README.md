@@ -1,0 +1,42 @@
+# Integration tests
+
+Run from the repository root with Go and Docker Compose installed.
+
+```sh
+make test-integration
+```
+
+The target starts five services in an isolated Compose project, waits for their
+health checks, and runs the Go tests. It publishes random ports on loopback
+and removes the containers, network, and volumes on exit. GitHub Actions runs
+the same target in a separate Linux job. Run `make test` for the regular suite
+without Docker.
+
+| Storage | Coverage |
+| --- | --- |
+| PostgreSQL via `database/sql` | SQL fixtures and `dbQuery` |
+| PostgreSQL via `pgx` | SQL fixtures with row references, `dbQuery`, and `dbChecks` |
+| MySQL | SQL fixtures, typed row checks, and named `dbChecks` |
+| MongoDB | Document fixtures, HTTP readback, and `dbChecks` |
+| Aerospike | Record fixtures and `dbChecks` |
+| Valkey | Fixtures for the Redis/Valkey adapter and HTTP readback |
+
+The multi-database scenario loads named PostgreSQL and MySQL fixtures in the
+same run. The HTTP scenarios cover response bodies, headers, and the OpenAPI 2
+checker.
+
+## PostgreSQL with pgx
+
+[`TestPGXDatabaseChecker`](checkers_test.go) passes a single `pgxpool.Pool` to
+both `pgxStorage.NewLoader` and `pgxStorage.NewChecker`. It loads
+[fixtures with a row reference](fixtures/pgx/users.yaml) and executes the
+[scenario](cases/pgx/users.yaml).
+
+To run only this test against an existing disposable PostgreSQL database, set
+`GONKEY_TEST_POSTGRES_DSN` to its connection string and run the command below
+from the repository root. The fixture loader clears the test tables.
+
+```sh
+cd integration
+GOWORK=off go test -count=1 -v -run '^TestPGXDatabaseChecker$' .
+```
