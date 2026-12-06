@@ -152,6 +152,7 @@ func newServer() *httptest.Server {
 		)
 		switch r.URL.Path {
 		case "/health":
+			w.Header().Set("X-Health-Status", "ok")
 			status, body = http.StatusOK, `{"status":"ok"}`
 		case "/users":
 			status, body = http.StatusCreated, `{"id":42}`
