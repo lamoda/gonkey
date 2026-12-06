@@ -6,3 +6,26 @@
   responseHeaders:
     200:
       Content-Type: application/json
+
+- name: response header from a test variable
+  method: GET
+  path: /health
+  variables:
+    expectedContentType: application/json
+  response:
+    200: '{"status":"ok"}'
+  responseHeaders:
+    200:
+      Content-Type: "{{ $expectedContentType }}"
+
+- name: response header from the response body
+  method: GET
+  path: /health
+  variables_to_set:
+    200:
+      healthStatus: status
+  response:
+    200: '{"status":"ok"}'
+  responseHeaders:
+    200:
+      X-Health-Status: "{{ $healthStatus }}"

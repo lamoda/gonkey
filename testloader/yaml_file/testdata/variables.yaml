@@ -19,6 +19,12 @@
     200: "{{ $resp }}"
     404: "{{ $respRx }}"
     500: "{{ $existingVar }} - {{ $notExistingVar }}"
+  responseHeaders:
+    200:
+      Foo: "{{ $header }}"
+      X-Static: Bar
+    404:
+      Foo: "{{ $respRx }}"
   mocks:
     server:
       strategy: constant

@@ -82,6 +82,10 @@ func checkOriginal(t *testing.T, test models.TestInterface, combined bool) {
 	testutils.Assert(t).Equal("{{ $query }}", test.ToQuery())
 	testutils.Assert(t).Equal(map[string]string{"header1": "{{ $header }}"}, test.Headers())
 
+	headers, ok := test.GetResponseHeaders(200)
+	testutils.Assert(t).True(ok)
+	testutils.Assert(t).Equal(map[string]string{"Foo": "{{ $header }}", "X-Static": "Bar"}, headers)
+
 	resp, ok := test.GetResponse(200)
 	testutils.Assert(t).True(ok)
 	testutils.Assert(t).Equal("{{ $resp }}", resp)
@@ -109,6 +113,14 @@ func checkApplied(t *testing.T, test models.TestInterface, combined bool) {
 	testutils.Assert(t).Equal("/some/path/part_of_path", test.Path())
 	testutils.Assert(t).Equal("?query_val", test.ToQuery())
 	testutils.Assert(t).Equal(map[string]string{"header1": "header_val"}, test.Headers())
+
+	headers, ok := test.GetResponseHeaders(200)
+	testutils.Assert(t).True(ok)
+	testutils.Assert(t).Equal(map[string]string{"Foo": "header_val", "X-Static": "Bar"}, headers)
+
+	headers, ok = test.GetResponseHeaders(404)
+	testutils.Assert(t).True(ok)
+	testutils.Assert(t).Equal(map[string]string{"Foo": "$matchRegexp(^[0-9.]+$)"}, headers)
 
 	resp, ok := test.GetResponse(200)
 	testutils.Assert(t).True(ok)

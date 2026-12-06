@@ -62,6 +62,19 @@ func (vs *Variables) Apply(t models.TestInterface) models.TestInterface {
 	newTest.SetResponses(vs.performResponses(newTest.GetResponses()))
 	newTest.SetHeaders(vs.performHeaders(newTest.Headers()))
 
+	if test, ok := newTest.(interface {
+		GetAllResponseHeaders() map[int]map[string]string
+		SetResponseHeaders(map[int]map[string]string)
+	}); ok {
+		responseHeaders := maps.Clone(test.GetAllResponseHeaders())
+		for status, headers := range responseHeaders {
+			if headers != nil {
+				responseHeaders[status] = vs.performHeaders(headers)
+			}
+		}
+		test.SetResponseHeaders(responseHeaders)
+	}
+
 	if form := newTest.GetForm(); form != nil {
 		newTest.SetForm(vs.performForm(form))
 	}

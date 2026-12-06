@@ -453,6 +453,7 @@ runner.RunWithTesting(t, &runner.RunWithTestingParams{
 - headers
 - request
 - response
+- значения в responseHeaders
 - dbQuery
 - dbResponse
 - body для моков
@@ -472,6 +473,9 @@ runner.RunWithTesting(t, &runner.RunWithTestingParams{
   request: '{"reqParam": "{{ $reqParam }}"}'
   response:
     200: "{{ $resp }}"
+  responseHeaders:
+    200:
+      Foo: "{{ $header }}"
   mocks:
     server_mock:
       strategy: constant

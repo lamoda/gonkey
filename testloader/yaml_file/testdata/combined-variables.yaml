@@ -21,6 +21,12 @@
     404: "{{ $respRx }}"
     500: "{{ $existingVar }} - {{ $notExistingVar }}"
     501: "{{ $newVar }} - {{ $redefinedVar }}"
+  responseHeaders:
+    200:
+      Foo: "{{ $header }}"
+      X-Static: "{{ .static }}"
+    404:
+      Foo: "{{ $respRx }}"
   mocks:
     server:
       strategy: constant
@@ -30,3 +36,6 @@
     - variables:
         newVar: "some_value"
         redefinedVar: "redefined_value"
+      responseArgs:
+        200:
+          static: Bar

@@ -455,6 +455,7 @@ You can use variables in the description of the test, the following fields are s
 - headers
 - request
 - response
+- responseHeaders values
 - dbQuery
 - dbResponse
 - mocks body
@@ -474,6 +475,9 @@ Example:
   request: '{"reqParam": "{{ $reqParam }}"}'
   response:
     200: "{{ $resp }}"
+  responseHeaders:
+    200:
+      Foo: "{{ $header }}"
   mocks:
     server_mock:
       strategy: constant

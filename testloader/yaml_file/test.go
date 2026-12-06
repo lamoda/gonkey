@@ -73,6 +73,10 @@ func (t *Test) GetResponseHeaders(code int) (map[string]string, bool) {
 	return val, ok
 }
 
+func (t *Test) GetAllResponseHeaders() map[int]map[string]string {
+	return t.ResponseHeaders
+}
+
 func (t *Test) NeedsCheckingValues() bool {
 	return !t.ComparisonParams.IgnoreValues
 }
@@ -215,6 +219,10 @@ func (t *Test) SetForm(val *models.Form) {
 
 func (t *Test) SetResponses(val map[int]string) {
 	t.Responses = val
+}
+
+func (t *Test) SetResponseHeaders(val map[int]map[string]string) {
+	t.ResponseHeaders = val
 }
 
 func (t *Test) SetHeaders(val map[string]string) {
