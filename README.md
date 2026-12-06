@@ -30,7 +30,7 @@ Capabilities:
       - [From the response of the previous test](#from-the-response-of-the-previous-test)
       - [From the response of currently running test](#from-the-response-of-currently-running-test)
       - [From a request caught by a mock](#from-a-request-caught-by-a-mock)
-      - [From environment variables or from env-file](#from-environment-variables-or-from-env-file)
+      - [From environment variables](#from-environment-variables)
       - [From cases](#from-cases)
   - [multipart/form-data requests](#multipartform-data-requests)
     - [Form](#form)
@@ -475,7 +475,7 @@ You can assign values to variables in the following ways (priorities are from to
 - from the response of the previous test
 - from the response of currently running test
 - from a request caught by a mock of the previous test
-- from environment variables or from env-file
+- from environment variables
 
 ### Assignment
 
@@ -588,13 +588,24 @@ Notes:
 - with truly concurrent calls to the same definition "first/last" means the order in which the mock processed the requests;
 - if the same name is also assigned via the response-based `variables_to_set` of the same test, the response value wins.
 
-#### From environment variables or from env-file
+#### From environment variables
 
 Gonkey automatically checks if variable exists in the environment variables (case-sensitive) and loads a value from there, if it exists.
 
-If an env-file is specified, variables described in it will be added or will replace the corresponding environment variables.
+The Go library does not load env-files. If your tests need values from one, load it in your test setup before calling Gonkey. For example, with `godotenv`:
 
-Example of an env file (standard syntax):
+```go
+func TestMain(m *testing.M) {
+    if err := godotenv.Load(".env.test"); err != nil {
+        log.Fatal(err)
+    }
+    os.Exit(m.Run())
+}
+```
+
+`godotenv.Load` keeps environment variables that are already set. The `gonkey` command-line tool also supports `-env-file`.
+
+Example of an env file:
 
 ```.env
 jwt=some_jwt_value
@@ -602,7 +613,7 @@ secret=my_secret
 password=private_password
 ```
 
-env-file can be convenient to hide sensitive information from a test (passwords, keys, etc.)
+An env-file can be convenient for local test values such as passwords and keys.
 
 #### From cases
 

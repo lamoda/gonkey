@@ -3,8 +3,6 @@ package yaml_file
 import (
 	"testing"
 
-	"github.com/joho/godotenv"
-
 	"github.com/lamoda/gonkey/v2/internal/testutils"
 	"github.com/lamoda/gonkey/v2/models"
 	"github.com/lamoda/gonkey/v2/variables"
@@ -13,11 +11,9 @@ import (
 const requestOriginal = `{"reqParam": "{{ $reqParam }}"}`
 const requestApplied = `{"reqParam": "reqParam_value"}`
 
-const envFile = "testdata/test.env"
-
 func TestParse_EniromentVariables(t *testing.T) {
-	err := godotenv.Load(envFile)
-	testutils.Require(t).NoError(err)
+	t.Setenv("testResp", "resp_val")
+	t.Setenv("testPath", "path_value")
 
 	tests, err := parseTestDefinitionFile("testdata/variables-enviroment.yaml")
 	testutils.Require(t).NoError(err)
