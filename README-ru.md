@@ -125,6 +125,7 @@ package test
 import (
   "testing"
 
+  _ "github.com/lib/pq" // драйвер PostgreSQL (нужен при использовании PostgreSQL)
   "github.com/lamoda/gonkey/v2/fixtures"
   "github.com/lamoda/gonkey/v2/mocks"
   "github.com/lamoda/gonkey/v2/runner"
