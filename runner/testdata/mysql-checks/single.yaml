@@ -1,0 +1,12 @@
+- name: MySQL text column
+  method: GET
+  path: /
+  response:
+    200: '{}'
+  dbQuery: SELECT my_field FROM my_table WHERE id = 1
+  dbResponse:
+    - '{"my_field": "123456"}'
+  dbChecks:
+    - dbQuery: SELECT id, my_field, details, note FROM my_table WHERE note IS NULL AND marker = 'a;b';
+      dbResponse:
+        - '{"id": 1, "my_field": "123456", "details": {"active": true}, "note": null}'

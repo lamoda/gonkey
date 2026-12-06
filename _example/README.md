@@ -16,7 +16,7 @@ The cases correspond to the loader scenarios in `fixtures/mysql/mysql_test.go`,
 `checkers/README.md` demonstrates response body and header checks, SQL database
 checks, PostgreSQL fixtures and checks with pgx, the optional OpenAPI checker,
 and Aerospike/Mongo check configuration.
-Run `cd checkers && make test` to start PostgreSQL, MongoDB, and Aerospike with
+Run `cd checkers && make test` to start PostgreSQL, MySQL, MongoDB, and Aerospike with
 Docker Compose and execute the full integration example. The separate
 [`mongo`](mongo) example also demonstrates loading MongoDB fixtures.
 

@@ -184,7 +184,7 @@ func addCheckers(runner *Runner, params *RunWithTestingParams) {
 	runner.AddCheckers(response_header.NewChecker())
 
 	if params.DB != nil {
-		runner.AddCheckers(response_db.NewChecker(params.DB))
+		runner.AddCheckers(response_db.NewCheckerWithDBType(params.DB, params.DbType))
 	}
 
 	runner.AddCheckers(params.Checkers...)

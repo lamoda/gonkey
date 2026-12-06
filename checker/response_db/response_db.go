@@ -8,6 +8,7 @@ import (
 
 	"github.com/lamoda/gonkey/v2/checker"
 	"github.com/lamoda/gonkey/v2/compare"
+	"github.com/lamoda/gonkey/v2/fixtures"
 	"github.com/lamoda/gonkey/v2/internal/color"
 	"github.com/lamoda/gonkey/v2/internal/diff"
 	"github.com/lamoda/gonkey/v2/models"
@@ -18,12 +19,22 @@ type ResponseDbChecker struct {
 }
 
 func NewChecker(dbConnect *sql.DB) checker.CheckerInterface {
-	return newSQLChecker(dbConnect)
+	return NewCheckerWithDBType(dbConnect, fixtures.Postgres)
 }
 
-func newSQLChecker(db *sql.DB) *ResponseDbChecker {
+// NewCheckerWithDBType creates a SQL checker for the configured database type.
+func NewCheckerWithDBType(db *sql.DB, dbType fixtures.DbType) checker.CheckerInterface {
+	return newSQLChecker(db, dbType)
+}
+
+func newSQLChecker(db *sql.DB, dbType fixtures.DbType) *ResponseDbChecker {
+	queryRows := queryPostgresRows
+	if dbType == fixtures.Mysql {
+		queryRows = queryMySQLRows
+	}
+
 	return &ResponseDbChecker{query: func(query string) ([]string, error) {
-		return newQuery(query, db)
+		return queryRows(query, db)
 	}}
 }
 
@@ -145,7 +156,7 @@ func CompareResponse(testName string, ignoreOrdering bool, query string, expecte
 	return errors, nil
 }
 
-func newQuery(dbQuery string, db *sql.DB) ([]string, error) {
+func queryPostgresRows(dbQuery string, db *sql.DB) ([]string, error) {
 	var dbResponse []string
 	var jsonString string
 

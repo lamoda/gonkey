@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/lamoda/gonkey/v2/checker"
+	"github.com/lamoda/gonkey/v2/fixtures"
 	"github.com/lamoda/gonkey/v2/models"
 )
 
@@ -16,10 +17,26 @@ type MultiDBCheckerInstance interface {
 	check(testName string, ignoreOrdering bool, t models.DatabaseCheck, result *models.Result, queryIndex int) ([]error, error)
 }
 
+// DBConfig configures a named SQL connection for database response checks.
+type DBConfig struct {
+	DB     *sql.DB
+	DbType fixtures.DbType
+}
+
 func NewMultiDbChecker(dbMap map[string]*sql.DB) checker.CheckerInterface {
+	configs := make(map[string]DBConfig, len(dbMap))
+	for dbName, db := range dbMap {
+		configs[dbName] = DBConfig{DB: db, DbType: fixtures.Postgres}
+	}
+
+	return NewMultiDbCheckerWithConfig(configs)
+}
+
+// NewMultiDbCheckerWithConfig creates a checker with a database type per connection.
+func NewMultiDbCheckerWithConfig(dbMap map[string]DBConfig) checker.CheckerInterface {
 	checkers := make(map[string]MultiDBCheckerInstance, len(dbMap))
-	for dbName, conn := range dbMap {
-		checkers[dbName] = newSQLChecker(conn)
+	for dbName, cfg := range dbMap {
+		checkers[dbName] = newSQLChecker(cfg.DB, cfg.DbType)
 	}
 
 	return &ResponseMultiDbChecker{checkers: checkers}
