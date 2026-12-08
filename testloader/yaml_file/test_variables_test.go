@@ -64,6 +64,18 @@ func TestParseTestsWithCombinedVariables(t *testing.T) {
 	checkOriginal(t, testOriginal, true)
 
 	checkApplied(t, testApplied, true)
+
+	secondTest := &tests[1]
+	vars.Load(secondTest.GetCombinedVariables())
+	secondApplied := vars.Apply(secondTest)
+	secondMock := secondApplied.ServiceMocks()["server"].(map[string]any)
+	testutils.Assert(t).Equal(`{"reqParam": "second_value"}`, secondMock["body"])
+	testutils.Assert(t).Equal([]any{
+		map[string]any{"kind": "headerIs", "header": "X-Req-Param", "value": "second_value"},
+	}, secondMock["requestConstraints"])
+
+	originalMock := testOriginal.ServiceMocks()["server"].(map[string]any)
+	testutils.Assert(t).Equal(requestOriginal, originalMock["body"])
 }
 
 func checkOriginal(t *testing.T, test models.TestInterface, combined bool) {

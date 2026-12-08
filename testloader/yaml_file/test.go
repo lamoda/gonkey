@@ -1,6 +1,7 @@
 package yaml_file
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/lamoda/gonkey/v2/models"
@@ -187,8 +188,37 @@ func (t *Test) GetFileName() string {
 
 func (t *Test) Clone() models.TestInterface {
 	res := *t
+	res.MocksDefinition = cloneMockMap(t.MocksDefinition)
 
 	return &res
+}
+
+func cloneMockMap(values map[string]any) map[string]any {
+	if values == nil {
+		return nil
+	}
+	cloned := make(map[string]any, len(values))
+	for key, value := range values {
+		cloned[key] = cloneMockValue(value)
+	}
+
+	return cloned
+}
+
+func cloneMockValue(value any) any {
+	switch value := value.(type) {
+	case map[string]any:
+		return cloneMockMap(value)
+	case []any:
+		cloned := slices.Clone(value)
+		for i, item := range value {
+			cloned[i] = cloneMockValue(item)
+		}
+
+		return cloned
+	default:
+		return value
+	}
 }
 
 func (t *Test) SetQuery(val string) {

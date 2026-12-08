@@ -32,6 +32,10 @@
       strategy: constant
       body: '{"reqParam": "{{ $reqParam }}"}'
       statusCode: 200
+      requestConstraints:
+        - kind: headerIs
+          header: X-Req-Param
+          value: "{{ $reqParam }}"
   cases:
     - variables:
         newVar: "some_value"
@@ -39,3 +43,5 @@
       responseArgs:
         200:
           static: Bar
+    - variables:
+        reqParam: "second_value"
