@@ -9,7 +9,7 @@ type DatabaseCheck interface {
 	SetDbResponseJson([]string)
 }
 
-// Common Test interface
+// Common Test interface.
 type TestInterface interface {
 	ToQuery() string
 	GetRequest() string

@@ -55,7 +55,7 @@ func (l *Loader) loadSets(ctx context.Context, pipe redis.Pipeliner, db parser.D
 		return nil
 	}
 	for setKey, setRecord := range db.Sets.Values {
-		values := make([]interface{}, 0, len(setRecord.Values))
+		values := make([]any, 0, len(setRecord.Values))
 		for _, v := range setRecord.Values {
 			values = append(values, v.Value.Value)
 		}
@@ -77,7 +77,7 @@ func (l *Loader) loadHashes(ctx context.Context, pipe redis.Pipeliner, db parser
 		return nil
 	}
 	for key, record := range db.Hashes.Values {
-		values := make([]interface{}, 0, len(record.Values)*2)
+		values := make([]any, 0, len(record.Values)*2)
 		for _, v := range record.Values {
 			values = append(values, v.Key.Value, v.Value.Value)
 		}
@@ -99,7 +99,7 @@ func (l *Loader) loadLists(ctx context.Context, pipe redis.Pipeliner, db parser.
 		return nil
 	}
 	for key, record := range db.Lists.Values {
-		values := make([]interface{}, 0, len(record.Values))
+		values := make([]any, 0, len(record.Values))
 		for _, v := range record.Values {
 			values = append(values, v.Value.Value)
 		}

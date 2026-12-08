@@ -228,7 +228,7 @@ func convertToArray(array any) []any {
 	ref := reflect.ValueOf(array)
 
 	interfaceSlice := make([]any, 0)
-	for i := 0; i < ref.Len(); i++ {
+	for i := range ref.Len() {
 		interfaceSlice = append(interfaceSlice, ref.Index(i).Interface())
 	}
 

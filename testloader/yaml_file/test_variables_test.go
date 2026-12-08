@@ -28,11 +28,9 @@ func TestParse_EniromentVariables(t *testing.T) {
 	resp, ok := testApplied.GetResponse(200)
 	testutils.Assert(t).True(ok)
 	testutils.Assert(t).Equal("resp_val", resp)
-
 }
 
 func TestParseTestsWithVariables(t *testing.T) {
-
 	tests, err := parseTestDefinitionFile("testdata/variables.yaml")
 	testutils.Require(t).NoError(err)
 
@@ -51,7 +49,6 @@ func TestParseTestsWithVariables(t *testing.T) {
 }
 
 func TestParseTestsWithCombinedVariables(t *testing.T) {
-
 	tests, err := parseTestDefinitionFile("testdata/combined-variables.yaml")
 	testutils.Require(t).NoError(err)
 
@@ -70,7 +67,6 @@ func TestParseTestsWithCombinedVariables(t *testing.T) {
 }
 
 func checkOriginal(t *testing.T, test models.TestInterface, combined bool) {
-
 	t.Helper()
 
 	req, err := test.ToJSON()
@@ -102,7 +98,6 @@ func checkOriginal(t *testing.T, test models.TestInterface, combined bool) {
 }
 
 func checkApplied(t *testing.T, test models.TestInterface, combined bool) {
-
 	t.Helper()
 
 	req, err := test.ToJSON()

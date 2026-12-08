@@ -1,26 +1,63 @@
 version: "2"
-run:
-  tests: false
+issues:
+  max-same-issues: 50
+
 linters:
-  disable:
-    - staticcheck
+  default: standard
   enable:
+    - asasalint
+    - asciicheck
+    - bidichk
     - bodyclose
+    - canonicalheader
+    - copyloopvar
+    - dupl
+    - durationcheck
+    - embeddedstructfieldcheck
+    - errname
+    - errorlint
+    - exptostd
+    - fatcontext
+    - funcorder
+    - gocheckcompilerdirectives
+    - gochecknoinits
+    - gochecksumtype
     - goconst
     - gocritic
     - gocyclo
+    - godot
+    - gomoddirectives
     - goprintffuncname
     - gosec
+    - iface
+    - intrange
+    - iotamixing
     - lll
+    - loggercheck
+    - makezero
+    - mirror
     - misspell
+    - modernize
     - nakedret
+    - nilnesserr
     - nlreturn
     - nolintlint
+    - nosprintfhostport
+    - perfsprint
+    - predeclared
+    - reassign
+    - recvcheck
     - revive
     - rowserrcheck
-    - staticcheck
+    - sqlclosecheck
+    - testableexamples
+    - tparallel
     - unconvert
     - unparam
+    - usestdlibvars
+    - usetesting
+    - wastedassign
+    - whitespace
   settings:
     gocritic:
       disabled-checks:
@@ -35,33 +72,37 @@ linters:
         - G306
     lll:
       line-length: 140
+    nolintlint:
+      require-explanation: true
+      require-specific: true
     revive:
       rules:
         - name: var-naming
           disabled: true
     staticcheck:
       checks:
-        - -ST1003
-        - -ST1016
-        - -ST1020
-        - -ST1021
-        - -ST1022
-        - all
+        - 'SA*'
   exclusions:
-    generated: lax
+    rules:
+      - path: '_test\.go$'
+        linters:
+          - errcheck
+          - goconst
+          - gosec
+          - gocritic
+          - wastedassign
+          - ineffassign
+          - lll
+          - dupl
     presets:
       - comments
       - common-false-positives
       - legacy
       - std-error-handling
     paths:
-      - .*easyjson\.go$
-      - allure
-      - mocks
-      - third_party$
-      - builtin$
-      - examples$
-      - examples/.*
+      - ^examples/
+      - ^mocks/
+      - ^output/allure_report/
 formatters:
   enable:
     - gci
@@ -71,14 +112,8 @@ formatters:
         - standard
         - default
         - prefix(github.com/lamoda/gonkey/v2)
-      custom-order: false
-      no-lex-order: false
   exclusions:
-    generated: lax
     paths:
-      - .*easyjson\.go$
-      - allure
-      - mocks
-      - third_party$
-      - builtin$
-      - examples$
+      - ^examples/
+      - ^mocks/
+      - ^output/allure_report/

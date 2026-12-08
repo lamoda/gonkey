@@ -7,7 +7,7 @@ type DatabaseResult struct {
 	Response []string
 }
 
-// Result of test execution
+// Result of test execution.
 type Result struct {
 	Path                string // TODO: remove
 	Query               string // TODO: remove
@@ -82,7 +82,7 @@ func (r *Result) AllureStatus() (string, error) {
 	return status, nil
 }
 
-// Passed returns true if test passed (false otherwise)
+// Passed returns true if test passed (false otherwise).
 func (r *Result) Passed() bool {
 	return len(r.Errors) == 0
 }

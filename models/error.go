@@ -1,8 +1,11 @@
 package models
 
-import "fmt"
+import (
+	"fmt"
+	"strconv"
+)
 
-// ErrorCategory defines the type of check that failed
+// ErrorCategory defines the type of check that failed.
 type ErrorCategory string
 
 const (
@@ -13,7 +16,7 @@ const (
 	ErrorCategoryMock           ErrorCategory = "mock"
 )
 
-// CheckError represents a typed error from a specific check
+// CheckError represents a typed error from a specific check.
 type CheckError struct {
 	Category   ErrorCategory
 	Identifier string
@@ -88,7 +91,7 @@ func NewDatabaseErrorWithCause(err error, msg string, args ...any) error {
 func NewDatabaseErrorWithIdentifier(queryIndex int, msg string, args ...any) error {
 	return &CheckError{
 		Category:   ErrorCategoryDatabase,
-		Identifier: fmt.Sprintf("%d", queryIndex),
+		Identifier: strconv.Itoa(queryIndex),
 		Message:    fmt.Sprintf(msg, args...),
 	}
 }

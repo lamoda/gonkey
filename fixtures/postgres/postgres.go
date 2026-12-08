@@ -227,7 +227,7 @@ func (f *LoaderPostgres) loadTables(ctx *loadContext) error {
 			continue
 		}
 		if err := f.loadTable(ctx, tx, lt.name, lt.rows); err != nil {
-			return fmt.Errorf("failed to load table '%s' because:\n%s", lt.name.getFullName(), err)
+			return fmt.Errorf("failed to load table '%s' because:\n%w", lt.name.getFullName(), err)
 		}
 	}
 	// alter the sequences so they contain max id + 1
@@ -238,7 +238,7 @@ func (f *LoaderPostgres) loadTables(ctx *loadContext) error {
 	return tx.Commit()
 }
 
-// truncateTables truncates table
+// truncateTables truncates table.
 func (f *LoaderPostgres) truncateTables(tx Transaction, tables ...loadedTable) error {
 	set := make(map[string]struct{})
 	tablesToTruncate := make([]string, 0, len(tables))
@@ -279,7 +279,7 @@ func (f *LoaderPostgres) deleteTables(tx Transaction, tables []string) error {
 	}
 
 	for _, table := range tables {
-		query := fmt.Sprintf("DELETE FROM %s", table)
+		query := "DELETE FROM " + table
 		if f.debug {
 			fmt.Println("Issuing SQL:", query)
 		}
@@ -360,7 +360,7 @@ func (f *LoaderPostgres) loadTable(ctx *loadContext, tx Transaction, t tableName
 		continue
 	}
 	if err := insertedRows.Err(); err != nil {
-		return fmt.Errorf("failed to execute query. DB returned error:\n%s", err)
+		return fmt.Errorf("failed to execute query. DB returned error:\n%w", err)
 	}
 
 	return err
@@ -398,7 +398,7 @@ END$$
 }
 
 // buildInsertQuery builds SQL query for data insertion
-// based on values read from yaml
+// based on values read from yaml.
 func (f *LoaderPostgres) buildInsertQuery(ctx *loadContext, t tableName, rows table) (string, error) {
 	// first pass, collecting all the fields
 	var fields []string
@@ -459,7 +459,7 @@ func (f *LoaderPostgres) buildInsertQuery(ctx *loadContext, t tableName, rows ta
 // resolveExpression converts expressions starting with dollar sign into a value
 // supporting expressions:
 // - $eval()               - executes an SQL expression, e.g. $eval(CURRENT_DATE)
-// - $recordName.fieldName - using value of previously inserted named record
+// - $recordName.fieldName - using value of previously inserted named record.
 func (f *LoaderPostgres) resolveExpression(expr string, ctx *loadContext) (string, error) {
 	if expr[:5] == "$eval" {
 		re := regexp.MustCompile(`^\$eval\((.+)\)$`)
@@ -478,7 +478,7 @@ func (f *LoaderPostgres) resolveExpression(expr string, ctx *loadContext) (strin
 	return toDbValue(value)
 }
 
-// resolveReference finds previously stored reference by its name
+// resolveReference finds previously stored reference by its name.
 func (f *LoaderPostgres) resolveReference(refs rowsDict, refName string) (row, error) {
 	target, ok := refs[refName]
 	if !ok {
@@ -497,7 +497,7 @@ func (f *LoaderPostgres) resolveReference(refs rowsDict, refName string) (row, e
 }
 
 // resolveFieldReference finds previously stored reference by name
-// and return value of its field
+// and return value of its field.
 func (f *LoaderPostgres) resolveFieldReference(refs rowsDict, ref string) (any, error) {
 	parts := strings.SplitN(ref, ".", 2)
 	if len(parts) < 2 || len(parts[0]) < 2 || len(parts[1]) < 1 {
@@ -517,13 +517,13 @@ func (f *LoaderPostgres) resolveFieldReference(refs rowsDict, ref string) (any, 
 	return value, nil
 }
 
-// inArray checks whether the needle is present in haystack slice
+// inArray checks whether the needle is present in haystack slice.
 func inArray(needle string, haystack []string) bool {
 	return slices.Contains(haystack, needle)
 }
 
 // toDbValue prepares value to be passed in SQL query
-// with respect to its type and converts it to string
+// with respect to its type and converts it to string.
 func toDbValue(value any) (string, error) {
 	if value == nil {
 		return "NULL", nil
@@ -554,7 +554,7 @@ func toDbValue(value any) (string, error) {
 }
 
 // quoteLiteral properly escapes string to be safely
-// passed as a value in SQL query
+// passed as a value in SQL query.
 func quoteLiteral(s string) string {
 	var p string
 	if strings.Contains(s, `\`) {

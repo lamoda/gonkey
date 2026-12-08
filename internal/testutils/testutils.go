@@ -13,6 +13,7 @@ import (
 // Assertions reports failed checks and continues the test.
 type Assertions struct {
 	testing.TB
+
 	require bool
 }
 
@@ -30,17 +31,16 @@ func Require(t testing.TB) Assertions {
 	return Assertions{TB: t, require: true}
 }
 
-func (a Assertions) fail(format string, args ...any) bool {
+func (a Assertions) NoError(err error, msgAndArgs ...any) bool {
 	a.Helper()
-	a.Errorf(format, args...)
-	if a.require {
-		a.FailNow()
+	if err == nil {
+		return true
 	}
 
-	return false
+	return a.fail("expected no error, got %v%s", err, messageSuffix(msgAndArgs))
 }
 
-func (a Assertions) NoError(err error, msgAndArgs ...any) bool {
+func (a Assertions) NoErrorG[T any](_ T, err error, msgAndArgs ...any) bool {
 	a.Helper()
 	if err == nil {
 		return true
@@ -197,6 +197,16 @@ func (a Assertions) JSONEq(expected, actual string, msgAndArgs ...any) bool {
 	return a.fail("JSON values differ: expected %s, got %s%s", expected, actual, messageSuffix(msgAndArgs))
 }
 
+func (a Assertions) fail(format string, args ...any) bool {
+	a.Helper()
+	a.Errorf(format, args...)
+	if a.require {
+		a.FailNow()
+	}
+
+	return false
+}
+
 func isEmpty(value any) bool {
 	if value == nil {
 		return true
@@ -238,7 +248,7 @@ func contains(container, item any) bool {
 
 		return key.IsValid() && key.Type().AssignableTo(v.Type().Key()) && v.MapIndex(key).IsValid()
 	case reflect.Array, reflect.Slice:
-		for i := 0; i < v.Len(); i++ {
+		for i := range v.Len() {
 			if reflect.DeepEqual(v.Index(i).Interface(), item) {
 				return true
 			}

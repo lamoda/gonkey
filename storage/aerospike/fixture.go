@@ -4,14 +4,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 
 	"go.yaml.in/yaml/v4"
 )
 
 type FixtureClient interface {
 	Truncate(set string) error
-	InsertBinMap(set, key string, binMap map[string]interface{}) error
+	InsertBinMap(set, key string, binMap map[string]any) error
 }
 
 type LoaderAerospike struct {
@@ -21,7 +23,7 @@ type LoaderAerospike struct {
 }
 
 type (
-	binMap map[string]interface{}
+	binMap map[string]any
 	set    map[string]binMap
 )
 
@@ -161,9 +163,7 @@ func (l *LoaderAerospike) loadYml(data []byte, ctx *loadContext) error {
 			if err != nil {
 				return err
 			}
-			for k, v := range binMap {
-				baseBinMap[k] = v
-			}
+			maps.Copy(baseBinMap, binMap)
 			binMap = baseBinMap
 		}
 		ctx.refsDefinition[name] = binMap
@@ -208,7 +208,7 @@ func setFromYaml(mapItem yamlMapItem) (set, error) {
 	return set, nil
 }
 
-func binMapFromValue(mapItemValue interface{}) (binMap, error) {
+func binMapFromValue(mapItemValue any) (binMap, error) {
 	if item, ok := mapItemValue.(yamlMapItem); ok {
 		mapItemValue = item.Value
 	}
@@ -278,14 +278,14 @@ func (l *LoaderAerospike) loadSets(ctx *loadContext) error {
 			continue
 		}
 		if err := l.loadSet(ctx, s); err != nil {
-			return fmt.Errorf("failed to load set '%s' because:\n%s", s.name, err)
+			return fmt.Errorf("failed to load set '%s' because:\n%w", s.name, err)
 		}
 	}
 
 	return nil
 }
 
-// truncateTable truncates table
+// truncateTable truncates table.
 func (l *LoaderAerospike) truncateSet(name string) error {
 	return l.client.Truncate(name)
 }
@@ -301,9 +301,7 @@ func (l *LoaderAerospike) loadSet(ctx *loadContext, set loadedSet) error {
 		if err != nil {
 			return err
 		}
-		for k, v := range binMap {
-			baseBinMap[k] = v
-		}
+		maps.Copy(baseBinMap, binMap)
 		set.data[key] = baseBinMap
 	}
 
@@ -317,7 +315,7 @@ func (l *LoaderAerospike) loadSet(ctx *loadContext, set loadedSet) error {
 	return nil
 }
 
-// resolveReference finds previously stored reference by its name
+// resolveReference finds previously stored reference by its name.
 func (l *LoaderAerospike) resolveReference(refs set, refName string) (binMap, error) {
 	target, ok := refs[refName]
 	if !ok {
@@ -335,13 +333,7 @@ func (l *LoaderAerospike) resolveReference(refs set, refName string) (binMap, er
 	return targetCopy, nil
 }
 
-// inArray checks whether the needle is present in haystack slice
+// inArray checks whether the needle is present in haystack slice.
 func inArray(needle string, haystack []string) bool {
-	for _, e := range haystack {
-		if needle == e {
-			return true
-		}
-	}
-
-	return false
+	return slices.Contains(haystack, needle)
 }

@@ -5,8 +5,10 @@ NAME=gonkey
 VERSION=$(shell git describe --tags 2> /dev/null || git rev-parse --short HEAD)
 
 DOCKER_TAG ?= latest
+GOLANGCI_LINT_VERSION := $(shell cat .golangci-lint-version)
+GOLANGCI_LINT = docker run --rm -v "$(CURDIR):/app" -w /app golangci/golangci-lint:$(GOLANGCI_LINT_VERSION) golangci-lint
 
-.PHONY: @dockerbuild @push @stub test test-integration
+.PHONY: @dockerbuild @push @stub test test-integration lint fmt
 
 build: @build
 
@@ -29,7 +31,7 @@ test-integration:
 	sh integration/run.sh
 
 lint:
-	docker run --rm -v $(PWD):/app -w /app golangci/golangci-lint:v2.11.4 golangci-lint run -v
+	golangci-lint run -v ./... ./cmd/gonkey/... ./storage/aerospike/... ./storage/mongo/... ./storage/pgx/... ./storage/redis/... ./storage/valkey/...
 
 fmt:
-	docker run --rm -v $(PWD):/app -w /app golangci/golangci-lint:v2.11.4 golangci-lint fmt -v
+	$(GOLANGCI_LINT) fmt -v ./... ./cmd/gonkey/... ./storage/aerospike/... ./storage/mongo/... ./storage/pgx/... ./storage/redis/... ./storage/valkey/...

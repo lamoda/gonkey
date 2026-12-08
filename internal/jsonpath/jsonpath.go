@@ -171,7 +171,7 @@ func splitProjectionFields(expression string) ([]string, bool) {
 	escaped := false
 	curlyDepth, squareDepth, parenDepth := 0, 0, 0
 
-	for i := 0; i < len(expression); i++ {
+	for i := range len(expression) {
 		char := expression[i]
 		if quote != 0 {
 			if escaped {
@@ -238,7 +238,7 @@ func projectionSeparator(expression string, separator byte) int {
 	escaped := false
 	curlyDepth, squareDepth, parenDepth := 0, 0, 0
 
-	for i := 0; i < len(expression); i++ {
+	for i := range len(expression) {
 		char := expression[i]
 		if quote != 0 {
 			if escaped {

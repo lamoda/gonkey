@@ -84,6 +84,7 @@ func TestConsoleHandler_HandleTest_Summary(t *testing.T) {
 				err := h.HandleTest(nil, executor)
 				if tt.wantErr {
 					testutils.Require(t).Error(err)
+
 					return
 				}
 

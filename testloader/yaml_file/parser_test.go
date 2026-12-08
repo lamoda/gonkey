@@ -109,10 +109,10 @@ func TestParseTestsWithDbChecks(t *testing.T) {
 
 func TestParseTestsWithRequestAndResponseFromFile(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "request.json"), []byte(`{"order":[{"amount":12.5,"currency":"RUB"}]}`), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "request.json"), []byte(`{"order":[{"amount":12.5,"currency":"RUB"}]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "response.json"), []byte(`{"order":[{"amount":12.5,"status":"created"}]}`), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "response.json"), []byte(`{"order":[{"amount":12.5,"status":"created"}]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	scenario := `
@@ -128,7 +128,7 @@ func TestParseTestsWithRequestAndResponseFromFile(t *testing.T) {
       order[0].amount: 1000.01
 `
 	scenarioPath := filepath.Join(dir, "scenario.yaml")
-	if err := os.WriteFile(scenarioPath, []byte(scenario), 0600); err != nil {
+	if err := os.WriteFile(scenarioPath, []byte(scenario), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	tests, err := parseTestDefinitionFile(scenarioPath)

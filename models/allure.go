@@ -1,6 +1,6 @@
 package models
 
-// AllureMetadata contains metadata for Allure 2 reports and TMS integration
+// AllureMetadata contains metadata for Allure 2 reports and TMS integration.
 type AllureMetadata struct {
 	Links      []AllureLink      `json:"links" yaml:"links"`
 	Labels     []AllureLabel     `json:"labels" yaml:"labels"`

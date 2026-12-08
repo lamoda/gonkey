@@ -68,6 +68,7 @@ func NewLoader(cfg *Config) Loader {
 		)
 	case Aerospike, Redis, Valkey:
 		panic("this storage requires its optional module and a custom fixture loader")
+	case CustomLoader:
 	default:
 		panic("unknown db type")
 	}

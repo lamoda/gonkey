@@ -145,7 +145,7 @@ func (t *Test) Headers() map[string]string {
 	return t.HeadersVal
 }
 
-// TODO: it might make sense to do support of case-insensitive checking
+// TODO: it might make sense to do support of case-insensitive checking.
 func (t *Test) ContentType() string {
 	return t.HeadersVal["Content-Type"]
 }

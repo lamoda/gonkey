@@ -406,8 +406,8 @@ func TestCompareNestedMapsWithDifferentValues(t *testing.T) {
 
 func TestCompareEqualJsonScalars(t *testing.T) {
 	var json1, json2 any
-	json.Unmarshal([]byte("1"), &json1)
-	json.Unmarshal([]byte("1"), &json2)
+	testutils.Require(t).NoError(json.Unmarshal([]byte("1"), &json1))
+	testutils.Require(t).NoError(json.Unmarshal([]byte("1"), &json2))
 	errors := Compare(json1, json2, Params{})
 	if len(errors) != 0 {
 		t.Error(
@@ -484,8 +484,8 @@ func TestCompareEqualComplexJson(t *testing.T) {
 
 func TestCompareDifferComplexJson(t *testing.T) {
 	var json1, json2 any
-	json.Unmarshal([]byte(complexJson1), &json1)
-	json.Unmarshal([]byte(complexJson2), &json2)
+	testutils.Require(t).NoError(json.Unmarshal([]byte(complexJson1), &json1))
+	testutils.Require(t).NoError(json.Unmarshal([]byte(complexJson2), &json2))
 	errors := Compare(json1, json2, Params{})
 	expectedErr := makeErrorString(
 		"$.paths./api/get-delivery-info.get.parameters[2].$ref",

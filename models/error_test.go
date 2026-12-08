@@ -47,7 +47,7 @@ func TestCheckError_Unwrap(t *testing.T) {
 		Err:      cause,
 	}
 
-	if unwrapped := err.Unwrap(); unwrapped != cause {
+	if unwrapped := err.Unwrap(); !errors.Is(unwrapped, cause) {
 		t.Errorf("Unwrap() = %v, want %v", unwrapped, cause)
 	}
 }

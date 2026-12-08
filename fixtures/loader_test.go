@@ -169,7 +169,7 @@ func TestMultiDBLoader(t *testing.T) {
 	checkExpectations(t, pgMock)
 }
 
-// Helpers
+// Helpers.
 func newMockDB(t *testing.T) (*sql.DB, sqlmock.Sqlmock) {
 	t.Helper()
 	db, mock, err := sqlmock.New()
@@ -177,6 +177,7 @@ func newMockDB(t *testing.T) (*sql.DB, sqlmock.Sqlmock) {
 		t.Fatalf("create sqlmock DB: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
+
 	return db, mock
 }
 
@@ -221,6 +222,7 @@ func pgRows(values ...string) *sqlmock.Rows {
 	for _, value := range values {
 		rows.AddRow(value)
 	}
+
 	return rows
 }
 

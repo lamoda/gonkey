@@ -79,6 +79,7 @@ func openDBCheckStub(t *testing.T, results ...dbCheckResult) *sql.DB {
 			t.Errorf("query was not executed: %s", stub.results[0].query)
 		}
 	})
+
 	return db
 }
 
@@ -98,9 +99,11 @@ func (d *dbCheckStub) QueryContext(_ context.Context, query string, _ []driver.N
 		if strings.HasPrefix(query, "SELECT row_to_json(") && !strings.HasPrefix(result.query, "SELECT row_to_json(") {
 			return nil, errors.New("Error 1305: FUNCTION my_db.row_to_json does not exist")
 		}
+
 		return nil, fmt.Errorf("expected query %q, got %q", result.query, query)
 	}
 	d.results = d.results[1:]
+
 	return &result, nil
 }
 
@@ -121,5 +124,6 @@ func (r *dbCheckResult) Next(dest []driver.Value) error {
 	}
 	copy(dest, r.values)
 	r.values = nil
+
 	return nil
 }
