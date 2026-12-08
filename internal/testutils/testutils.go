@@ -239,7 +239,7 @@ func contains(container, item any) bool {
 
 		return key.IsValid() && key.Type().AssignableTo(v.Type().Key()) && v.MapIndex(key).IsValid()
 	case reflect.Array, reflect.Slice:
-		for i := 0; i < v.Len(); i++ {
+		for i := range v.Len() {
 			if reflect.DeepEqual(v.Index(i).Interface(), item) {
 				return true
 			}
