@@ -54,7 +54,7 @@ func fromPlainText(names []string, body string) (*Variables, error) {
 	return New().Add(NewVariable(names[0], body)), nil
 }
 
-// split returns keys and values of given map as separate slices
+// split returns keys and values of given map as separate slices.
 func split(m map[string]string) (keys, values []string) {
 	values = make([]string, 0, len(m))
 	keys = make([]string, 0, len(m))

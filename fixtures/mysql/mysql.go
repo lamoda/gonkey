@@ -377,7 +377,7 @@ func (l *LoaderMysql) insertedRows(tx *sql.Tx, insertRes sql.Result, t string) (
 }
 
 // buildInsertQuery builds SQL query for data insertion
-// based on values read from yaml
+// based on values read from yaml.
 func (l *LoaderMysql) buildInsertQuery(ctx *loadContext, t string, row row) (string, error) {
 	fields := make([]string, 0, len(row))
 
@@ -445,7 +445,7 @@ func (l *LoaderMysql) rowInsertValue(ctx *loadContext, val any) (string, error) 
 // resolveExpression converts expressions starting with dollar sign into a value
 // supporting expressions:
 // - $eval()               - executes an SQL expression, e.g. $eval(CURRENT_DATE)
-// - $recordName.fieldName - using value of previously inserted named record
+// - $recordName.fieldName - using value of previously inserted named record.
 func (l *LoaderMysql) resolveExpression(expr string, ctx *loadContext) (string, error) {
 	if expr[:5] == "$eval" {
 		re := regexp.MustCompile(`^\$eval\((.+)\)$`)
@@ -463,7 +463,7 @@ func (l *LoaderMysql) resolveExpression(expr string, ctx *loadContext) (string, 
 	return toDbValue(value)
 }
 
-// resolveReference finds previously stored reference by its name
+// resolveReference finds previously stored reference by its name.
 func (l *LoaderMysql) resolveReference(refs rowsDict, refName string) (row, error) {
 	target, ok := refs[refName]
 	if !ok {
@@ -482,7 +482,7 @@ func (l *LoaderMysql) resolveReference(refs rowsDict, refName string) (row, erro
 }
 
 // resolveFieldReference finds previously stored reference by name
-// and return value of its field
+// and return value of its field.
 func (l *LoaderMysql) resolveFieldReference(refs rowsDict, ref string) (any, error) {
 	parts := strings.SplitN(ref, ".", 2)
 	if len(parts) < 2 || len(parts[0]) < 2 || len(parts[1]) < 1 {
@@ -505,13 +505,13 @@ func (l *LoaderMysql) resolveFieldReference(refs rowsDict, ref string) (any, err
 	return value, nil
 }
 
-// inArray checks whether the needle is present in haystack slice
+// inArray checks whether the needle is present in haystack slice.
 func inArray(needle string, haystack []string) bool {
 	return slices.Contains(haystack, needle)
 }
 
 // toDbValue prepares value to be passed in SQL query
-// with respect to its type and converts it to string
+// with respect to its type and converts it to string.
 func toDbValue(value any) (string, error) {
 	if value == nil {
 		return "NULL", nil
@@ -542,7 +542,7 @@ func toDbValue(value any) (string, error) {
 }
 
 // quoteLiteral properly escapes string to be safely
-// passed as a value in SQL query
+// passed as a value in SQL query.
 func quoteLiteral(s string) string {
 	s = strings.ReplaceAll(s, `'`, `''`)
 	s = strings.ReplaceAll(s, `\`, `\\`)

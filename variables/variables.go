@@ -21,7 +21,7 @@ func New() *Variables {
 	}
 }
 
-// Load adds new variables and replaces values of existing
+// Load adds new variables and replaces values of existing.
 func (vs *Variables) Load(variables map[string]string) {
 	for n, v := range variables {
 		variable := NewVariable(n, v)
@@ -30,7 +30,7 @@ func (vs *Variables) Load(variables map[string]string) {
 	}
 }
 
-// Load adds new variables and replaces values of existing
+// Load adds new variables and replaces values of existing.
 func (vs *Variables) Set(name, value string) {
 	v := NewVariable(name, value)
 
@@ -86,7 +86,7 @@ func (vs *Variables) Apply(t models.TestInterface) models.TestInterface {
 	return newTest
 }
 
-// Merge adds given variables to set or overrides existed
+// Merge adds given variables to set or overrides existed.
 func (vs *Variables) Merge(vars *Variables) {
 	maps.Copy(vs.variables, vars.variables)
 }
@@ -111,7 +111,7 @@ func usedVariables(str string) (res []string) {
 }
 
 // perform replaces all variables in str to their values
-// and returns result string
+// and returns result string.
 func (vs *Variables) perform(str string) string {
 	varNames := usedVariables(str)
 

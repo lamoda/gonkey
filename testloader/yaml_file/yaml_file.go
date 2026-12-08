@@ -46,7 +46,7 @@ func (l *YamlFileLoader) parseTestsWithCases(path string) ([]Test, error) {
 	return l.lookupPath(path, stat)
 }
 
-// lookupPath recursively walks over the directory and parses YML files it finds
+// lookupPath recursively walks over the directory and parses YML files it finds.
 func (l *YamlFileLoader) lookupPath(path string, fi os.FileInfo) ([]Test, error) {
 	if !fi.IsDir() {
 		if !l.fitsFilter(path) {

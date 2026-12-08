@@ -2,7 +2,7 @@ package models
 
 import "fmt"
 
-// ErrorCategory defines the type of check that failed
+// ErrorCategory defines the type of check that failed.
 type ErrorCategory string
 
 const (
@@ -13,7 +13,7 @@ const (
 	ErrorCategoryMock           ErrorCategory = "mock"
 )
 
-// CheckError represents a typed error from a specific check
+// CheckError represents a typed error from a specific check.
 type CheckError struct {
 	Category   ErrorCategory
 	Identifier string
