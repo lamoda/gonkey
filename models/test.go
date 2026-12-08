@@ -70,6 +70,11 @@ type TestInterface interface {
 	GetAllureMetadata() *AllureMetadata
 }
 
+// MockSettingsProvider is implemented by test definitions with global mock settings.
+type MockSettingsProvider interface {
+	MockSettings() map[string]any
+}
+
 type Form struct {
 	Files  map[string]string `json:"files" yaml:"files"`
 	Fields map[string]string `json:"fields" yaml:"fields"`

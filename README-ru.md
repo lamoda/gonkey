@@ -70,6 +70,10 @@ Gonkey протестирует ваши сервисы, используя их
         - [sequence](#sequence)
         - [basedOnRequest](#basedonrequest)
         - [dropRequest](#droprequest)
+        - [delay](#delay)
+        - [randomDelay](#randomdelay)
+        - [chunkedDribbleDelay](#chunkeddribbledelay)
+      - [Глобальные задержки моков (mockSettings)](#глобальные-задержки-моков-mocksettings)
       - [Подсчет количества вызовов](#подсчет-количества-вызовов)
   - [Использование shell скриптов](#использование-shell-скриптов)
     - [Описание скрипта](#описание-скрипта)
@@ -1884,6 +1888,100 @@ Example:
     service1:
       strategy: dropRequest
     ...
+```
+
+##### delay
+
+Мок ждёт заданное время перед отправкой HTTP-статуса, заголовков и тела ответа. Чтобы имитировать таймаут, задайте `duration` больше HTTP-таймаута клиента, который обращается к моку. Если клиент отменяет запрос, мок прекращает ожидание.
+
+- `duration` — обязательная положительная длительность в формате Go, например `2s` или `250ms`.
+- `body` — тело ответа, по умолчанию пустая строка.
+- `statusCode` — HTTP-статус ответа, по умолчанию `200`.
+- `headers` — необязательные заголовки ответа.
+
+```yaml
+mocks:
+  service1:
+    strategy: delay
+    duration: 2s
+    statusCode: 200
+    headers:
+      Content-Type: application/json
+    body: '{"status":"ok"}'
+```
+
+##### randomDelay
+
+Для каждого запроса мок выбирает случайную задержку перед отправкой HTTP-статуса, заголовков и тела. Необязательные параметры `body`, `statusCode` и `headers` работают так же, как в `delay`.
+
+- `uniform` выбирает длительность от `lower` до `upper` включительно. Обе границы задаются неотрицательными длительностями в формате Go, `upper` должен быть не меньше `lower`.
+- `lognormal` принимает положительную длительность `median` и положительное число `sigma`. Чем больше `sigma`, тем чаще встречаются большие задержки. Необязательный `maxValue` должен быть не меньше `median`. Если выбранное значение больше `maxValue`, мок выбирает длительность заново.
+
+```yaml
+mocks:
+  service1:
+    strategy: randomDelay
+    delayDistribution:
+      type: uniform
+      lower: 100ms
+      upper: 300ms
+    body: '{"status":"ok"}'
+```
+
+##### chunkedDribbleDelay
+
+Мок сразу отправляет HTTP-статус и заголовки, затем отдаёт тело в `numberOfChunks` частях за `totalDuration`. Например, три части за `900ms` приходят примерно через `300ms`, `600ms` и `900ms` после заголовков. Так можно проверить таймаут во время чтения тела ответа.
+
+- `body` — обязательная непустая строка.
+- `numberOfChunks` — обязательное положительное целое число, не больше длины тела в байтах.
+- `totalDuration` — обязательная положительная длительность в формате Go.
+- `statusCode` по умолчанию равен `200`. В `headers` можно задать заголовки ответа.
+
+```yaml
+mocks:
+  service1:
+    strategy: chunkedDribbleDelay
+    numberOfChunks: 3
+    totalDuration: 900ms
+    headers:
+      Content-Type: text/plain
+    body: Hello world
+```
+
+#### Глобальные задержки моков (mockSettings)
+
+Укажите `mockSettings` на одном уровне с `mocks`, чтобы задать задержку по умолчанию для всех моков тест-кейса. Выберите один параметр, `fixedDelay` или `delayDistribution`. Стратегии `delay` и `randomDelay` переопределяют общую задержку для конкретного ответа. При `chunkedDribbleDelay` общая задержка действует до отправки заголовков, а `totalDuration` отсчитывается после неё.
+
+`fixedDelay` принимает положительную длительность в формате Go. В этом примере каждый ответ с настройками по умолчанию задерживается на `250ms`.
+
+```yaml
+mockSettings:
+  fixedDelay: 250ms
+mocks:
+  service1:
+    strategy: constant
+    body: OK
+```
+
+`delayDistribution` выбирает новую задержку для каждого запроса с настройками по умолчанию. Поддерживаются оба распределения из `randomDelay`.
+
+```yaml
+mockSettings:
+  delayDistribution:
+    type: lognormal
+    median: 150ms
+    sigma: 0.4
+    maxValue: 1s
+mocks:
+  service1:
+    strategy: constant
+    body: OK
+```
+
+В [запускаемом примере](examples/mock-network-delays) есть все четыре варианта настройки, включая таймауты ожидания заголовков и чтения тела.
+
+```sh
+go test ./examples/mock-network-delays
 ```
 
 #### Подсчет количества вызовов

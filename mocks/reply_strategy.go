@@ -54,12 +54,16 @@ func NewConstantReplyWithCode(content []byte, statusCode int, headers map[string
 }
 
 func (s *constantReply) HandleRequest(w http.ResponseWriter, r *http.Request) []error {
-	for k, v := range s.headers {
-		w.Header().Add(k, v)
-	}
+	s.setHeaders(w.Header())
 	w.WriteHeader(s.statusCode)
 	w.Write(s.replyBody)
 	return nil
+}
+
+func (s *constantReply) setHeaders(headers http.Header) {
+	for k, v := range s.headers {
+		headers.Add(k, v)
+	}
 }
 
 type dropRequestReply struct {

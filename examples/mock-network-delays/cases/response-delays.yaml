@@ -1,0 +1,63 @@
+- name: Global fixed delay causes a header timeout
+  method: GET
+  path: /
+  variables:
+    upstreamDelay: 2s
+  mockSettings:
+    fixedDelay: '{{ $upstreamDelay }}'
+  mocks:
+    backend:
+      strategy: constant
+      body: OK
+      calls: 1
+  response:
+    504: |
+      upstream headers timeout
+
+- name: A short random delay overrides the global delay
+  method: GET
+  path: /
+  mockSettings:
+    fixedDelay: 2s
+  mocks:
+    backend:
+      strategy: randomDelay
+      delayDistribution:
+        type: uniform
+        lower: 10ms
+        upper: 20ms
+      body: OK
+      calls: 1
+  response:
+    200: OK
+
+- name: Global random delay causes a header timeout
+  method: GET
+  path: /
+  mockSettings:
+    delayDistribution:
+      type: uniform
+      lower: 1s
+      upper: 2s
+  mocks:
+    backend:
+      strategy: constant
+      body: OK
+      calls: 1
+  response:
+    504: |
+      upstream headers timeout
+
+- name: Chunked response causes a body timeout after headers arrive
+  method: GET
+  path: /
+  mocks:
+    backend:
+      strategy: chunkedDribbleDelay
+      numberOfChunks: 2
+      totalDuration: 2s
+      body: Hello world
+      calls: 1
+  response:
+    504: |
+      upstream body timeout

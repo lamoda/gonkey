@@ -72,6 +72,10 @@ To test changes against real storage services, run [`make test-integration`](int
         - [sequence](#sequence)
         - [basedOnRequest](#basedonrequest)
         - [dropRequest](#droprequest)
+        - [delay](#delay)
+        - [randomDelay](#randomdelay)
+        - [chunkedDribbleDelay](#chunkeddribbledelay)
+      - [Global mock delays (mockSettings)](#global-mock-delays-mocksettings)
       - [Calls count](#calls-count)
   - [Shell scripts usage](#shell-scripts-usage)
     - [Script definition](#script-definition)
@@ -1884,6 +1888,100 @@ Example:
     service1:
       strategy: dropRequest
     ...
+```
+
+##### delay
+
+Waits for a fixed duration before sending the HTTP status, headers, and body. To simulate a timeout, set `duration` longer than the HTTP timeout of the client calling the mock. If the client cancels the request, the mock stops waiting.
+
+- `duration` is required and must be a positive Go duration string such as `2s` or `250ms`.
+- `body` is optional and defaults to an empty string.
+- `statusCode` is optional and defaults to `200`.
+- `headers` optionally sets response headers.
+
+```yaml
+mocks:
+  service1:
+    strategy: delay
+    duration: 2s
+    statusCode: 200
+    headers:
+      Content-Type: application/json
+    body: '{"status":"ok"}'
+```
+
+##### randomDelay
+
+Samples a delay for each request before sending the HTTP status, headers, and body. It accepts the same optional `body`, `statusCode`, and `headers` as `delay`.
+
+- `uniform` samples between `lower` and `upper`, both inclusive. Use nonnegative Go duration strings and set `upper` at least as high as `lower`.
+- `lognormal` uses a positive Go duration string for `median` and a positive number for `sigma`. Larger `sigma` values produce a longer tail. With an optional `maxValue` at least as high as `median`, samples above that duration are drawn again.
+
+```yaml
+mocks:
+  service1:
+    strategy: randomDelay
+    delayDistribution:
+      type: uniform
+      lower: 100ms
+      upper: 300ms
+    body: '{"status":"ok"}'
+```
+
+##### chunkedDribbleDelay
+
+Flushes the HTTP status and headers first, then sends the response body in `numberOfChunks` parts over `totalDuration`. For example, three chunks over `900ms` are sent at approximately `300ms`, `600ms`, and `900ms` after the headers. This lets you test a timeout while the client reads the response body.
+
+- `body` is a required nonempty string.
+- `numberOfChunks` is a required positive integer up to the body length in bytes.
+- `totalDuration` is a required positive Go duration string.
+- `statusCode` defaults to `200`. `headers` optionally sets response headers.
+
+```yaml
+mocks:
+  service1:
+    strategy: chunkedDribbleDelay
+    numberOfChunks: 3
+    totalDuration: 900ms
+    headers:
+      Content-Type: text/plain
+    body: Hello world
+```
+
+#### Global mock delays (mockSettings)
+
+Put `mockSettings` next to `mocks` to set a default delay for all mock services in the test case. Choose either `fixedDelay` or `delayDistribution`. A response using `delay` or `randomDelay` overrides that default. With `chunkedDribbleDelay`, the global delay runs before the headers and `totalDuration` runs after them.
+
+To wait `250ms` before every response that uses the default delay, configure `fixedDelay` with a positive Go duration.
+
+```yaml
+mockSettings:
+  fixedDelay: 250ms
+mocks:
+  service1:
+    strategy: constant
+    body: OK
+```
+
+To sample a new delay for each request that uses the default, configure `delayDistribution` with either distribution supported by `randomDelay`.
+
+```yaml
+mockSettings:
+  delayDistribution:
+    type: lognormal
+    median: 150ms
+    sigma: 0.4
+    maxValue: 1s
+mocks:
+  service1:
+    strategy: constant
+    body: OK
+```
+
+The [runnable example](examples/mock-network-delays) exercises all four configurations, including timeouts while waiting for headers and while reading the body.
+
+```sh
+go test ./examples/mock-network-delays
 ```
 
 #### Calls count

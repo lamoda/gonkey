@@ -118,6 +118,10 @@ func (t *Test) ServiceMocks() map[string]any {
 	return t.MocksDefinition
 }
 
+func (t *Test) MockSettings() map[string]any {
+	return t.MockSettingsDefinition
+}
+
 func (t *Test) Pause() int {
 	return t.PauseValue
 }
@@ -189,6 +193,7 @@ func (t *Test) GetFileName() string {
 func (t *Test) Clone() models.TestInterface {
 	res := *t
 	res.MocksDefinition = cloneMockMap(t.MocksDefinition)
+	res.MockSettingsDefinition = cloneMockMap(t.MockSettingsDefinition)
 
 	return &res
 }
