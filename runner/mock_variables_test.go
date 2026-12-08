@@ -43,7 +43,7 @@ func Test_MockVariablesToSet(t *testing.T) {
 			callMock("/notify?source=gonkey", `{"user": {"id": "`+req.UserID+`"}}`,
 				map[string]string{"X-Request-Id": "req-100500"})
 
-			w.Write([]byte(`{"ok": true}`))
+			testutils.Require(t).NoErrorG(w.Write([]byte(`{"ok": true}`)))
 		case "/register-collision":
 			var req struct {
 				UserID string `json:"user_id"`
@@ -53,7 +53,7 @@ func Test_MockVariablesToSet(t *testing.T) {
 			callMock("/notify", `{"user": {"id": "`+req.UserID+`"}}`, nil)
 
 			w.Header().Set("Content-Type", "application/json")
-			w.Write([]byte(`{"id": "from-response"}`))
+			testutils.Require(t).NoErrorG(w.Write([]byte(`{"id": "from-response"}`)))
 		case "/transfer":
 			var req struct {
 				From string `json:"from"`
@@ -64,9 +64,9 @@ func Test_MockVariablesToSet(t *testing.T) {
 			callMock("/debit", `{"account": "`+req.From+`"}`, nil)
 			callMock("/credit", `{"account": "`+req.To+`"}`, nil)
 
-			w.Write([]byte(`{"ok": true}`))
+			testutils.Require(t).NoErrorG(w.Write([]byte(`{"ok": true}`)))
 		case "/echo":
-			io.Copy(w, r.Body)
+			testutils.Require(t).NoErrorG(io.Copy(w, r.Body))
 		}
 	}))
 	defer srv.Close()

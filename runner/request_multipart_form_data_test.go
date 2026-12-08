@@ -46,6 +46,5 @@ func testServerMultipartFormData(t *testing.T) *httptest.Server {
 
 		_, err = w.Write(respData)
 		testutils.Require(t).NoError(err)
-
 	}))
 }

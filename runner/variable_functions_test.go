@@ -15,8 +15,6 @@ import (
 )
 
 func TestVariableFunctions(t *testing.T) {
-	t.Parallel()
-
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
 		w.Header().Set("X-Literal", r.Header.Get("X-Literal"))
@@ -39,6 +37,7 @@ func TestVariableFunctions(t *testing.T) {
 			run(t, map[string]VariableFunction{
 				"generateUUID4": func() (string, error) {
 					calls++
+
 					return uuid.NewV4().String(), nil
 				},
 			})

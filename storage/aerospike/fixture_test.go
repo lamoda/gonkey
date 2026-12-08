@@ -52,7 +52,7 @@ func TestLoaderAerospike_loadYml(t *testing.T) {
 							},
 							"key2": {
 								"bin1": "'",
-								"bin5": []interface{}{uint64(1), "2"},
+								"bin5": []any{uint64(1), "2"},
 							},
 						},
 					},
@@ -118,5 +118,6 @@ func loadTestData(t *testing.T, path string) []byte {
 	if err != nil {
 		t.Error("No aerospike.yaml")
 	}
+
 	return aerospikeYaml
 }

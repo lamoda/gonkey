@@ -40,6 +40,15 @@ func (a Assertions) NoError(err error, msgAndArgs ...any) bool {
 	return a.fail("expected no error, got %v%s", err, messageSuffix(msgAndArgs))
 }
 
+func (a Assertions) NoErrorG[T any](_ T, err error, msgAndArgs ...any) bool {
+	a.Helper()
+	if err == nil {
+		return true
+	}
+
+	return a.fail("expected no error, got %v%s", err, messageSuffix(msgAndArgs))
+}
+
 func (a Assertions) Error(err error, msgAndArgs ...any) bool {
 	a.Helper()
 	if err != nil {
