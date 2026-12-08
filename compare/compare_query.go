@@ -1,13 +1,13 @@
 package compare
 
 import (
-	"fmt"
+	"errors"
 	"regexp"
 )
 
 func Query(expected, actual []string) (bool, error) {
 	if len(expected) != len(actual) {
-		return false, fmt.Errorf("expected and actual query params have different lengths")
+		return false, errors.New("expected and actual query params have different lengths")
 	}
 
 	remove := func(array []string, i int) []string {

@@ -3,6 +3,7 @@ package yaml_file
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,7 +13,7 @@ import (
 
 func loadJSONBody(testFile string, definition *JSONFileDefinition) (string, error) {
 	if definition.File == "" {
-		return "", fmt.Errorf("file must be specified")
+		return "", errors.New("file must be specified")
 	}
 	file := definition.File
 	if !filepath.IsAbs(file) {
@@ -56,12 +57,12 @@ func parseJSONPath(path string) ([]jsonPathPart, error) {
 		case '[':
 			end := strings.IndexByte(path[i+1:], ']')
 			if end < 0 {
-				return nil, fmt.Errorf("missing closing ]")
+				return nil, errors.New("missing closing ]")
 			}
 			end += i + 1
 			idx, err := strconv.Atoi(path[i+1 : end])
 			if err != nil || idx < 0 {
-				return nil, fmt.Errorf("array index must be a non-negative integer")
+				return nil, errors.New("array index must be a non-negative integer")
 			}
 			parts = append(parts, jsonPathPart{index: idx, isIdx: true})
 			i = end + 1
@@ -71,13 +72,13 @@ func parseJSONPath(path string) ([]jsonPathPart, error) {
 				i++
 			}
 			if start == i {
-				return nil, fmt.Errorf("empty path component")
+				return nil, errors.New("empty path component")
 			}
 			parts = append(parts, jsonPathPart{key: path[start:i]})
 		}
 	}
 	if len(parts) == 0 {
-		return nil, fmt.Errorf("path must not be empty")
+		return nil, errors.New("path must not be empty")
 	}
 
 	return parts, nil

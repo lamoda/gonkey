@@ -1,6 +1,9 @@
 package models
 
-import "fmt"
+import (
+	"fmt"
+	"strconv"
+)
 
 // ErrorCategory defines the type of check that failed.
 type ErrorCategory string
@@ -88,7 +91,7 @@ func NewDatabaseErrorWithCause(err error, msg string, args ...any) error {
 func NewDatabaseErrorWithIdentifier(queryIndex int, msg string, args ...any) error {
 	return &CheckError{
 		Category:   ErrorCategoryDatabase,
-		Identifier: fmt.Sprintf("%d", queryIndex),
+		Identifier: strconv.Itoa(queryIndex),
 		Message:    fmt.Sprintf(msg, args...),
 	}
 }

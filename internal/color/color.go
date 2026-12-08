@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -55,7 +56,7 @@ func (c *Color) wrap(value string) string {
 	}
 	attributes := make([]string, len(c.attributes))
 	for i, attribute := range c.attributes {
-		attributes[i] = fmt.Sprint(int(attribute))
+		attributes[i] = strconv.Itoa(int(attribute))
 	}
 
 	return "\x1b[" + strings.Join(attributes, ";") + "m" + value + "\x1b[0m"

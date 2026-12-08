@@ -279,7 +279,7 @@ func (f *LoaderPostgres) deleteTables(tx Transaction, tables []string) error {
 	}
 
 	for _, table := range tables {
-		query := fmt.Sprintf("DELETE FROM %s", table)
+		query := "DELETE FROM " + table
 		if f.debug {
 			fmt.Println("Issuing SQL:", query)
 		}

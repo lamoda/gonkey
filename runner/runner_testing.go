@@ -3,7 +3,6 @@ package runner
 import (
 	"database/sql"
 	"errors"
-	"fmt"
 	"net/http/httptest"
 	"net/url"
 	"os"
@@ -50,7 +49,7 @@ type RunWithTestingParams struct {
 func registerMocksEnvironment(m *mocks.Mocks) {
 	names := m.GetNames()
 	for _, n := range names {
-		varName := fmt.Sprintf("GONKEY_MOCK_%s", strings.ToUpper(n))
+		varName := "GONKEY_MOCK_" + strings.ToUpper(n)
 		os.Setenv(varName, m.Service(n).ServerAddr())
 	}
 }
