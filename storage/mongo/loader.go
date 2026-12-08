@@ -242,14 +242,14 @@ func (f *Loader) loadCollections(ctx *loadContext) error {
 		}
 
 		if err := f.loadCollection(ctx, cl); err != nil {
-			return fmt.Errorf("failed to load collection '%s' because:\n%s", cl.name.getFullName(), err)
+			return fmt.Errorf("failed to load collection '%s' because:\n%w", cl.name.getFullName(), err)
 		}
 	}
 
 	return nil
 }
 
-// truncateCollections truncates collection
+// truncateCollections truncates collection.
 func (f *Loader) truncateCollections(collections []loadedCollection) error {
 	truncatedCollections := make(map[string]bool)
 	for _, cl := range collections {
@@ -328,14 +328,13 @@ func (f *Loader) loadCollection(ctx *loadContext, cl loadedCollection) error {
 			valuesJson, _ := json.Marshal(values)
 			fmt.Printf("Populating ref %s as %s from inserted values\n", name, string(valuesJson))
 		}
-
 	}
 
 	return nil
 }
 
 // buildInsertQuery builds query for data insertion
-// based on values read from yaml
+// based on values read from yaml.
 func (f *Loader) buildInsertQuery(ctx *loadContext, cl loadedCollection) ([]map[string]any, error) {
 	// first pass, collecting all the fields
 	var fields []string
@@ -383,7 +382,7 @@ func (f *Loader) buildInsertQuery(ctx *loadContext, cl loadedCollection) ([]map[
 	return documents, nil
 }
 
-// resolveReference finds previously stored reference by its name
+// resolveReference finds previously stored reference by its name.
 func (f *Loader) resolveReference(refs documentsDict, refName string) (document, error) {
 	target, ok := refs[refName]
 	if !ok {
@@ -403,7 +402,7 @@ func (f *Loader) resolveReference(refs documentsDict, refName string) (document,
 }
 
 // resolveFieldReference finds previously stored reference by name
-// and return value of its field
+// and return value of its field.
 func (f *Loader) resolveFieldReference(refs documentsDict, ref string) (any, error) {
 	parts := strings.SplitN(ref, ".", 2)
 	if len(parts) < 2 || len(parts[0]) < 2 || len(parts[1]) < 1 {
@@ -423,7 +422,7 @@ func (f *Loader) resolveFieldReference(refs documentsDict, ref string) (any, err
 	return value, nil
 }
 
-// inArray checks whether the needle is present in haystack slice
+// inArray checks whether the needle is present in haystack slice.
 func inArray(needle string, haystack []string) bool {
 	return slices.Contains(haystack, needle)
 }

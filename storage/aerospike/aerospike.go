@@ -6,6 +6,7 @@ import (
 
 type Client struct {
 	*aerospike.Client
+
 	namespace string
 }
 
@@ -20,7 +21,7 @@ func (c *Client) Truncate(set string) error {
 	return c.Client.Truncate(nil, c.namespace, set, nil)
 }
 
-func (c *Client) InsertBinMap(set, key string, binMap map[string]interface{}) error {
+func (c *Client) InsertBinMap(set, key string, binMap map[string]any) error {
 	aerospikeKey, err := aerospike.NewKey(c.namespace, set, key)
 	if err != nil {
 		return err
@@ -30,7 +31,7 @@ func (c *Client) InsertBinMap(set, key string, binMap map[string]interface{}) er
 	return c.PutBins(nil, aerospikeKey, bins...)
 }
 
-func prepareBins(binmap map[string]interface{}) []*aerospike.Bin {
+func prepareBins(binmap map[string]any) []*aerospike.Bin {
 	var bins []*aerospike.Bin
 	for binName, binData := range binmap {
 		if binName == "$extend" {
