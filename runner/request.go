@@ -111,7 +111,6 @@ func addFiles(files map[string]string, w *multipart.Writer) error {
 		if err != nil {
 			return err
 		}
-
 	}
 
 	return nil

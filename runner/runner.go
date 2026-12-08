@@ -113,7 +113,6 @@ func (r *Runner) Run() error {
 		if err != nil {
 			return fmt.Errorf("test %s error: %w", test.GetName(), err)
 		}
-
 	}
 
 	return nil

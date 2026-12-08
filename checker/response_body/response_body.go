@@ -20,6 +20,7 @@ func NewChecker() checker.CheckerInterface {
 func (c *ResponseBodyChecker) Check(t models.TestInterface, result *models.Result) ([]error, error) {
 	var errs []error
 	var foundResponse bool
+
 	if expectedBody, ok := t.GetResponse(result.ResponseStatusCode); ok {
 		foundResponse = true
 		switch {
@@ -41,8 +42,8 @@ func (c *ResponseBodyChecker) Check(t models.TestInterface, result *models.Resul
 				errs = append(errs, models.NewBodyErrorWithCause(err, "%s", err))
 			}
 		}
-
 	}
+
 	if !foundResponse {
 		expectedCodes := getExpectedStatusCodes(t.GetResponses())
 		err := models.NewStatusCodeError(expectedCodes[0], result.ResponseStatusCode)
