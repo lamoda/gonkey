@@ -18,26 +18,15 @@ func NewLoader(testsLocation string) *YamlFileLoader {
 	}
 }
 
-func (l *YamlFileLoader) Load() ([]models.TestInterface, error) {
-	fileTests, err := l.parseTestsWithCases(l.testsLocation)
-	if err != nil {
-		return nil, err
-	}
-
-	ret := make([]models.TestInterface, len(fileTests))
-	for i := range fileTests {
-		test := fileTests[i]
-		ret[i] = &test
-	}
-
-	return ret, nil
+func (l *YamlFileLoader) Load() ([]*models.Test, error) {
+	return l.parseTestsWithCases(l.testsLocation)
 }
 
 func (l *YamlFileLoader) SetFileFilter(f string) {
 	l.fileFilter = f
 }
 
-func (l *YamlFileLoader) parseTestsWithCases(path string) ([]Test, error) {
+func (l *YamlFileLoader) parseTestsWithCases(path string) ([]*models.Test, error) {
 	stat, err := os.Stat(path)
 	if err != nil {
 		return nil, err
@@ -47,10 +36,10 @@ func (l *YamlFileLoader) parseTestsWithCases(path string) ([]Test, error) {
 }
 
 // lookupPath recursively walks over the directory and parses YML files it finds.
-func (l *YamlFileLoader) lookupPath(path string, fi os.FileInfo) ([]Test, error) {
+func (l *YamlFileLoader) lookupPath(path string, fi os.FileInfo) ([]*models.Test, error) {
 	if !fi.IsDir() {
 		if !l.fitsFilter(path) {
-			return []Test{}, nil
+			return []*models.Test{}, nil
 		}
 
 		return parseTestDefinitionFile(path)
@@ -59,7 +48,7 @@ func (l *YamlFileLoader) lookupPath(path string, fi os.FileInfo) ([]Test, error)
 	if err != nil {
 		return nil, err
 	}
-	var tests []Test
+	var tests []*models.Test
 	for _, de := range files {
 		if !de.IsDir() && !isYmlFile(de.Name()) {
 			continue

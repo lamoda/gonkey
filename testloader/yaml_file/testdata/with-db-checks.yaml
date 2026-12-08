@@ -20,3 +20,15 @@
         SELECT id FROM user WHERE id=22;
       dbResponse:
         - '{"id":22}'
+
+- name: "with-db-checks: named connection with cases"
+  method: GET
+  path: /dontcare
+  dbChecks:
+    - dbName: connection_name
+      dbQuery: 'SELECT id FROM users WHERE id={{ .id }} AND tenant={{ $tenant }}'
+      dbResponse:
+        - '{"id":{{ .id }}}'
+  cases:
+    - dbQueryArgs: {id: 23}
+      dbResponseArgs: {id: 23}

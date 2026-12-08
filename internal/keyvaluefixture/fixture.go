@@ -1,4 +1,4 @@
-package parser
+package keyvaluefixture
 
 import (
 	"fmt"

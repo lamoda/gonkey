@@ -32,7 +32,7 @@ func NewChecker(specLocation string) checker.CheckerInterface {
 	}
 }
 
-func (c *ResponseSchemaChecker) Check(t models.TestInterface, result *models.Result) ([]error, error) {
+func (c *ResponseSchemaChecker) Check(t *models.Test, result *models.Result) ([]error, error) {
 	// decode actual body
 	var actual interface{}
 	if err := json.Unmarshal([]byte(result.ResponseBody), &actual); err != nil {
@@ -40,8 +40,8 @@ func (c *ResponseSchemaChecker) Check(t models.TestInterface, result *models.Res
 	}
 
 	errs := validateResponseAgainstSwagger(
-		t.Path(),
-		t.GetMethod(),
+		t.RequestURL,
+		t.Method,
 		result.ResponseStatusCode,
 		actual,
 		c.swagger,

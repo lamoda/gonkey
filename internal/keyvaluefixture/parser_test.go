@@ -1,4 +1,4 @@
-package parser
+package keyvaluefixture
 
 import (
 	"testing"
@@ -7,7 +7,7 @@ import (
 	"github.com/lamoda/gonkey/v2/internal/testutils"
 )
 
-func TestRedisFixtureParser_Load(t *testing.T) {
+func TestParseFiles(t *testing.T) {
 	type args struct {
 		fixtures []string
 	}
@@ -695,7 +695,7 @@ func TestRedisFixtureParser_Load(t *testing.T) {
 		},
 	}
 
-	p := New([]string{"../testdata"})
+	p := New([]string{"testdata"})
 
 	// test parsing example file from README
 	_, err := p.ParseFiles(NewContext(), []string{"redis_example"})

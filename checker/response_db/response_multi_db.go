@@ -10,11 +10,7 @@ import (
 )
 
 type ResponseMultiDbChecker struct {
-	checkers map[string]MultiDBCheckerInstance
-}
-
-type MultiDBCheckerInstance interface {
-	check(testName string, ignoreOrdering bool, t models.DatabaseCheck, result *models.Result, queryIndex int) ([]error, error)
+	checkers map[string]*ResponseDbChecker
 }
 
 // DBConfig configures a named SQL connection for database response checks.
@@ -34,7 +30,7 @@ func NewMultiDbChecker(dbMap map[string]*sql.DB) checker.CheckerInterface {
 
 // NewMultiDbCheckerWithConfig creates a checker with a database type per connection.
 func NewMultiDbCheckerWithConfig(dbMap map[string]DBConfig) checker.CheckerInterface {
-	checkers := make(map[string]MultiDBCheckerInstance, len(dbMap))
+	checkers := make(map[string]*ResponseDbChecker, len(dbMap))
 	for dbName, cfg := range dbMap {
 		checkers[dbName] = newSQLChecker(cfg.DB, cfg.DbType)
 	}
@@ -42,17 +38,17 @@ func NewMultiDbCheckerWithConfig(dbMap map[string]DBConfig) checker.CheckerInter
 	return &ResponseMultiDbChecker{checkers: checkers}
 }
 
-func (c *ResponseMultiDbChecker) Check(t models.TestInterface, result *models.Result) ([]error, error) {
+func (c *ResponseMultiDbChecker) Check(t *models.Test, result *models.Result) ([]error, error) {
 	var errors []error
 
-	for _, dbCheck := range t.GetDatabaseChecks() {
-		dbChecker, ok := c.checkers[dbCheck.DbNameString()]
+	for _, dbCheck := range t.DatabaseChecks {
+		dbChecker, ok := c.checkers[dbCheck.Name]
 		if !ok || dbChecker == nil {
-			return nil, fmt.Errorf("DB name %s not mapped not found for test \"%s\"", dbCheck.DbNameString(), t.GetName())
+			return nil, fmt.Errorf("DB name %s not mapped for test \"%s\"", dbCheck.Name, t.Name)
 		}
 
 		queryIndex := len(result.DatabaseResult)
-		errs, err := dbChecker.check(t.GetName(), t.IgnoreDbOrdering(), dbCheck, result, queryIndex)
+		errs, err := dbChecker.check(t.Name, t.ComparisonParams.IgnoreDbOrdering, dbCheck, result, queryIndex)
 		if err != nil {
 			return nil, err
 		}

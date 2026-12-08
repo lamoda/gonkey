@@ -3,6 +3,7 @@ package allure_report
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -50,10 +51,11 @@ func (o *Allure2Output) WithDefaultLabels(packageLabel, testClassLabel string) *
 	return o
 }
 
-func (o *Allure2Output) Process(t models.TestInterface, result *models.Result) error {
-	allureResult := allure2.NewResult(t.GetName(), o.reportLocation)
+func (o *Allure2Output) Process(result *models.Result) error {
+	t := result.Test
+	allureResult := allure2.NewResult(t.Name, o.reportLocation)
 
-	if desc := t.GetDescription(); desc != "" {
+	if desc := t.Description; desc != "" {
 		allureResult.WithDescription(desc)
 	}
 
@@ -66,7 +68,7 @@ func (o *Allure2Output) Process(t models.TestInterface, result *models.Result) e
 
 	presentLabels := make(map[string]bool)
 
-	if metadata := t.GetAllureMetadata(); metadata != nil {
+	if metadata := t.Allure; metadata != nil {
 		for _, label := range metadata.Labels {
 			allureResult.AddLabel(label.Name, label.Value)
 			presentLabels[label.Name] = true
@@ -92,14 +94,14 @@ func (o *Allure2Output) Process(t models.TestInterface, result *models.Result) e
 		allureResult.AddLabel(allure2.LabelStory, result.Path)
 	}
 
-	if len(t.GetCombinedVariables()) > 0 {
-		for k, v := range t.GetCombinedVariables() {
+	if len(t.CombinedVariables) > 0 {
+		for k, v := range t.CombinedVariables {
 			allureResult.AddParameter(k, v)
 		}
 	}
 
 	o.addPreparationStep(allureResult, t)
-	if err := o.addRequestStep(allureResult, t, result); err != nil {
+	if err := o.addRequestStep(allureResult, result); err != nil {
 		return fmt.Errorf("failed to add request step: %w", err)
 	}
 	if err := o.addVerificationSteps(allureResult, t, result); err != nil {
@@ -114,9 +116,9 @@ func (o *Allure2Output) Process(t models.TestInterface, result *models.Result) e
 	return nil
 }
 
-func (o *Allure2Output) addPreparationStep(result *allure2.Result, t models.TestInterface) {
-	hasFixtures := len(t.Fixtures()) > 0 || len(t.FixturesMultiDb()) > 0
-	hasMocks := len(t.ServiceMocks()) > 0
+func (o *Allure2Output) addPreparationStep(result *allure2.Result, t *models.Test) {
+	hasFixtures := len(t.FixtureFiles) > 0 || len(t.FixturesListMultiDb) > 0
+	hasMocks := len(t.MocksDefinition) > 0
 
 	if !hasFixtures && !hasMocks {
 		return
@@ -125,7 +127,7 @@ func (o *Allure2Output) addPreparationStep(result *allure2.Result, t models.Test
 	prepStep := result.StartStep("Подготовка тестовых данных")
 
 	if hasFixtures {
-		fixturesInfo := formatFixturesInfo(t.Fixtures(), t.FixturesMultiDb())
+		fixturesInfo := formatFixturesInfo(t.FixtureFiles, t.FixturesListMultiDb)
 		if fixturesInfo != "" {
 			fixtureStep := prepStep.StartSubStep("Загрузка фикстур в БД")
 			fixtureStep.AddParameter("files", fixturesInfo)
@@ -134,7 +136,7 @@ func (o *Allure2Output) addPreparationStep(result *allure2.Result, t models.Test
 	}
 
 	if hasMocks {
-		mocksInfo := extractMocksInfo(t.ServiceMocks())
+		mocksInfo := extractMocksInfo(t.MocksDefinition)
 		if len(mocksInfo) > 0 {
 			mocksStep := prepStep.StartSubStep("Настройка mock-сервисов")
 
@@ -150,11 +152,11 @@ func (o *Allure2Output) addPreparationStep(result *allure2.Result, t models.Test
 	prepStep.Finish(allure2.StatusPassed)
 }
 
-func (o *Allure2Output) addRequestStep(result *allure2.Result, t models.TestInterface, testResult *models.Result) error {
-	stepName := fmt.Sprintf("Отправка %s запроса к %s", t.GetMethod(), testResult.Path)
+func (o *Allure2Output) addRequestStep(result *allure2.Result, testResult *models.Result) error {
+	stepName := fmt.Sprintf("Отправка %s запроса к %s", testResult.RequestMethod, testResult.Path)
 	requestStep := result.StartStep(stepName)
 
-	requestStep.AddParameter("method", t.GetMethod())
+	requestStep.AddParameter("method", testResult.RequestMethod)
 	if testResult.Query != "" {
 		requestStep.AddParameter("query", testResult.Query)
 	}
@@ -166,16 +168,16 @@ func (o *Allure2Output) addRequestStep(result *allure2.Result, t models.TestInte
 		}
 	}
 
-	if len(t.Headers()) > 0 {
-		headersContent := formatHeaders(t.Headers())
+	if len(testResult.RequestHeaders) > 0 {
+		headersContent := formatHTTPHeaders(testResult.RequestHeaders)
 		if err := requestStep.AddAttachment("Request Headers", headersContent,
 			allure2.MimeTypeTextPlain, o.reportLocation); err != nil {
 			return err
 		}
 	}
 
-	if len(t.Cookies()) > 0 {
-		cookiesContent := formatCookies(t.Cookies())
+	if len(testResult.RequestCookies) > 0 {
+		cookiesContent := formatCookies(testResult.RequestCookies)
 		if err := requestStep.AddAttachment("Request Cookies", cookiesContent,
 			allure2.MimeTypeTextPlain, o.reportLocation); err != nil {
 			return err
@@ -186,7 +188,7 @@ func (o *Allure2Output) addRequestStep(result *allure2.Result, t models.TestInte
 	return nil
 }
 
-func (o *Allure2Output) addVerificationSteps(result *allure2.Result, t models.TestInterface, testResult *models.Result) error {
+func (o *Allure2Output) addVerificationSteps(result *allure2.Result, t *models.Test, testResult *models.Result) error {
 	errorCategories := categorizeErrors(testResult.Errors)
 
 	if err := o.addResponseVerificationStep(result, t, testResult, errorCategories); err != nil {
@@ -206,7 +208,7 @@ func (o *Allure2Output) addVerificationSteps(result *allure2.Result, t models.Te
 
 func (o *Allure2Output) addResponseVerificationStep(
 	result *allure2.Result,
-	t models.TestInterface,
+	t *models.Test,
 	testResult *models.Result,
 	errorCategories map[models.ErrorCategory]ErrorsByIdentifier,
 ) error {
@@ -226,7 +228,7 @@ func (o *Allure2Output) addResponseVerificationStep(
 		statusCodeStatus = allure2.StatusFailed
 	}
 
-	expectedCodes := getExpectedStatusCodes(t.GetResponses())
+	expectedCodes := getExpectedStatusCodes(t.Responses)
 	statusStepName := "Проверка статус кода"
 	if len(expectedCodes) > 0 {
 		statusStepName = fmt.Sprintf("Проверка статус кода (ожидается: %s)", formatStatusCodes(expectedCodes))
@@ -250,7 +252,7 @@ func (o *Allure2Output) addResponseVerificationStep(
 	}
 	bodyStep.Finish(bodyStepStatus)
 
-	expectedHeaders, hasExpectedHeaders := t.GetResponseHeaders(testResult.ResponseStatusCode)
+	expectedHeaders, hasExpectedHeaders := t.ResponseHeaders[testResult.ResponseStatusCode]
 	if hasExpectedHeaders && len(expectedHeaders) > 0 {
 		headerStepStatus := allure2.StatusPassed
 		if hasHeaderError {
@@ -259,7 +261,7 @@ func (o *Allure2Output) addResponseVerificationStep(
 
 		headerStep := responseStep.StartSubStep("Проверка заголовков ответа")
 		if len(testResult.ResponseHeaders) > 0 {
-			headersContent := formatResponseHeaders(testResult.ResponseHeaders)
+			headersContent := formatHTTPHeaders(testResult.ResponseHeaders)
 			if err := headerStep.AddAttachment("Response Headers", headersContent,
 				allure2.MimeTypeTextPlain, o.reportLocation); err != nil {
 				return err
@@ -323,17 +325,17 @@ func (o *Allure2Output) addDatabaseVerificationStep(
 
 func (o *Allure2Output) addMockVerificationStep(
 	result *allure2.Result,
-	t models.TestInterface,
+	t *models.Test,
 	errorCategories map[models.ErrorCategory]ErrorsByIdentifier,
 ) error {
-	if len(t.ServiceMocks()) == 0 {
+	if len(t.MocksDefinition) == 0 {
 		return nil
 	}
 
 	mockErrors := errorCategories[models.ErrorCategoryMock]
 	mockStep := result.StartStep("Проверка вызовов mock-сервисов")
 
-	mocksInfo := extractMocksInfo(t.ServiceMocks())
+	mocksInfo := extractMocksInfo(t.MocksDefinition)
 	for _, info := range mocksInfo {
 		serviceErrors := mockErrors[info.ServiceName]
 		o.addMockVerificationSubsteps(mockStep, info, serviceErrors)
@@ -347,16 +349,7 @@ func (o *Allure2Output) addMockVerificationStep(
 	return nil
 }
 
-func formatHeaders(headers map[string]string) string {
-	var lines []string
-	for k, v := range headers {
-		lines = append(lines, fmt.Sprintf("%s: %s", k, v))
-	}
-	sort.Strings(lines)
-	return strings.Join(lines, "\n")
-}
-
-func formatResponseHeaders(headers map[string][]string) string {
+func formatHTTPHeaders(headers map[string][]string) string {
 	var lines []string
 	for k, values := range headers {
 		for _, v := range values {
@@ -367,10 +360,10 @@ func formatResponseHeaders(headers map[string][]string) string {
 	return strings.Join(lines, "\n")
 }
 
-func formatCookies(cookies map[string]string) string {
+func formatCookies(cookies []*http.Cookie) string {
 	var lines []string
-	for k, v := range cookies {
-		lines = append(lines, fmt.Sprintf("%s=%s", k, v))
+	for _, cookie := range cookies {
+		lines = append(lines, cookie.String())
 	}
 	return strings.Join(lines, "\n")
 }

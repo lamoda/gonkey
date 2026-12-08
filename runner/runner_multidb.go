@@ -3,22 +3,15 @@ package runner
 import (
 	"database/sql"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"testing"
 
 	"github.com/lamoda/gonkey/v2/checker"
-	"github.com/lamoda/gonkey/v2/checker/response_body"
 	"github.com/lamoda/gonkey/v2/checker/response_db"
-	"github.com/lamoda/gonkey/v2/checker/response_header"
 	"github.com/lamoda/gonkey/v2/fixtures"
 	"github.com/lamoda/gonkey/v2/fixtures/multidb"
 	"github.com/lamoda/gonkey/v2/mocks"
 	"github.com/lamoda/gonkey/v2/output"
-	"github.com/lamoda/gonkey/v2/output/allure_report"
-	testingOutput "github.com/lamoda/gonkey/v2/output/testing"
-	"github.com/lamoda/gonkey/v2/testloader/yaml_file"
-	"github.com/lamoda/gonkey/v2/variables"
 )
 
 type DbMapInstance struct {
@@ -45,11 +38,7 @@ type RunWithMultiDbParams struct {
 // RunWithMultiDb is a helper function the wraps the common Run and provides simple way
 // to configure Gonkey by filling the params structure.
 func RunWithMultiDb(t *testing.T, params *RunWithMultiDbParams) {
-	var mocksLoader *mocks.Loader
-	if params.Mocks != nil {
-		mocksLoader = mocks.NewLoader(params.Mocks)
-		registerMocksEnvironment(params.Mocks)
-	}
+	t.Helper()
 
 	// Configure fixture loader
 	var fixturesLoader fixtures.LoaderMultiDb
@@ -75,54 +64,17 @@ func RunWithMultiDb(t *testing.T, params *RunWithMultiDbParams) {
 		fixturesLoader = params.FixtureLoader
 	}
 
-	var proxyURL *url.URL
-	if os.Getenv("HTTP_PROXY") != "" {
-		httpURL, err := url.Parse(os.Getenv("HTTP_PROXY"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		proxyURL = httpURL
-	}
-
-	yamlLoader := yaml_file.NewLoader(params.TestsDir)
-	yamlLoader.SetFileFilter(os.Getenv("GONKEY_FILE_FILTER"))
-
-	handler := testingHandler{t: t, noSubtests: params.NoSubtests}
-	runner := New(
-		&Config{
-			Host:                  params.Server.URL,
-			Mocks:                 params.Mocks,
-			MocksLoader:           mocksLoader,
-			FixturesLoaderMultiDb: fixturesLoader,
-			Variables:             variables.New(),
-			VariableFunctions:     params.VariableFunctions,
-			HTTPProxyURL:          proxyURL,
-		},
-		yamlLoader,
-		handler.HandleTest,
-	)
-
-	if params.OutputFunc != nil {
-		runner.AddOutput(params.OutputFunc)
-	} else {
-		runner.AddOutput(testingOutput.NewOutput())
-	}
-
-	if os.Getenv("GONKEY_ALLURE_DIR") != "" {
-		allureOutput := allure_report.NewOutput("Gonkey", os.Getenv("GONKEY_ALLURE_DIR"))
-		defer allureOutput.Finalize()
-		runner.AddOutput(allureOutput)
-	}
-
-	runner.AddCheckers(response_body.NewChecker())
-	runner.AddCheckers(response_header.NewChecker())
-	runner.AddCheckers(response_db.NewMultiDbCheckerWithConfig(getDbCheckerConfigs(params.DbMap)))
-	runner.AddCheckers(params.Checkers...)
-
-	err := runner.Run()
-	if err != nil {
-		t.Fatal(err)
-	}
+	runWithTesting(t, Config{
+		Host:                  params.Server.URL,
+		Mocks:                 params.Mocks,
+		FixturesLoaderMultiDb: fixturesLoader,
+		VariableFunctions:     params.VariableFunctions,
+	}, testingOptions{
+		testsDir:   params.TestsDir,
+		noSubtests: params.NoSubtests,
+		output:     params.OutputFunc,
+		checkers:   params.Checkers,
+	}, response_db.NewMultiDbCheckerWithConfig(getDbCheckerConfigs(params.DbMap)))
 }
 
 func getDbCheckerConfigs(dbMap map[string]*DbMapInstance) map[string]response_db.DBConfig {

@@ -1,4 +1,4 @@
-package parser
+package keyvaluefixture
 
 type Context struct {
 	keyRefs  map[string]Keys

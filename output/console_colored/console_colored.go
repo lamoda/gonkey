@@ -26,7 +26,7 @@ func NewOutput(verbose bool) *ConsoleColoredOutput {
 	}
 }
 
-func (o *ConsoleColoredOutput) Process(_ models.TestInterface, result *models.Result) error {
+func (o *ConsoleColoredOutput) Process(result *models.Result) error {
 	if !result.Passed() || o.verbose {
 		text, err := renderResult(result)
 		if err != nil {
@@ -46,25 +46,25 @@ func (o *ConsoleColoredOutput) Process(_ models.TestInterface, result *models.Re
 
 func renderResult(result *models.Result) (string, error) {
 	text := `
-       Name: {{ green .Test.GetName }}
+       Name: {{ green .Test.Name }}
        Description: 
-{{- if .Test.GetDescription }}{{ green .Test.GetDescription }}{{ else }}{{ green " No description" }}{{ end }}
-       File: {{ green .Test.GetFileName }}
+{{- if .Test.Description }}{{ green .Test.Description }}{{ else }}{{ green " No description" }}{{ end }}
+       File: {{ green .Test.Filename }}
 
 Request:
-     Method: {{ cyan .Test.GetMethod }}
-       Path: {{ cyan .Test.Path }}
-      Query: {{ cyan .Test.ToQuery }}
-{{- if .Test.Headers }}
+     Method: {{ cyan .RequestMethod }}
+       Path: {{ cyan .Path }}
+      Query: {{ cyan .Query }}
+{{- if .RequestHeaders }}
     Headers: 
-{{- range $key, $value := .Test.Headers }}
-      {{ $key }}: {{ $value }}
+{{- range $key, $values := .RequestHeaders }}
+      {{ $key }}: {{ range $i, $value := $values }}{{ if $i }}, {{ end }}{{ $value }}{{ end }}
 {{- end }}
 {{- end }}
-{{- if .Test.Cookies }}
+{{- if .RequestCookies }}
     Cookies: 
-{{- range $key, $value := .Test.Cookies }}
-      {{ $key }}: {{ $value }}
+{{- range .RequestCookies }}
+      {{ .Name }}: {{ .Value }}
 {{- end }}
 {{- end }}
        Body:

@@ -18,12 +18,12 @@ func TestJSONBodiesFromFiles(t *testing.T) {
 	}
 
 	var request map[string]any
-	if err := json.Unmarshal([]byte(tests[0].GetRequest()), &request); err != nil {
+	if err := json.Unmarshal([]byte(tests[0].Request), &request); err != nil {
 		t.Fatalf("parse request body: %v", err)
 	}
 	assertAmount(t, request, 1000.01)
 
-	responseBody, ok := tests[0].GetResponse(200)
+	responseBody, ok := tests[0].Responses[200]
 	if !ok {
 		t.Fatal("expected a response for HTTP 200")
 	}

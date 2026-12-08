@@ -22,20 +22,19 @@ func NewChecker(client *Client) checker.CheckerInterface {
 	return &Checker{client: client}
 }
 
-func (c *Checker) Check(t models.TestInterface, result *models.Result) ([]error, error) {
+func (c *Checker) Check(t *models.Test, result *models.Result) ([]error, error) {
 	var mismatches []error
-	checks := append([]models.DatabaseCheck{t}, t.GetDatabaseChecks()...)
-	for _, dbCheck := range checks {
-		if dbCheck.DbQueryString() == "" && dbCheck.DbResponseJson() == nil {
+	for _, dbCheck := range t.AllDatabaseChecks() {
+		if dbCheck.Query == "" && dbCheck.Response == nil {
 			continue
 		}
 
-		if dbCheck.DbQueryString() == "" {
-			return nil, fmt.Errorf("DB query not found for test %q", t.GetName())
+		if dbCheck.Query == "" {
+			return nil, fmt.Errorf("DB query not found for test %q", t.Name)
 		}
 
-		if dbCheck.DbResponseJson() == nil {
-			return nil, fmt.Errorf("expected DB response not found for test %q", t.GetName())
+		if dbCheck.Response == nil {
+			return nil, fmt.Errorf("expected DB response not found for test %q", t.Name)
 		}
 
 		var query struct {
@@ -44,12 +43,12 @@ func (c *Checker) Check(t models.TestInterface, result *models.Result) ([]error,
 			Filter     bson.M `bson:"filter"`
 		}
 
-		if err := bson.UnmarshalExtJSON([]byte(dbCheck.DbQueryString()), false, &query); err != nil {
-			return nil, fmt.Errorf("invalid MongoDB dbQuery for test %q: %w", t.GetName(), err)
+		if err := bson.UnmarshalExtJSON([]byte(dbCheck.Query), false, &query); err != nil {
+			return nil, fmt.Errorf("invalid MongoDB dbQuery for test %q: %w", t.Name, err)
 		}
 
 		if query.Database == "" || query.Collection == "" {
-			return nil, fmt.Errorf("MongoDB dbQuery for test %q must contain database and collection", t.GetName())
+			return nil, fmt.Errorf("MongoDB dbQuery for test %q must contain database and collection", t.Name)
 		}
 
 		if query.Filter == nil {
@@ -80,9 +79,9 @@ func (c *Checker) Check(t models.TestInterface, result *models.Result) ([]error,
 		}
 
 		queryIndex := len(result.DatabaseResult)
-		result.DatabaseResult = append(result.DatabaseResult, models.DatabaseResult{Query: dbCheck.DbQueryString(), Response: actual})
+		result.DatabaseResult = append(result.DatabaseResult, models.DatabaseResult{Query: dbCheck.Query, Response: actual})
 		errs, err := response_db.CompareResponse(
-			t.GetName(), t.IgnoreDbOrdering(), dbCheck.DbQueryString(), dbCheck.DbResponseJson(), actual, queryIndex,
+			t.Name, t.ComparisonParams.IgnoreDbOrdering, dbCheck.Query, dbCheck.Response, actual, queryIndex,
 		)
 
 		if err != nil {

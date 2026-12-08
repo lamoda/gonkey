@@ -37,54 +37,43 @@ func (vs *Variables) Set(name, value string) {
 	vs.variables[name] = v
 }
 
-func (vs *Variables) Apply(t models.TestInterface) models.TestInterface {
+func (vs *Variables) Apply(t *models.Test) *models.Test {
 	newTest := t.Clone()
 
 	if vs == nil {
 		return newTest
 	}
 
-	newTest.SetQuery(vs.perform(newTest.ToQuery()))
-	newTest.SetMethod(vs.perform(newTest.GetMethod()))
-	newTest.SetPath(vs.perform(newTest.Path()))
-	newTest.SetRequest(vs.perform(newTest.GetRequest()))
-	newTest.SetDbQueryString(vs.perform(newTest.DbQueryString()))
-	newTest.SetDbResponseJson(vs.performDbResponses(newTest.DbResponseJson()))
-
-	dbChecks := []models.DatabaseCheck{}
-	for _, def := range newTest.GetDatabaseChecks() {
-		def.SetDbQueryString(vs.perform(def.DbQueryString()))
-		def.SetDbResponseJson(vs.performDbResponses(def.DbResponseJson()))
-		dbChecks = append(dbChecks, def)
+	newTest.QueryParams = vs.perform(newTest.QueryParams)
+	if newTest.QueryParams != "" && newTest.QueryParams[0] != '?' {
+		newTest.QueryParams = "?" + newTest.QueryParams
 	}
-	newTest.SetDatabaseChecks(dbChecks)
+	newTest.Method = vs.perform(newTest.Method)
+	newTest.RequestURL = vs.perform(newTest.RequestURL)
+	newTest.Request = vs.perform(newTest.Request)
+	vs.applyDatabaseCheck(&newTest.DefaultDatabaseCheck)
+	for i := range newTest.DatabaseChecks {
+		vs.applyDatabaseCheck(&newTest.DatabaseChecks[i])
+	}
 
-	newTest.SetResponses(vs.performResponses(newTest.GetResponses()))
-	newTest.SetHeaders(vs.performHeaders(newTest.Headers()))
+	newTest.Responses = vs.performResponses(newTest.Responses)
+	newTest.Headers = vs.performHeaders(newTest.Headers)
 
-	if test, ok := newTest.(interface {
-		GetAllResponseHeaders() map[int]map[string]string
-		SetResponseHeaders(map[int]map[string]string)
-	}); ok {
-		responseHeaders := maps.Clone(test.GetAllResponseHeaders())
-		for status, headers := range responseHeaders {
-			if headers != nil {
-				responseHeaders[status] = vs.performHeaders(headers)
-			}
+	newTest.ResponseHeaders = maps.Clone(newTest.ResponseHeaders)
+	for status, headers := range newTest.ResponseHeaders {
+		if headers != nil {
+			newTest.ResponseHeaders[status] = vs.performHeaders(headers)
 		}
-		test.SetResponseHeaders(responseHeaders)
 	}
 
-	if form := newTest.GetForm(); form != nil {
-		newTest.SetForm(vs.performForm(form))
+	if newTest.Form != nil {
+		newTest.Form = vs.performForm(newTest.Form)
 	}
 
-	for _, definition := range newTest.ServiceMocks() {
+	for _, definition := range newTest.MocksDefinition {
 		vs.performInterface(definition)
 	}
-	if test, ok := newTest.(models.MockSettingsProvider); ok {
-		vs.performInterface(test.MockSettings())
-	}
+	vs.performInterface(newTest.MockSettingsDefinition)
 
 	return newTest
 }
@@ -102,6 +91,11 @@ func (vs *Variables) Add(v *Variable) *Variables {
 	vs.variables[v.name] = v
 
 	return vs
+}
+
+func (vs *Variables) applyDatabaseCheck(check *models.DatabaseCheck) {
+	check.Query = vs.perform(check.Query)
+	check.Response = vs.performDbResponses(check.Response)
 }
 
 func usedVariables(str string) (res []string) {

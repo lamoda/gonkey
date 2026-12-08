@@ -1,78 +1,99 @@
 package models
 
-type DatabaseCheck interface {
-	DbNameString() string
-	DbQueryString() string
-	DbResponseJson() []string
+import (
+	"slices"
 
-	SetDbQueryString(string)
-	SetDbResponseJson([]string)
+	"github.com/lamoda/gonkey/v2/compare"
+)
+
+// Test is a test case after the loader has expanded its definition.
+type Test struct {
+	Name        string
+	Description string
+	Status      string
+	Filename    string
+
+	Method      string
+	RequestURL  string
+	QueryParams string
+	Request     string
+	Form        *Form
+	Headers     map[string]string
+	Cookies     map[string]string
+
+	Responses        map[int]string
+	ResponseHeaders  map[int]map[string]string
+	ComparisonParams compare.Params
+
+	FixtureFiles              []string
+	FixturesListMultiDb       FixturesMultiDb
+	MocksDefinition           map[string]any
+	MockSettingsDefinition    map[string]any
+	Pause                     int
+	BeforeScript              string
+	BeforeScriptTimeout       int
+	AfterRequestScript        string
+	AfterRequestScriptTimeout int
+
+	Variables         map[string]string
+	CombinedVariables map[string]string
+	VariablesToSet    map[int]map[string]string
+
+	DefaultDatabaseCheck DatabaseCheck // Top-level dbQuery and dbResponse.
+	DatabaseChecks       []DatabaseCheck
+	Allure               *AllureMetadata
 }
 
-// Common Test interface.
-type TestInterface interface {
-	ToQuery() string
-	GetRequest() string
-	ToJSON() ([]byte, error)
-	GetMethod() string
-	Path() string
-	GetResponses() map[int]string
-	GetResponse(code int) (string, bool)
-	GetResponseHeaders(code int) (map[string]string, bool)
-	GetName() string
-	GetDescription() string
-	GetStatus() string
-	SetStatus(string)
-	Fixtures() []string
-	FixturesMultiDb() FixturesMultiDb
-	ServiceMocks() map[string]any
-	Pause() int
-	BeforeScriptPath() string
-	BeforeScriptTimeout() int
-	AfterRequestScriptPath() string
-	AfterRequestScriptTimeout() int
-	Cookies() map[string]string
-	Headers() map[string]string
-	ContentType() string
-	GetForm() *Form
-	DbNameString() string
-	DbQueryString() string
-	DbResponseJson() []string
-	GetVariables() map[string]string
-	GetCombinedVariables() map[string]string
-	GetVariablesToSet() map[int]map[string]string
-	GetDatabaseChecks() []DatabaseCheck
-	SetDatabaseChecks([]DatabaseCheck)
-
-	GetFileName() string
-
-	// setters
-	SetQuery(string)
-	SetMethod(string)
-	SetPath(string)
-	SetRequest(string)
-	SetForm(form *Form)
-	SetResponses(map[int]string)
-	SetHeaders(map[string]string)
-	SetDbQueryString(string)
-	SetDbResponseJson([]string)
-
-	// comparison properties
-	NeedsCheckingValues() bool
-	IgnoreArraysOrdering() bool
-	DisallowExtraFields() bool
-	IgnoreDbOrdering() bool
-
-	// Clone returns copy of current object
-	Clone() TestInterface
-
-	// Allure metadata for TMS integration
-	GetAllureMetadata() *AllureMetadata
+type DatabaseCheck struct {
+	Name     string
+	Query    string
+	Response []string
 }
 
-// MockSettingsProvider is implemented by test definitions with global mock settings.
-type MockSettingsProvider interface {
-	MockSettings() map[string]any
+// AllDatabaseChecks returns the default check followed by any additional checks.
+func (t *Test) AllDatabaseChecks() []DatabaseCheck {
+	if t.DefaultDatabaseCheck.Query == "" && t.DefaultDatabaseCheck.Response == nil {
+		return t.DatabaseChecks
+	}
+
+	return append([]DatabaseCheck{t.DefaultDatabaseCheck}, t.DatabaseChecks...)
+}
+
+func (t *Test) Clone() *Test {
+	res := *t
+	res.DatabaseChecks = slices.Clone(t.DatabaseChecks)
+	res.MocksDefinition = cloneMockMap(t.MocksDefinition)
+	res.MockSettingsDefinition = cloneMockMap(t.MockSettingsDefinition)
+
+	return &res
+}
+
+func cloneMockMap(values map[string]any) map[string]any {
+	if values == nil {
+		return nil
+	}
+	cloned := make(map[string]any, len(values))
+	for key, value := range values {
+		cloned[key] = cloneMockValue(value)
+	}
+
+	return cloned
+}
+
+func cloneMockValue(value any) any {
+	switch value := value.(type) {
+	case map[string]any:
+		return cloneMockMap(value)
+	case []any:
+		cloned := slices.Clone(value)
+		for i, item := range value {
+			cloned[i] = cloneMockValue(item)
+		}
+
+		return cloned
+	default:
+		return value
+	}
 }
 
 type Form struct {

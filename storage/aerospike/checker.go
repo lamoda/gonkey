@@ -22,20 +22,19 @@ func NewChecker(client *Client) checker.CheckerInterface {
 	return &Checker{client: client}
 }
 
-func (c *Checker) Check(t models.TestInterface, result *models.Result) ([]error, error) {
+func (c *Checker) Check(t *models.Test, result *models.Result) ([]error, error) {
 	var mismatches []error
-	checks := append([]models.DatabaseCheck{t}, t.GetDatabaseChecks()...)
-	for _, dbCheck := range checks {
-		if dbCheck.DbQueryString() == "" && dbCheck.DbResponseJson() == nil {
+	for _, dbCheck := range t.AllDatabaseChecks() {
+		if dbCheck.Query == "" && dbCheck.Response == nil {
 			continue
 		}
 
-		if dbCheck.DbQueryString() == "" {
-			return nil, fmt.Errorf("DB query not found for test %q", t.GetName())
+		if dbCheck.Query == "" {
+			return nil, fmt.Errorf("DB query not found for test %q", t.Name)
 		}
 
-		if dbCheck.DbResponseJson() == nil {
-			return nil, fmt.Errorf("expected DB response not found for test %q", t.GetName())
+		if dbCheck.Response == nil {
+			return nil, fmt.Errorf("expected DB response not found for test %q", t.Name)
 		}
 
 		var query struct {
@@ -43,12 +42,12 @@ func (c *Checker) Check(t models.TestInterface, result *models.Result) ([]error,
 			Key any    `json:"key"`
 		}
 
-		if err := json.Unmarshal([]byte(dbCheck.DbQueryString()), &query); err != nil {
-			return nil, fmt.Errorf("invalid Aerospike dbQuery for test %q: %w", t.GetName(), err)
+		if err := json.Unmarshal([]byte(dbCheck.Query), &query); err != nil {
+			return nil, fmt.Errorf("invalid Aerospike dbQuery for test %q: %w", t.Name, err)
 		}
 
 		if query.Set == "" || query.Key == nil {
-			return nil, fmt.Errorf("aerospike dbQuery for test %q must contain set and key", t.GetName())
+			return nil, fmt.Errorf("aerospike dbQuery for test %q must contain set and key", t.Name)
 		}
 
 		key, err := aerospikeClient.NewKey(c.client.namespace, query.Set, query.Key)
@@ -71,9 +70,9 @@ func (c *Checker) Check(t models.TestInterface, result *models.Result) ([]error,
 		}
 
 		queryIndex := len(result.DatabaseResult)
-		result.DatabaseResult = append(result.DatabaseResult, models.DatabaseResult{Query: dbCheck.DbQueryString(), Response: actual})
+		result.DatabaseResult = append(result.DatabaseResult, models.DatabaseResult{Query: dbCheck.Query, Response: actual})
 		errs, compareErr := response_db.CompareResponse(
-			t.GetName(), t.IgnoreDbOrdering(), dbCheck.DbQueryString(), dbCheck.DbResponseJson(), actual, queryIndex,
+			t.Name, t.ComparisonParams.IgnoreDbOrdering, dbCheck.Query, dbCheck.Response, actual, queryIndex,
 		)
 
 		if compareErr != nil {

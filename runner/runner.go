@@ -36,8 +36,8 @@ type Config struct {
 }
 
 type (
-	testExecutor func(models.TestInterface) (*models.Result, error)
-	testHandler  func(models.TestInterface, testExecutor) error
+	testExecutor func(*models.Test) (*models.Result, error)
+	testHandler  func(*models.Test, testExecutor) error
 )
 
 type Runner struct {
@@ -74,23 +74,21 @@ func (r *Runner) Run() error {
 	}
 
 	hasFocused := checkHasFocused(tests)
-	for _, t := range tests {
-		// make a copy because go test runner runs tests in separate goroutines
-		// and without copy tests will override each other
-		test := t
+	for _, loadedTest := range tests {
+		test := *loadedTest
 		if hasFocused {
-			switch test.GetStatus() {
+			switch test.Status {
 			case "focus":
-				test.SetStatus("")
+				test.Status = ""
 			case "broken":
 				// do nothing
 			default:
-				test.SetStatus("skipped")
+				test.Status = "skipped"
 			}
 		}
 
-		testExecutor := func(testInterface models.TestInterface) (*models.Result, error) {
-			switch testInterface.GetStatus() {
+		testExecutor := func(test *models.Test) (*models.Result, error) {
+			switch test.Status {
 			case "broken":
 				return nil, errTestBroken
 			case "skipped":
@@ -102,16 +100,16 @@ func (r *Runner) Run() error {
 			}
 
 			for _, o := range r.output {
-				if err := o.Process(test, testResult); err != nil {
+				if err := o.Process(testResult); err != nil {
 					return nil, err
 				}
 			}
 
 			return testResult, nil
 		}
-		err := r.testExecutionHandler(test, testExecutor)
+		err := r.testExecutionHandler(&test, testExecutor)
 		if err != nil {
-			return fmt.Errorf("test %s error: %w", test.GetName(), err)
+			return fmt.Errorf("test %s error: %w", test.Name, err)
 		}
 	}
 
@@ -123,8 +121,8 @@ var (
 	errTestBroken  = errors.New("test was broken")
 )
 
-func (r *Runner) executeTest(v models.TestInterface) (*models.Result, error) {
-	testVariables, err := r.resolveTestVariables(v.GetCombinedVariables())
+func (r *Runner) executeTest(v *models.Test) (*models.Result, error) {
+	testVariables, err := r.resolveTestVariables(v.CombinedVariables)
 	if err != nil {
 		return nil, err
 	}
@@ -132,14 +130,14 @@ func (r *Runner) executeTest(v models.TestInterface) (*models.Result, error) {
 	v = r.config.Variables.Apply(v)
 
 	// load fixtures
-	if r.config.FixturesLoader != nil && v.Fixtures() != nil {
-		if err := r.config.FixturesLoader.Load(v.Fixtures()); err != nil {
-			return nil, fmt.Errorf("unable to load fixtures [%s], error:\n%w", strings.Join(v.Fixtures(), ", "), err)
+	if r.config.FixturesLoader != nil && v.FixtureFiles != nil {
+		if err := r.config.FixturesLoader.Load(v.FixtureFiles); err != nil {
+			return nil, fmt.Errorf("unable to load fixtures [%s], error:\n%w", strings.Join(v.FixtureFiles, ", "), err)
 		}
 	}
 
-	if r.config.FixturesLoaderMultiDb != nil && v.FixturesMultiDb() != nil {
-		if err := r.config.FixturesLoaderMultiDb.Load(v.FixturesMultiDb()); err != nil {
+	if r.config.FixturesLoaderMultiDb != nil && v.FixturesListMultiDb != nil {
+		if err := r.config.FixturesLoaderMultiDb.Load(v.FixturesListMultiDb); err != nil {
 			return nil, fmt.Errorf("unable to load fixtures with db, error:\n%w", err)
 		}
 	}
@@ -151,28 +149,22 @@ func (r *Runner) executeTest(v models.TestInterface) (*models.Result, error) {
 		r.config.Mocks.ResetRunningContext()
 	}
 
-	// load mocks
-	if r.config.MocksLoader != nil {
-		var settings map[string]any
-		if provider, ok := v.(models.MockSettingsProvider); ok {
-			settings = provider.MockSettings()
-		}
-		if definitions := v.ServiceMocks(); definitions != nil || settings != nil {
-			if err := r.config.MocksLoader.LoadWithSettings(definitions, settings); err != nil {
-				return nil, err
-			}
+	// Load definitions and settings together, including settings-only tests.
+	if r.config.MocksLoader != nil && (v.MocksDefinition != nil || v.MockSettingsDefinition != nil) {
+		if err := r.config.MocksLoader.LoadWithSettings(v.MocksDefinition, v.MockSettingsDefinition); err != nil {
+			return nil, err
 		}
 	}
 
 	// launch script in cmd interface
-	if v.BeforeScriptPath() != "" {
-		if err := cmd_runner.CmdRun(v.BeforeScriptPath(), v.BeforeScriptTimeout()); err != nil {
+	if v.BeforeScript != "" {
+		if err := cmd_runner.CmdRun(v.BeforeScript, v.BeforeScriptTimeout); err != nil {
 			return nil, err
 		}
 	}
 
 	// make pause
-	pause := v.Pause()
+	pause := v.Pause
 	if pause > 0 {
 		time.Sleep(time.Duration(pause) * time.Second)
 		fmt.Printf("Sleep %ds before requests\n", pause)
@@ -183,7 +175,7 @@ func (r *Runner) executeTest(v models.TestInterface) (*models.Result, error) {
 		return nil, err
 	}
 
-	resp, err := r.client.Do(req) //nolint:gosec // G704: URL is controlled by test cases (gonkey), not user input
+	resp, err := r.client.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -198,21 +190,26 @@ func (r *Runner) executeTest(v models.TestInterface) (*models.Result, error) {
 
 	bodyStr := string(body)
 
+	requestHeaders := req.Header.Clone()
+	requestHeaders.Set("Host", req.Host)
+
 	result := models.Result{
 		Path:                req.URL.Path,
 		Query:               req.URL.RawQuery,
+		RequestMethod:       req.Method,
+		RequestHeaders:      requestHeaders,
+		RequestCookies:      req.Cookies(),
 		RequestBody:         actualRequestBody(req),
 		ResponseBody:        bodyStr,
 		ResponseContentType: resp.Header.Get("Content-Type"),
 		ResponseStatusCode:  resp.StatusCode,
 		ResponseStatus:      resp.Status,
 		ResponseHeaders:     resp.Header,
-		Test:                v,
 	}
 
 	// launch script in cmd interface
-	if v.AfterRequestScriptPath() != "" {
-		if err := cmd_runner.CmdRun(v.AfterRequestScriptPath(), v.AfterRequestScriptTimeout()); err != nil {
+	if v.AfterRequestScript != "" {
+		if err := cmd_runner.CmdRun(v.AfterRequestScript, v.AfterRequestScriptTimeout); err != nil {
 			return nil, err
 		}
 	}
@@ -231,6 +228,7 @@ func (r *Runner) executeTest(v models.TestInterface) (*models.Result, error) {
 	r.config.Variables.Load(testVariables)
 	v = r.config.Variables.Apply(v)
 
+	result.Test = v
 	for _, c := range r.checkers {
 		errs, err := c.Check(v, &result)
 		if err != nil {
@@ -273,8 +271,8 @@ func (r *Runner) resolveTestVariables(values map[string]string) (map[string]stri
 	return resolved, nil
 }
 
-func (r *Runner) setVariablesFromResponse(t models.TestInterface, contentType, body string, statusCode int) error {
-	varTemplates := t.GetVariablesToSet()
+func (r *Runner) setVariablesFromResponse(t *models.Test, contentType, body string, statusCode int) error {
+	varTemplates := t.VariablesToSet
 	if varTemplates == nil {
 		return nil
 	}
@@ -295,9 +293,9 @@ func (r *Runner) setVariablesFromResponse(t models.TestInterface, contentType, b
 	return nil
 }
 
-func checkHasFocused(tests []models.TestInterface) bool {
+func checkHasFocused(tests []*models.Test) bool {
 	for _, test := range tests {
-		if test.GetStatus() == "focus" {
+		if test.Status == "focus" {
 			return true
 		}
 	}

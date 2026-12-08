@@ -1,4 +1,4 @@
-package parser
+package keyvaluefixture
 
 import (
 	"errors"
@@ -9,19 +9,7 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-type redisYamlParser struct {
-	fileParser *fileParser
-}
-
-func (p *redisYamlParser) Copy(fileParser *fileParser) FixtureFileParser {
-	deref := *p
-	cp := &deref
-	cp.fileParser = fileParser
-
-	return cp
-}
-
-func (p *redisYamlParser) Parse(ctx *Context, filename string) (*Fixture, error) {
+func (p *FileParser) parseYAML(ctx *Context, filename string) (*Fixture, error) {
 	data, err := os.ReadFile(filename)
 	if err != nil {
 		return nil, err
@@ -33,7 +21,7 @@ func (p *redisYamlParser) Parse(ctx *Context, filename string) (*Fixture, error)
 	}
 
 	for _, parentFixture := range fixture.Inherits {
-		_, err := p.fileParser.ParseFiles(ctx, []string{parentFixture})
+		_, err := p.ParseFiles(ctx, []string{parentFixture})
 		if err != nil {
 			return nil, fmt.Errorf("parse files: %w", err)
 		}
@@ -65,7 +53,7 @@ func (p *redisYamlParser) Parse(ctx *Context, filename string) (*Fixture, error)
 	return &fixture, nil
 }
 
-func (p *redisYamlParser) extendKeys(ctx *Context, child *Keys) error {
+func (p *FileParser) extendKeys(ctx *Context, child *Keys) error {
 	if child.Extend == "" {
 		return nil
 	}
@@ -79,7 +67,7 @@ func (p *redisYamlParser) extendKeys(ctx *Context, child *Keys) error {
 	return nil
 }
 
-func (p *redisYamlParser) copyKeyRecord(src *Keys) Keys {
+func (p *FileParser) copyKeyRecord(src *Keys) Keys {
 	keyRef := Keys{
 		Values: make(map[string]*KeyValue, len(src.Values)),
 	}
@@ -95,7 +83,7 @@ func (p *redisYamlParser) copyKeyRecord(src *Keys) Keys {
 	return keyRef
 }
 
-func (p *redisYamlParser) extendSet(ctx *Context, child *SetRecordValue) error {
+func (p *FileParser) extendSet(ctx *Context, child *SetRecordValue) error {
 	if child.Extend == "" {
 		return nil
 	}
@@ -125,7 +113,7 @@ func (p *redisYamlParser) extendSet(ctx *Context, child *SetRecordValue) error {
 	return nil
 }
 
-func (p *redisYamlParser) copySetRecord(src *SetRecordValue) SetRecordValue {
+func (p *FileParser) copySetRecord(src *SetRecordValue) SetRecordValue {
 	setRef := SetRecordValue{
 		Expiration: src.Expiration,
 		Values:     make([]*SetValue, 0, len(src.Values)),
@@ -142,7 +130,7 @@ func (p *redisYamlParser) copySetRecord(src *SetRecordValue) SetRecordValue {
 	return setRef
 }
 
-func (p *redisYamlParser) extendHash(ctx *Context, child *HashRecordValue) error {
+func (p *FileParser) extendHash(ctx *Context, child *HashRecordValue) error {
 	if child.Extend == "" {
 		return nil
 	}
@@ -173,7 +161,7 @@ func (p *redisYamlParser) extendHash(ctx *Context, child *HashRecordValue) error
 	return nil
 }
 
-func (p *redisYamlParser) copyHashRecord(src *HashRecordValue) HashRecordValue {
+func (p *FileParser) copyHashRecord(src *HashRecordValue) HashRecordValue {
 	cpy := HashRecordValue{
 		Expiration: src.Expiration,
 		Values:     make([]*HashValue, 0, len(src.Values)),
@@ -190,7 +178,7 @@ func (p *redisYamlParser) copyHashRecord(src *HashRecordValue) HashRecordValue {
 	return cpy
 }
 
-func (p *redisYamlParser) extendList(ctx *Context, child *ListRecordValue) error {
+func (p *FileParser) extendList(ctx *Context, child *ListRecordValue) error {
 	if child.Extend == "" {
 		return nil
 	}
@@ -205,7 +193,7 @@ func (p *redisYamlParser) extendList(ctx *Context, child *ListRecordValue) error
 	return nil
 }
 
-func (p *redisYamlParser) copyListRecord(src *ListRecordValue) ListRecordValue {
+func (p *FileParser) copyListRecord(src *ListRecordValue) ListRecordValue {
 	ref := ListRecordValue{
 		Expiration: src.Expiration,
 		Values:     make([]*ListValue, 0, len(src.Values)),
@@ -222,7 +210,7 @@ func (p *redisYamlParser) copyListRecord(src *ListRecordValue) ListRecordValue {
 	return ref
 }
 
-func (p *redisYamlParser) extendZSet(ctx *Context, child *ZSetRecordValue) error {
+func (p *FileParser) extendZSet(ctx *Context, child *ZSetRecordValue) error {
 	if child.Extend == "" {
 		return nil
 	}
@@ -253,7 +241,7 @@ func (p *redisYamlParser) extendZSet(ctx *Context, child *ZSetRecordValue) error
 	return nil
 }
 
-func (p *redisYamlParser) copyZSetRecord(src *ZSetRecordValue) ZSetRecordValue {
+func (p *FileParser) copyZSetRecord(src *ZSetRecordValue) ZSetRecordValue {
 	ref := ZSetRecordValue{
 		Expiration: src.Expiration,
 		Values:     make([]*ZSetValue, 0, len(src.Values)),
@@ -270,7 +258,7 @@ func (p *redisYamlParser) copyZSetRecord(src *ZSetRecordValue) ZSetRecordValue {
 	return ref
 }
 
-func (p *redisYamlParser) buildKeysTemplates(ctx *Context, f Fixture) error {
+func (p *FileParser) buildKeysTemplates(ctx *Context, f Fixture) error {
 	for _, tplData := range f.Templates.Keys {
 		refName := tplData.Name
 		if refName == "" {
@@ -288,7 +276,7 @@ func (p *redisYamlParser) buildKeysTemplates(ctx *Context, f Fixture) error {
 	return nil
 }
 
-func (p *redisYamlParser) buildSetTemplates(ctx *Context, f Fixture) error {
+func (p *FileParser) buildSetTemplates(ctx *Context, f Fixture) error {
 	for _, tplData := range f.Templates.Sets {
 		refName := tplData.Name
 		if refName == "" {
@@ -306,7 +294,7 @@ func (p *redisYamlParser) buildSetTemplates(ctx *Context, f Fixture) error {
 	return nil
 }
 
-func (p *redisYamlParser) buildHashTemplates(ctx *Context, f Fixture) error {
+func (p *FileParser) buildHashTemplates(ctx *Context, f Fixture) error {
 	for _, tplData := range f.Templates.Hashes {
 		refName := tplData.Name
 		if refName == "" {
@@ -324,7 +312,7 @@ func (p *redisYamlParser) buildHashTemplates(ctx *Context, f Fixture) error {
 	return nil
 }
 
-func (p *redisYamlParser) buildListTemplates(ctx *Context, f Fixture) error {
+func (p *FileParser) buildListTemplates(ctx *Context, f Fixture) error {
 	for _, tplData := range f.Templates.Lists {
 		refName := tplData.Name
 		if refName == "" {
@@ -342,7 +330,7 @@ func (p *redisYamlParser) buildListTemplates(ctx *Context, f Fixture) error {
 	return nil
 }
 
-func (p *redisYamlParser) buildZSetTemplates(ctx *Context, f Fixture) error {
+func (p *FileParser) buildZSetTemplates(ctx *Context, f Fixture) error {
 	for _, tplData := range f.Templates.ZSets {
 		refName := tplData.Name
 		if refName == "" {
@@ -360,7 +348,7 @@ func (p *redisYamlParser) buildZSetTemplates(ctx *Context, f Fixture) error {
 	return nil
 }
 
-func (p *redisYamlParser) buildTemplate(ctx *Context, f Fixture) error {
+func (p *FileParser) buildTemplate(ctx *Context, f Fixture) error {
 	if err := p.buildKeysTemplates(ctx, f); err != nil {
 		return err
 	}
@@ -380,7 +368,7 @@ func (p *redisYamlParser) buildTemplate(ctx *Context, f Fixture) error {
 	return nil
 }
 
-func (p *redisYamlParser) resolveKeyReference(refs map[string]Keys, refName string) (*Keys, error) {
+func (p *FileParser) resolveKeyReference(refs map[string]Keys, refName string) (*Keys, error) {
 	refTemplate, ok := refs[refName]
 	if !ok {
 		return nil, fmt.Errorf("ref not found: %s", refName)
@@ -390,7 +378,7 @@ func (p *redisYamlParser) resolveKeyReference(refs map[string]Keys, refName stri
 	return &cpy, nil
 }
 
-func (p *redisYamlParser) resolveSetReference(refs map[string]SetRecordValue, refName string) (*SetRecordValue, error) {
+func (p *FileParser) resolveSetReference(refs map[string]SetRecordValue, refName string) (*SetRecordValue, error) {
 	refTemplate, ok := refs[refName]
 	if !ok {
 		return nil, fmt.Errorf("ref not found: %s", refName)
@@ -400,7 +388,7 @@ func (p *redisYamlParser) resolveSetReference(refs map[string]SetRecordValue, re
 	return &cpy, nil
 }
 
-func (p *redisYamlParser) resolveHashReference(refs map[string]HashRecordValue, refName string) (*HashRecordValue, error) {
+func (p *FileParser) resolveHashReference(refs map[string]HashRecordValue, refName string) (*HashRecordValue, error) {
 	refTemplate, ok := refs[refName]
 	if !ok {
 		return nil, fmt.Errorf("ref not found: %s", refName)
@@ -410,7 +398,7 @@ func (p *redisYamlParser) resolveHashReference(refs map[string]HashRecordValue, 
 	return &cpy, nil
 }
 
-func (p *redisYamlParser) resolveListReference(refs map[string]ListRecordValue, refName string) (*ListRecordValue, error) {
+func (p *FileParser) resolveListReference(refs map[string]ListRecordValue, refName string) (*ListRecordValue, error) {
 	refTemplate, ok := refs[refName]
 	if !ok {
 		return nil, fmt.Errorf("ref not found: %s", refName)
@@ -420,7 +408,7 @@ func (p *redisYamlParser) resolveListReference(refs map[string]ListRecordValue, 
 	return &cpy, nil
 }
 
-func (p *redisYamlParser) resolveZSetReference(refs map[string]ZSetRecordValue, refName string) (*ZSetRecordValue, error) {
+func (p *FileParser) resolveZSetReference(refs map[string]ZSetRecordValue, refName string) (*ZSetRecordValue, error) {
 	refTemplate, ok := refs[refName]
 	if !ok {
 		return nil, fmt.Errorf("ref not found: %s", refName)
@@ -430,7 +418,7 @@ func (p *redisYamlParser) resolveZSetReference(refs map[string]ZSetRecordValue, 
 	return &cpy, nil
 }
 
-func (p *redisYamlParser) buildKeys(ctx *Context, data *Keys) error {
+func (p *FileParser) buildKeys(ctx *Context, data *Keys) error {
 	if data == nil {
 		return nil
 	}
@@ -444,7 +432,7 @@ func (p *redisYamlParser) buildKeys(ctx *Context, data *Keys) error {
 	return nil
 }
 
-func (p *redisYamlParser) buildSets(ctx *Context, data *Sets) error {
+func (p *FileParser) buildSets(ctx *Context, data *Sets) error {
 	if data == nil {
 		return nil
 	}
@@ -460,7 +448,7 @@ func (p *redisYamlParser) buildSets(ctx *Context, data *Sets) error {
 	return nil
 }
 
-func (p *redisYamlParser) buildMaps(ctx *Context, data *Hashes) error {
+func (p *FileParser) buildMaps(ctx *Context, data *Hashes) error {
 	if data == nil {
 		return nil
 	}
@@ -476,7 +464,7 @@ func (p *redisYamlParser) buildMaps(ctx *Context, data *Hashes) error {
 	return nil
 }
 
-func (p *redisYamlParser) buildLists(ctx *Context, data *Lists) error {
+func (p *FileParser) buildLists(ctx *Context, data *Lists) error {
 	if data == nil {
 		return nil
 	}
@@ -492,7 +480,7 @@ func (p *redisYamlParser) buildLists(ctx *Context, data *Lists) error {
 	return nil
 }
 
-func (p *redisYamlParser) buildZSets(ctx *Context, data *ZSets) error {
+func (p *FileParser) buildZSets(ctx *Context, data *ZSets) error {
 	if data == nil {
 		return nil
 	}

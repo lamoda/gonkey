@@ -5,5 +5,5 @@ import (
 )
 
 type OutputInterface interface {
-	Process(models.TestInterface, *models.Result) error
+	Process(*models.Result) error
 }

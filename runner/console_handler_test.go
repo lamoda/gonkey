@@ -78,7 +78,7 @@ func TestConsoleHandler_HandleTest_Summary(t *testing.T) {
 			h := NewConsoleHandler()
 
 			for _, execResult := range tt.testExecResults {
-				executor := func(models.TestInterface) (*models.Result, error) {
+				executor := func(*models.Test) (*models.Result, error) {
 					return execResult.result, execResult.err
 				}
 				err := h.HandleTest(nil, executor)
