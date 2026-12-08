@@ -1,10 +1,77 @@
 version: "2"
+issues:
+  max-same-issues: 50
+
 run:
-  tests: false
+  tests: true
+
 linters:
   disable:
     - staticcheck
   enable:
+    - asasalint
+    - asciicheck
+    - bidichk
+    - canonicalheader
+    - clickhouselint
+    - copyloopvar
+    #    - cyclop
+    #    - depguard
+    - dupl
+    - durationcheck
+    - embeddedstructfieldcheck
+    - errcheck
+    - errname
+    - errorlint
+    - exptostd
+    - fatcontext
+    #    - forbidigo// TODO: use logger for debug
+    - funcorder
+    #    - funlen
+    - gocheckcompilerdirectives
+    #    - gochecknoglobals  // TODO
+    - gochecknoinits
+    - gochecksumtype
+    #    - gocognit // TODO
+    #   - godoclint // TODO godoc page
+    - godot
+    - gomoddirectives
+    - govet
+    - iface
+    - ineffassign
+    - intrange
+    - iotamixing
+    - loggercheck
+    - makezero
+    - mirror
+    #    - mnd # detects magic numbers // TODO
+    - modernize # suggests simplifications to Go code, using modern language and library features
+    #    - musttag # enforces field tags in (un)marshaled structs // TODO
+    #    - nestif # reports deeply nested if statements // TODO
+    #    - nilerr // TODO
+    - nilnesserr
+    #   - nilnil // TODO!
+    #    - noctx // TODO!
+    - nosprintfhostport
+    #    - paralleltest
+    - perfsprint
+    - predeclared
+    - promlinter
+    - protogetter
+    - reassign
+    - recvcheck
+    - sloglint
+    - spancheck
+    - sqlclosecheck
+    - testableexamples
+    #   - testpackage # makes you use a separate _test package
+    - tparallel
+    #    - unqueryvet // TODO
+    - unused
+    - usestdlibvars
+    - usetesting
+    - wastedassign
+    - whitespace
     - bodyclose
     - goconst
     - gocritic
@@ -49,13 +116,24 @@ linters:
         - all
   exclusions:
     generated: lax
+    rules:
+      - path: '_test\.go'
+        linters:
+          - errcheck
+          - funlen
+          - goconst
+          - gosec
+          - gocritic
+          - wastedassign
+          - ineffassign
+          - lll
+          - wrapcheck
     presets:
       - comments
       - common-false-positives
       - legacy
       - std-error-handling
     paths:
-      - .*easyjson\.go$
       - allure
       - mocks
       - third_party$
