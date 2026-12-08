@@ -13,6 +13,7 @@ import (
 // Assertions reports failed checks and continues the test.
 type Assertions struct {
 	testing.TB
+
 	require bool
 }
 

@@ -53,7 +53,7 @@ func CmdRun(scriptPath string, timeout int) error {
 		fmt.Printf("Process killed as timeout(%d) reached\n", timeout)
 	case err := <-done:
 		if err != nil {
-			return fmt.Errorf("process finished with error = %v", err)
+			return fmt.Errorf("process finished with error = %w", err)
 		}
 		log.Print("Process finished successfully")
 	}

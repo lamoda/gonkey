@@ -23,14 +23,14 @@ var gonkeyProtectTemplate = regexp.MustCompile(`{{\s*\$`)
 func parseTestDefinitionFile(absPath string) ([]Test, error) {
 	data, err := os.ReadFile(absPath)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read file %s:\n%s", absPath, err)
+		return nil, fmt.Errorf("failed to read file %s:\n%w", absPath, err)
 	}
 
 	var testDefinitions []TestDefinition
 
 	// reading the test source file
 	if err := yamlcompat.UnmarshalTestDefinitions(data, &testDefinitions); err != nil {
-		return nil, fmt.Errorf("failed to unmarshall %s:\n%s", absPath, err)
+		return nil, fmt.Errorf("failed to unmarshall %s:\n%w", absPath, err)
 	}
 	for i := range testDefinitions {
 		normalizeTestDefinition(&testDefinitions[i])

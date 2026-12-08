@@ -135,13 +135,13 @@ func (r *Runner) executeTest(v models.TestInterface) (*models.Result, error) {
 	// load fixtures
 	if r.config.FixturesLoader != nil && v.Fixtures() != nil {
 		if err := r.config.FixturesLoader.Load(v.Fixtures()); err != nil {
-			return nil, fmt.Errorf("unable to load fixtures [%s], error:\n%s", strings.Join(v.Fixtures(), ", "), err)
+			return nil, fmt.Errorf("unable to load fixtures [%s], error:\n%w", strings.Join(v.Fixtures(), ", "), err)
 		}
 	}
 
 	if r.config.FixturesLoaderMultiDb != nil && v.FixturesMultiDb() != nil {
 		if err := r.config.FixturesLoaderMultiDb.Load(v.FixturesMultiDb()); err != nil {
-			return nil, fmt.Errorf("unable to load fixtures with db, error:\n%s", err)
+			return nil, fmt.Errorf("unable to load fixtures with db, error:\n%w", err)
 		}
 	}
 

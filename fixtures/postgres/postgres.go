@@ -227,7 +227,7 @@ func (f *LoaderPostgres) loadTables(ctx *loadContext) error {
 			continue
 		}
 		if err := f.loadTable(ctx, tx, lt.name, lt.rows); err != nil {
-			return fmt.Errorf("failed to load table '%s' because:\n%s", lt.name.getFullName(), err)
+			return fmt.Errorf("failed to load table '%s' because:\n%w", lt.name.getFullName(), err)
 		}
 	}
 	// alter the sequences so they contain max id + 1
@@ -360,7 +360,7 @@ func (f *LoaderPostgres) loadTable(ctx *loadContext, tx Transaction, t tableName
 		continue
 	}
 	if err := insertedRows.Err(); err != nil {
-		return fmt.Errorf("failed to execute query. DB returned error:\n%s", err)
+		return fmt.Errorf("failed to execute query. DB returned error:\n%w", err)
 	}
 
 	return err
