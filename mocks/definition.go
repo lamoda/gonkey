@@ -62,7 +62,7 @@ func (d *Definition) Execute(w http.ResponseWriter, r *http.Request) []error {
 		errors = append(errors, d.captureVariables(r)...)
 	}
 	if d.replyStrategy != nil {
-		errors = append(errors, d.replyStrategy.HandleRequest(w, r)...)
+		errors = append(errors, d.handleReply(w, r)...)
 	}
 	return errors
 }
@@ -123,7 +123,22 @@ func (d *Definition) ExecuteWithoutVerifying(w http.ResponseWriter, r *http.Requ
 	// constraints are already verified by the caller
 	errors := d.captureVariables(r)
 	if d.replyStrategy != nil {
-		return append(errors, d.replyStrategy.HandleRequest(w, r)...)
+		return append(errors, d.handleReply(w, r)...)
 	}
 	return append(errors, fmt.Errorf("reply strategy undefined"))
+}
+
+func (d *Definition) handleReply(w http.ResponseWriter, r *http.Request) []error {
+	if delay, ok := r.Context().Value(globalReplyDelayKey{}).(replyDelay); ok {
+		// Composite strategies pass the default to the selected definition.
+		// A delayed reply supplies its own delay.
+		switch d.replyStrategy.(type) {
+		case *uriVaryReply, *methodVaryReply, *sequentialReply, *basedOnRequestReply, *delayedReply:
+		default:
+			if !waitForReply(r.Context(), delay()) {
+				return nil
+			}
+		}
+	}
+	return d.replyStrategy.HandleRequest(w, r)
 }

@@ -52,6 +52,7 @@ func parseTestDefinitionFile(absPath string) ([]Test, error) {
 
 func normalizeTestDefinition(definition *TestDefinition) {
 	normalizeStringAnyMap(definition.MocksDefinition)
+	normalizeStringAnyMap(definition.MockSettingsDefinition)
 	for i := range definition.Cases {
 		c := &definition.Cases[i]
 		normalizeStringAnyMap(c.RequestArgs)

@@ -82,6 +82,9 @@ func (vs *Variables) Apply(t models.TestInterface) models.TestInterface {
 	for _, definition := range newTest.ServiceMocks() {
 		vs.performInterface(definition)
 	}
+	if test, ok := newTest.(models.MockSettingsProvider); ok {
+		vs.performInterface(test.MockSettings())
+	}
 
 	return newTest
 }

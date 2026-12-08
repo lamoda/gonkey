@@ -97,6 +97,16 @@
           "description": "map of service mocks",
           "additionalProperties": {"$ref": "#/$defs/mock"}
         },
+        "mockSettings": {
+          "type": "object",
+          "description": "default response delay for all mocks in a test case",
+          "properties": {
+            "fixedDelay": { "$ref": "#/$defs/mockDuration" },
+            "delayDistribution": { "$ref": "#/$defs/delayDistribution" }
+          },
+          "not": { "required": ["fixedDelay", "delayDistribution"] },
+          "additionalProperties": false
+        },
         "beforeScript": {
           "type":"object",
           "description": "script, that executes after mocks setup and before the HTTP-request is sent",
@@ -239,6 +249,35 @@
       "description": "map of HTTP request headers",
       "additionalProperties": { "type": "string" }
     },
+    "mockDuration": {
+      "type": "string",
+      "description": "Go duration string such as 250ms or 2s"
+    },
+    "delayDistribution": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": { "const": "uniform" },
+            "lower": { "$ref": "#/$defs/mockDuration" },
+            "upper": { "$ref": "#/$defs/mockDuration" }
+          },
+          "required": ["type", "lower", "upper"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": { "const": "lognormal" },
+            "median": { "$ref": "#/$defs/mockDuration" },
+            "sigma": { "type": "number", "exclusiveMinimum": 0 },
+            "maxValue": { "$ref": "#/$defs/mockDuration" }
+          },
+          "required": ["type", "median", "sigma"],
+          "additionalProperties": false
+        }
+      ]
+    },
     "mock":{
       "type": "object",
       "required": ["strategy"],
@@ -278,6 +317,18 @@
             {
               "const": "dropRequest",
               "title": "The strategy that by default drops the connection on any request. Used to emulate the network problems."
+            },
+            {
+              "const": "delay",
+              "title": "Waits for a fixed duration before sending a response."
+            },
+            {
+              "const": "randomDelay",
+              "title": "Waits for a duration sampled from a distribution before sending a response."
+            },
+            {
+              "const": "chunkedDribbleDelay",
+              "title": "Sends the response body in chunks over a specified duration."
             }
           ]
         },
@@ -294,6 +345,43 @@
         }
       },
       "allOf": [
+        {
+          "if": {
+            "properties": { "strategy": { "enum": ["delay", "randomDelay", "chunkedDribbleDelay"] } }
+          },
+          "then": {
+            "properties": {
+              "body": { "type": "string" },
+              "statusCode": { "$ref": "#/$defs/statusCode" },
+              "headers": { "$ref": "#/$defs/headers" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "strategy": { "const": "delay" } } },
+          "then": {
+            "properties": { "duration": { "$ref": "#/$defs/mockDuration" } },
+            "required": ["duration"]
+          }
+        },
+        {
+          "if": { "properties": { "strategy": { "const": "randomDelay" } } },
+          "then": {
+            "properties": { "delayDistribution": { "$ref": "#/$defs/delayDistribution" } },
+            "required": ["delayDistribution"]
+          }
+        },
+        {
+          "if": { "properties": { "strategy": { "const": "chunkedDribbleDelay" } } },
+          "then": {
+            "properties": {
+              "body": { "minLength": 1 },
+              "numberOfChunks": { "type": "integer", "minimum": 1 },
+              "totalDuration": { "$ref": "#/$defs/mockDuration" }
+            },
+            "required": ["body", "numberOfChunks", "totalDuration"]
+          }
+        },
         {
           "if": {
             "properties": { "strategy": { "const": "file" } }

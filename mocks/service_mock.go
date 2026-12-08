@@ -12,6 +12,7 @@ type ServiceMock struct {
 	listener          net.Listener
 	mock              *Definition
 	defaultDefinition *Definition
+	globalDelay       replyDelay
 	sync.RWMutex
 	errors []error
 
@@ -63,6 +64,9 @@ func (m *ServiceMock) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer m.Unlock()
 
 	if m.mock != nil {
+		if m.globalDelay != nil {
+			r = r.WithContext(context.WithValue(r.Context(), globalReplyDelayKey{}, m.globalDelay))
+		}
 		errs := m.mock.Execute(w, r)
 		m.errors = append(m.errors, errs...)
 	}
@@ -71,6 +75,19 @@ func (m *ServiceMock) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (m *ServiceMock) SetDefinition(newDefinition *Definition) {
 	m.Lock()
 	defer m.Unlock()
+	m.setDefinition(newDefinition)
+}
+
+func (m *ServiceMock) configure(def *Definition, delay replyDelay) {
+	m.Lock()
+	defer m.Unlock()
+	if def != nil {
+		m.setDefinition(def)
+	}
+	m.globalDelay = delay
+}
+
+func (m *ServiceMock) setDefinition(newDefinition *Definition) {
 	if newDefinition != nil {
 		newDefinition.SetServiceName(m.ServiceName)
 	}
@@ -81,6 +98,7 @@ func (m *ServiceMock) ResetDefinition() {
 	m.Lock()
 	defer m.Unlock()
 	m.mock = m.defaultDefinition
+	m.globalDelay = nil
 }
 
 func (m *ServiceMock) ResetRunningContext() {

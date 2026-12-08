@@ -34,17 +34,29 @@ func NewLoader(mocks *Mocks) *Loader {
 }
 
 func (l *Loader) Load(mocksDefinition map[string]any) error {
+	return l.LoadWithSettings(mocksDefinition, nil)
+}
+
+// LoadWithSettings configures the mock definitions and the default delay for all services.
+func (l *Loader) LoadWithSettings(mocksDefinition, settings map[string]any) error {
+	delay, err := loadGlobalDelay(settings)
+	if err != nil {
+		return fmt.Errorf("mockSettings: %w", err)
+	}
+
+	definitions := make(map[string]*Definition, len(mocksDefinition))
 	for serviceName, definition := range mocksDefinition {
-		service := l.mocks.Service(serviceName)
-		if service == nil {
+		if l.mocks.Service(serviceName) == nil {
 			return fmt.Errorf("service mock not defined: %s", serviceName)
 		}
 		def, err := l.loadDefinition("$", definition)
 		if err != nil {
 			return fmt.Errorf("unable to load Definition for %s: %v", serviceName, err)
 		}
-		// load the Definition into the mock
-		service.SetDefinition(def)
+		definitions[serviceName] = def
+	}
+	for serviceName, service := range l.mocks.mocks {
+		service.configure(definitions[serviceName], delay)
 	}
 	return nil
 }
@@ -173,7 +185,16 @@ func (l *Loader) loadStrategy(path, strategyName string, definition map[string]a
 		return l.loadFileStrategy(path, definition)
 	case "constant":
 		*ak = append(*ak, "body", "statusCode", "headers")
-		return l.loadConstantStrategy(path, definition)
+		return l.loadConstantStrategy(definition, true)
+	case "delay":
+		*ak = append(*ak, "duration", "body", "statusCode", "headers")
+		return l.loadDelayStrategy(path, definition, false)
+	case "randomDelay":
+		*ak = append(*ak, "delayDistribution", "body", "statusCode", "headers")
+		return l.loadDelayStrategy(path, definition, true)
+	case "chunkedDribbleDelay":
+		*ak = append(*ak, "numberOfChunks", "totalDuration", "body", "statusCode", "headers")
+		return l.loadChunkedDelayStrategy(path, definition)
 	case "template":
 		*ak = append(*ak, "body", "statusCode", "headers")
 		return l.loadTemplateStrategy(path, definition)
@@ -257,14 +278,16 @@ func (l *Loader) loadFileStrategy(path string, def map[string]any) (ReplyStrateg
 	return NewFileReplyWithCode(filename, statusCode, headers)
 }
 
-func (l *Loader) loadConstantStrategy(path string, def map[string]any) (ReplyStrategy, error) {
-	c, ok := def["body"]
-	if !ok {
+func (l *Loader) loadConstantStrategy(def map[string]any, requireBody bool) (*constantReply, error) {
+	var body string
+	if rawBody, exists := def["body"]; exists {
+		var ok bool
+		body, ok = rawBody.(string)
+		if !ok {
+			return nil, errors.New("`body` must be string")
+		}
+	} else if requireBody {
 		return nil, errors.New("`constant` requires `body` key")
-	}
-	body, ok := c.(string)
-	if !ok {
-		return nil, errors.New("`body` must be string")
 	}
 	statusCode := http.StatusOK
 	if c, ok := def["statusCode"]; ok {
@@ -276,7 +299,7 @@ func (l *Loader) loadConstantStrategy(path string, def map[string]any) (ReplyStr
 	if err != nil {
 		return nil, err
 	}
-	return NewConstantReplyWithCode([]byte(body), statusCode, headers), nil
+	return &constantReply{replyBody: []byte(body), statusCode: statusCode, headers: headers}, nil
 }
 
 func (l *Loader) loadDropRequestStrategy(path string, def map[string]any) (ReplyStrategy, error) {

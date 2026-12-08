@@ -152,9 +152,15 @@ func (r *Runner) executeTest(v models.TestInterface) (*models.Result, error) {
 	}
 
 	// load mocks
-	if r.config.MocksLoader != nil && v.ServiceMocks() != nil {
-		if err := r.config.MocksLoader.Load(v.ServiceMocks()); err != nil {
-			return nil, err
+	if r.config.MocksLoader != nil {
+		var settings map[string]any
+		if provider, ok := v.(models.MockSettingsProvider); ok {
+			settings = provider.MockSettings()
+		}
+		if definitions := v.ServiceMocks(); definitions != nil || settings != nil {
+			if err := r.config.MocksLoader.LoadWithSettings(definitions, settings); err != nil {
+				return nil, err
+			}
 		}
 	}
 
