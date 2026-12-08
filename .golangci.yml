@@ -2,92 +2,62 @@ version: "2"
 issues:
   max-same-issues: 50
 
-run:
-  tests: true
-
 linters:
-  disable:
-    - staticcheck
+  default: standard
   enable:
     - asasalint
     - asciicheck
     - bidichk
+    - bodyclose
     - canonicalheader
-    - clickhouselint
     - copyloopvar
-    #    - cyclop
-    #    - depguard
     - dupl
     - durationcheck
     - embeddedstructfieldcheck
-    - errcheck
     - errname
     - errorlint
     - exptostd
     - fatcontext
-    #    - forbidigo// TODO: use logger for debug
     - funcorder
-    #    - funlen
     - gocheckcompilerdirectives
-    #    - gochecknoglobals  // TODO
     - gochecknoinits
     - gochecksumtype
-    #    - gocognit // TODO
-    #   - godoclint // TODO godoc page
+    - goconst
+    - gocritic
+    - gocyclo
     - godot
     - gomoddirectives
-    - govet
+    - goprintffuncname
+    - gosec
     - iface
-    - ineffassign
     - intrange
     - iotamixing
+    - lll
     - loggercheck
     - makezero
     - mirror
-    #    - mnd # detects magic numbers // TODO
-    - modernize # suggests simplifications to Go code, using modern language and library features
-    #    - musttag # enforces field tags in (un)marshaled structs // TODO
-    #    - nestif # reports deeply nested if statements // TODO
-    #    - nilerr // TODO
+    - misspell
+    - modernize
+    - nakedret
     - nilnesserr
-    #   - nilnil // TODO!
-    #    - noctx // TODO!
+    - nlreturn
+    - nolintlint
     - nosprintfhostport
-    #    - paralleltest
     - perfsprint
     - predeclared
-    - promlinter
-    - protogetter
     - reassign
     - recvcheck
-    - sloglint
-    - spancheck
+    - revive
+    - rowserrcheck
     - sqlclosecheck
     - testableexamples
-    #   - testpackage # makes you use a separate _test package
     - tparallel
-    #    - unqueryvet // TODO
-    - unused
+    - unconvert
+    - unparam
     - usestdlibvars
     - usetesting
     - wastedassign
     - whitespace
-    - bodyclose
-    - goconst
-    - gocritic
-    - gocyclo
-    - goprintffuncname
-    - gosec
-    - lll
-    - misspell
-    - nakedret
-    - nlreturn
-    - nolintlint
-    - revive
-    - rowserrcheck
-    - staticcheck
-    - unconvert
-    - unparam
   settings:
     gocritic:
       disabled-checks:
@@ -102,44 +72,37 @@ linters:
         - G306
     lll:
       line-length: 140
+    nolintlint:
+      require-explanation: true
+      require-specific: true
     revive:
       rules:
         - name: var-naming
           disabled: true
     staticcheck:
       checks:
-        - -ST1003
-        - -ST1016
-        - -ST1020
-        - -ST1021
-        - -ST1022
-        - all
+        - 'SA*'
   exclusions:
-    generated: lax
     rules:
-      - path: '_test\.go'
+      - path: '_test\.go$'
         linters:
           - errcheck
-          - funlen
           - goconst
           - gosec
           - gocritic
           - wastedassign
           - ineffassign
           - lll
-          - wrapcheck
+          - dupl
     presets:
       - comments
       - common-false-positives
       - legacy
       - std-error-handling
     paths:
-      - allure
-      - mocks
-      - third_party$
-      - builtin$
-      - examples$
-      - examples/.*
+      - ^examples/
+      - ^mocks/
+      - ^output/allure_report/
 formatters:
   enable:
     - gci
@@ -149,14 +112,8 @@ formatters:
         - standard
         - default
         - prefix(github.com/lamoda/gonkey/v2)
-      custom-order: false
-      no-lex-order: false
   exclusions:
-    generated: lax
     paths:
-      - .*easyjson\.go$
-      - allure
-      - mocks
-      - third_party$
-      - builtin$
-      - examples$
+      - ^examples/
+      - ^mocks/
+      - ^output/allure_report/

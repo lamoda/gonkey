@@ -3,6 +3,8 @@ package yaml_file
 import (
 	"reflect"
 	"testing"
+
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 )
 
 func TestNewTestWithCases(t *testing.T) {
@@ -62,6 +64,8 @@ func TestNewTestWithCases(t *testing.T) {
 	}
 
 	reqData, err := tests[0].ToJSON()
+	testutils.Assert(t).NoError(err)
+
 	if !reflect.DeepEqual(reqData, []byte(`{"foo": "bar", "hello": "world" }`)) {
 		t.Errorf("want request %s, got %s", `{"foo": "bar", "hello": "world" }`, reqData)
 	}
@@ -72,6 +76,8 @@ func TestNewTestWithCases(t *testing.T) {
 	}
 
 	reqData, err = tests[1].ToJSON()
+	testutils.Assert(t).NoError(err)
+
 	if !reflect.DeepEqual(reqData, []byte(`{"foo": "bar", "hello": "world2" }`)) {
 		t.Errorf("want request %s, got %s", `{"foo": "bar", "hello": "world2" }`, reqData)
 	}

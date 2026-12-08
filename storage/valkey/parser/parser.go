@@ -5,16 +5,6 @@ type FixtureFileParser interface {
 	Copy(parser *fileParser) FixtureFileParser
 }
 
-var fixtureParsersRegistry = make(map[string]FixtureFileParser)
-
-func RegisterParser(format string, parser FixtureFileParser) {
-	fixtureParsersRegistry[format] = parser
-}
-
 func GetParser(format string) FixtureFileParser {
-	return fixtureParsersRegistry[format]
-}
-
-func init() {
-	RegisterParser("yaml", &redisYamlParser{})
+	return &redisYamlParser{}
 }

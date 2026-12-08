@@ -3,6 +3,7 @@ package parser
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 
 	"go.yaml.in/yaml/v4"
@@ -20,6 +21,50 @@ func (p *redisYamlParser) Copy(fileParser *fileParser) FixtureFileParser {
 	return cp
 }
 
+func (p *redisYamlParser) Parse(ctx *Context, filename string) (*Fixture, error) {
+	data, err := os.ReadFile(filename)
+	if err != nil {
+		return nil, err
+	}
+
+	var fixture Fixture
+	if err := yaml.Load(data, &fixture, yaml.WithUniqueKeys(false), yaml.WithSingleDocument()); err != nil {
+		return nil, fmt.Errorf("yaml unmarshal: %w", err)
+	}
+
+	for _, parentFixture := range fixture.Inherits {
+		_, err := p.fileParser.ParseFiles(ctx, []string{parentFixture})
+		if err != nil {
+			return nil, fmt.Errorf("parse files: %w", err)
+		}
+	}
+
+	err = p.buildTemplate(ctx, fixture)
+	if err != nil {
+		return nil, fmt.Errorf("build template: %w", err)
+	}
+
+	for _, databaseData := range fixture.Databases {
+		if err := p.buildKeys(ctx, databaseData.Keys); err != nil {
+			return nil, err
+		}
+		if err := p.buildMaps(ctx, databaseData.Hashes); err != nil {
+			return nil, err
+		}
+		if err := p.buildSets(ctx, databaseData.Sets); err != nil {
+			return nil, err
+		}
+		if err := p.buildLists(ctx, databaseData.Lists); err != nil {
+			return nil, err
+		}
+		if err := p.buildZSets(ctx, databaseData.ZSets); err != nil {
+			return nil, err
+		}
+	}
+
+	return &fixture, nil
+}
+
 func (p *redisYamlParser) extendKeys(ctx *Context, child *Keys) error {
 	if child.Extend == "" {
 		return nil
@@ -28,9 +73,7 @@ func (p *redisYamlParser) extendKeys(ctx *Context, child *Keys) error {
 	if err != nil {
 		return err
 	}
-	for k, v := range child.Values {
-		parent.Values[k] = v
-	}
+	maps.Copy(parent.Values, child.Values)
 	child.Values = parent.Values
 
 	return nil
@@ -60,8 +103,8 @@ func (p *redisYamlParser) extendSet(ctx *Context, child *SetRecordValue) error {
 	if err != nil {
 		return err
 	}
-	var keys []interface{}
-	parentValuesMapped := make(map[interface{}]*SetValue)
+	var keys []any
+	parentValuesMapped := make(map[any]*SetValue)
 	for _, v := range parent.Values {
 		parentValuesMapped[v] = v
 		keys = append(keys, v)
@@ -107,8 +150,8 @@ func (p *redisYamlParser) extendHash(ctx *Context, child *HashRecordValue) error
 	if err != nil {
 		return err
 	}
-	var keys []interface{}
-	parentValuesMapped := make(map[interface{}]*HashValue)
+	var keys []any
+	parentValuesMapped := make(map[any]*HashValue)
 	for _, v := range parent.Values {
 		parentValuesMapped[v.Key] = v
 		keys = append(keys, v.Key)
@@ -187,8 +230,8 @@ func (p *redisYamlParser) extendZSet(ctx *Context, child *ZSetRecordValue) error
 	if err != nil {
 		return err
 	}
-	var keys []interface{}
-	parentValuesMapped := make(map[interface{}]*ZSetValue)
+	var keys []any
+	parentValuesMapped := make(map[any]*ZSetValue)
 	for _, v := range parent.Values {
 		parentValuesMapped[v] = v
 		keys = append(keys, v)
@@ -463,48 +506,4 @@ func (p *redisYamlParser) buildZSets(ctx *Context, data *ZSets) error {
 	}
 
 	return nil
-}
-
-func (p *redisYamlParser) Parse(ctx *Context, filename string) (*Fixture, error) {
-	data, err := os.ReadFile(filename)
-	if err != nil {
-		return nil, err
-	}
-
-	var fixture Fixture
-	if err := yaml.Load(data, &fixture, yaml.WithUniqueKeys(false), yaml.WithSingleDocument()); err != nil {
-		return nil, fmt.Errorf("yaml unmarshal: %w", err)
-	}
-
-	for _, parentFixture := range fixture.Inherits {
-		_, err := p.fileParser.ParseFiles(ctx, []string{parentFixture})
-		if err != nil {
-			return nil, fmt.Errorf("parse files: %w", err)
-		}
-	}
-
-	err = p.buildTemplate(ctx, fixture)
-	if err != nil {
-		return nil, fmt.Errorf("build template: %w", err)
-	}
-
-	for _, databaseData := range fixture.Databases {
-		if err := p.buildKeys(ctx, databaseData.Keys); err != nil {
-			return nil, err
-		}
-		if err := p.buildMaps(ctx, databaseData.Hashes); err != nil {
-			return nil, err
-		}
-		if err := p.buildSets(ctx, databaseData.Sets); err != nil {
-			return nil, err
-		}
-		if err := p.buildLists(ctx, databaseData.Lists); err != nil {
-			return nil, err
-		}
-		if err := p.buildZSets(ctx, databaseData.ZSets); err != nil {
-			return nil, err
-		}
-	}
-
-	return &fixture, nil
 }

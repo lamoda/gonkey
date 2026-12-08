@@ -15,11 +15,11 @@ var (
 )
 
 func loadError(fixtureName string, err error) error {
-	return fmt.Errorf("%w %s: %s", ErrFixtureFileLoad, fixtureName, err)
+	return fmt.Errorf("%w %s: %w", ErrFixtureFileLoad, fixtureName, err)
 }
 
 func parseError(fixtureName string, err error) error {
-	return fmt.Errorf("%w %s: %s", ErrFixtureParseFile, fixtureName, err)
+	return fmt.Errorf("%w %s: %w", ErrFixtureParseFile, fixtureName, err)
 }
 
 type fileParser struct {
@@ -69,8 +69,8 @@ func (l *fileParser) ParseFiles(ctx *Context, names []string) ([]*Fixture, error
 func (l *fileParser) getFirstExistsFileName(name, location string) (string, error) {
 	candidates := []string{
 		name,
-		fmt.Sprintf("%s.yaml", name),
-		fmt.Sprintf("%s.yml", name),
+		name + ".yaml", name,
+		name + ".yml", name,
 	}
 
 	for _, p := range candidates {

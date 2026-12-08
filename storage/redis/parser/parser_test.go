@@ -709,6 +709,7 @@ func TestRedisFixtureParser_Load(t *testing.T) {
 			fixtures, err := p.ParseFiles(ctx, test.args.fixtures)
 			if err != nil {
 				t.Errorf("ParseFiles - unexpected error: %s", err)
+
 				return
 			}
 			testutils.Assert(t).Equal(test.want.fixtures, fixtures)
