@@ -31,16 +31,6 @@ func Require(t testing.TB) Assertions {
 	return Assertions{TB: t, require: true}
 }
 
-func (a Assertions) fail(format string, args ...any) bool {
-	a.Helper()
-	a.Errorf(format, args...)
-	if a.require {
-		a.FailNow()
-	}
-
-	return false
-}
-
 func (a Assertions) NoError(err error, msgAndArgs ...any) bool {
 	a.Helper()
 	if err == nil {
@@ -196,6 +186,16 @@ func (a Assertions) JSONEq(expected, actual string, msgAndArgs ...any) bool {
 	}
 
 	return a.fail("JSON values differ: expected %s, got %s%s", expected, actual, messageSuffix(msgAndArgs))
+}
+
+func (a Assertions) fail(format string, args ...any) bool {
+	a.Helper()
+	a.Errorf(format, args...)
+	if a.require {
+		a.FailNow()
+	}
+
+	return false
 }
 
 func isEmpty(value any) bool {

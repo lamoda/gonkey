@@ -95,6 +95,12 @@ func (vs *Variables) Len() int {
 	return len(vs.variables)
 }
 
+func (vs *Variables) Add(v *Variable) *Variables {
+	vs.variables[v.name] = v
+
+	return vs
+}
+
 func usedVariables(str string) (res []string) {
 	matches := variableRx.FindAllStringSubmatch(str, -1)
 	for _, match := range matches {
@@ -196,10 +202,4 @@ func (vs *Variables) performDbResponses(responses []string) []string {
 	}
 
 	return res
-}
-
-func (vs *Variables) Add(v *Variable) *Variables {
-	vs.variables[v.name] = v
-
-	return vs
 }
