@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/lamoda/gonkey/v2"
 	"github.com/lamoda/gonkey/v2/internal/testutils"
 )
 
@@ -16,11 +17,8 @@ func TestMultipartFormData(t *testing.T) {
 	srv := testServerMultipartFormData(t)
 	defer srv.Close()
 
-	// TODO: refactor RunWithTesting() for testing negative scenario (when tests has expected errors)
-	RunWithTesting(t, &RunWithTestingParams{
-		Server:   srv,
-		TestsDir: filepath.Join("testdata", "multipart", "form-data"),
-	})
+	// TODO: refactor gonkey.RunTests() for testing negative scenario (when tests has expected errors)
+	gonkey.RunTests(t, srv.URL, filepath.Join("testdata", "multipart", "form-data"))
 }
 
 type multipartResponse struct {

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/lamoda/gonkey/v2"
 	"github.com/lamoda/gonkey/v2/internal/testutils"
 	"github.com/lamoda/gonkey/v2/models"
 )
@@ -14,10 +15,7 @@ func TestDontFollowRedirects(t *testing.T) {
 	srv := testServerRedirect()
 	defer srv.Close()
 
-	RunWithTesting(t, &RunWithTestingParams{
-		Server:   srv,
-		TestsDir: filepath.Join("testdata", "dont-follow-redirects"),
-	})
+	gonkey.RunTests(t, srv.URL, filepath.Join("testdata", "dont-follow-redirects"))
 }
 
 func testServerRedirect() *httptest.Server {

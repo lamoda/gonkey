@@ -122,7 +122,7 @@ CLI находится в отдельном Go-модуле. Установит
 
 ```go
 import (
-    "github.com/lamoda/gonkey/v2/runner"
+    "github.com/lamoda/gonkey/v2"
     "github.com/lamoda/gonkey/v2/mocks"
 )
 ```
@@ -136,9 +136,10 @@ import (
   "testing"
 
   _ "github.com/lib/pq" // драйвер PostgreSQL (нужен при использовании PostgreSQL)
+  "github.com/lamoda/gonkey/v2"
   "github.com/lamoda/gonkey/v2/fixtures"
   "github.com/lamoda/gonkey/v2/mocks"
-  "github.com/lamoda/gonkey/v2/runner"
+  "github.com/lamoda/gonkey/v2/models"
 )
 
 func TestFuncCases(t *testing.T) {
@@ -149,7 +150,7 @@ func TestFuncCases(t *testing.T) {
   // db := ...
 
   // Для Aerospike создайте загрузчик из необязательного модуля storage/aerospike
-  // и передайте его в FixtureLoader (подробнее - ниже).
+  // и зарегистрируйте его через gonkey.WithStorage (подробнее ниже).
 
   // создайте экземпляр сервера вашего приложения
   srv := server.NewServer()
@@ -160,20 +161,15 @@ func TestFuncCases(t *testing.T) {
   // os.Setenv("GONKEY_ALLURE_FORMAT", "v2")                 // формат: v2 (JSON, по умолчанию) или v1 (XML)
 
   // запустите выполнение тестов из директории cases с записью в отчет Allure
-  runner.RunWithTesting(t, &runner.RunWithTestingParams{
-    Server:   srv,
-    TestsDir: "cases",
-    Mocks:    m,
-    DB:       db,
-    // Тип используемой базы данных, возможные значения fixtures.Postgres, fixtures.Mysql, fixtures.Aerospike, fixtures.CustomLoader
-    // Если в параметр DB не пустой, а данный параметр не назначен, будет использоваться тип бд fixtures.Postgresql
-    DbType:      fixtures.Postgres,
-    FixturesDir: "fixtures",
-    // Опционально: интеграция с TestIT - метки package и testClass по умолчанию для всех тестов
-    // Могут быть переопределены в отдельных YAML-тестах
-    AllurePackage:   "api",           // например, "api", "cron", "consumer"
-    AllureTestClass: "UserHandler",   // например, имя обработчика или метода
-  })
+  gonkey.RunTests(t, srv.URL, "cases",
+      gonkey.WithMocks(m),
+      gonkey.WithSQL("main", db, fixtures.Postgres, "fixtures"),
+      gonkey.WithDefaultStorage("main"),
+      gonkey.WithAllureLabels(
+          models.AllureLabel{Name: "package", Value: "api"},
+          models.AllureLabel{Name: "testClass", Value: "UserHandler"},
+      ),
+  )
 }
 ```
 
@@ -190,11 +186,10 @@ import (
   "net/http/httptest"
   "testing"
 
-  "github.com/lamoda/gonkey/v2/fixtures"
   redisLoader "github.com/lamoda/gonkey/v2/storage/redis"
   // redisLoader "custom_module/gonkey-redis" // внешняя библиотека, содержащая реализацию интерфейса fixtures.Loader
   redisClient "github.com/redis/go-redis/v9"
-  "github.com/lamoda/gonkey/v2/runner"
+  "github.com/lamoda/gonkey/v2"
 )
 
 func TestFuncCases(t *testing.T) {
@@ -216,16 +211,34 @@ func TestFuncCases(t *testing.T) {
     Redis:      clientOptions,
   })
 
-  runner.RunWithTesting(t, &runner.RunWithTestingParams{
-    Server:        srv,
-    TestsDir:      "./cases",
-    DbType:        fixtures.CustomLoader,
-    FixtureLoader: redisFixtureLoader,
-  })
+  gonkey.RunTests(t, srv.URL, "./cases",
+      gonkey.WithStorage("main", gonkey.Storage{Fixtures: redisFixtureLoader}),
+      gonkey.WithDefaultStorage("main"),
+  )
 }
 ```
 
 Теперь тесты можно запускать через `go test`, например, так: `go test ./...`.
+
+### Несколько хранилищ в одном запуске
+
+```go
+gonkey.RunTests(t, srv.URL, "cases",
+    gonkey.WithSQL("main", postgresDB, fixtures.Postgres, "fixtures"),
+    gonkey.WithSQL("billing", mysqlDB, fixtures.Mysql, "fixtures"),
+    gonkey.WithDefaultStorage("main"),
+)
+```
+
+Поля `fixtures`, `dbQuery`/`dbResponse` и элементы `dbChecks` без `dbName`
+используют хранилище по умолчанию. Для `fixturesWithDb` и `dbChecks` с `dbName`
+хранилище выбирается по имени. Обе формы можно использовать в одном сценарии.
+Файлы для одного хранилища загружаются вместе, начиная со списка `fixtures`.
+Через `gonkey.WithStorage` можно передать свой загрузчик, чекер или оба.
+Чекер хранилища получает по одной DB-проверке. Чтобы подключить SQL-чекер
+без загрузчика, передайте пустой каталог фикстур в `gonkey.WithSQL`.
+
+Прежние функции запуска тестов из пакета `runner` объявлены устаревшими и сохраняют прежнее поведение. Для новых тестов используйте `gonkey.RunTests`.
 
 ## Пример тестового сценария
 
@@ -398,7 +411,7 @@ responseHeaders:
         value: "user-management"
       - name: "tag"
         value: "smoke"
-      # Метки для интеграции с TestIT (опционально, можно задать глобально через RunWithTestingParams)
+      # Метки для интеграции с TestIT (опционально, можно задать глобально через WithAllureLabels)
       - name: "package"                  # например, "api", "cron", "consumer"
         value: "api"
       - name: "testClass"                # например, имя обработчика или метода
@@ -414,22 +427,22 @@ responseHeaders:
 
 По умолчанию gonkey генерирует отчеты в современном формате Allure 2 (JSON). Для использования legacy формата XML (Allure 1.x) укажите `-allure-format=v1` или `GONKEY_ALLURE_FORMAT=v1`.
 
-### Глобальные метки TestIT (RunWithTestingParams)
+### Глобальные метки TestIT (WithAllureLabels)
 
-При использовании gonkey как библиотеки, вы можете задать метки `package` и `testClass` по умолчанию глобально через `RunWithTestingParams`:
+При использовании gonkey как библиотеки, вы можете задать метки `package` и `testClass` по умолчанию глобально через `WithAllureLabels`:
 
 ```go
-runner.RunWithTesting(t, &runner.RunWithTestingParams{
-    Server:          srv,
-    TestsDir:        "cases",
-    AllurePackage:   "api",           // Метка package по умолчанию для всех тестов
-    AllureTestClass: "UserHandler",   // Метка testClass по умолчанию для всех тестов
-})
+gonkey.RunTests(t, srv.URL, "cases",
+    gonkey.WithAllureLabels(
+        models.AllureLabel{Name: "package", Value: "api"},
+        models.AllureLabel{Name: "testClass", Value: "UserHandler"},
+    ),
+)
 ```
 
 Эти метки используются для интеграции с TestIT и помогают организовать тесты по компонентам (`package`) и классам реализации (`testClass`). Типичные значения:
-- `AllurePackage`: "api", "cron", "consumer", "scheduler"
-- `AllureTestClass`: имя обработчика или метода, например, "OrdersHandler", "CreateUser"
+- `package`: "api", "cron", "consumer", "scheduler"
+- `testClass`: имя обработчика или метода, например, "OrdersHandler", "CreateUser"
 
 **Приоритет**: Метки на уровне теста (заданные в YAML) всегда переопределяют эти глобальные значения. Это позволяет:
 1. Задать общие метки один раз в настройках тестов
@@ -535,18 +548,16 @@ runner.RunWithTesting(t, &runner.RunWithTestingParams{
 
 #### Из зарегистрированной функции
 
-При использовании Gonkey как Go-библиотеки зарегистрируйте функции по имени через `VariableFunctions` в `RunWithTestingParams`, `RunWithMultiDbParams` или `runner.Config`. Сигнатура функции — `func() (string, error)`. В примере используется пакет `uuid` из стандартной библиотеки Go.
+При использовании Gonkey как Go-библиотеки зарегистрируйте функции по имени через `gonkey.WithVariableFunctions`. Сигнатура функции — `func() (string, error)`. В примере используется пакет `uuid` из стандартной библиотеки Go.
 
 ```go
-runner.RunWithTesting(t, &runner.RunWithTestingParams{
-    Server:   srv,
-    TestsDir: "cases",
-    VariableFunctions: map[string]runner.VariableFunction{
+gonkey.RunTests(t, srv.URL, "cases",
+    gonkey.WithVariableFunctions(map[string]gonkey.VariableFunction{
         "generateUUID4": func() (string, error) {
             return uuid.NewV4().String(), nil
         },
-    },
-})
+    }),
+)
 ```
 
 Чтобы вызвать зарегистрированную функцию, укажите `$имя()` как полное значение переменной. Gonkey вычисляет значение переменной один раз для каждого теста или кейса и использует его в запросе и проверках. Если функция вернёт ошибку, тест завершится до отправки запроса.
@@ -955,8 +966,7 @@ tables:
 import (
     "github.com/jackc/pgx/v5/pgxpool"
 
-    "github.com/lamoda/gonkey/v2/checker"
-    "github.com/lamoda/gonkey/v2/runner"
+    "github.com/lamoda/gonkey/v2"
     pgxStorage "github.com/lamoda/gonkey/v2/storage/pgx"
 )
 
@@ -967,19 +977,20 @@ if err != nil {
 }
 defer pool.Close()
 
-runner.RunWithTesting(t, &runner.RunWithTestingParams{
-    Server:        server,
-    TestsDir:      "./cases",
-    FixtureLoader: pgxStorage.NewLoader(ctx, pool, "./fixtures", false),
-    Checkers:      []checker.CheckerInterface{pgxStorage.NewChecker(ctx, pool)},
-})
+gonkey.RunTests(t, server.URL, "./cases",
+    gonkey.WithStorage("main", gonkey.Storage{
+        Fixtures: pgxStorage.NewLoader(ctx, pool, "./fixtures", false),
+        Checker:  pgxStorage.NewChecker(ctx, pool),
+    }),
+    gonkey.WithDefaultStorage("main"),
+)
 ```
 
 Используйте обычные PostgreSQL-фикстуры и SQL-проверки (`dbQuery`, `dbResponse` и `dbChecks`). По умолчанию перед вставкой загрузчик очищает таблицы из фикстур командой `TRUNCATE ... CASCADE`. Запускайте сценарии на тестовой БД. См. [интеграционный тест с pgx](integration#postgresql-with-pgx).
 
 ### Aerospike
 
-Загрузчик фикстур Aerospike находится в отдельном необязательном модуле `github.com/lamoda/gonkey/v2/storage/aerospike`. Подключите его командой `go get github.com/lamoda/gonkey/v2/storage/aerospike`. При использовании Gonkey как библиотеки передайте `aerospike.NewLoader(aerospike.New(client, namespace), fixturesDir, debug)` в поле `FixtureLoader` параметров `runner.RunWithTesting`.
+Загрузчик фикстур Aerospike находится в отдельном необязательном модуле `github.com/lamoda/gonkey/v2/storage/aerospike`. Подключите его командой `go get github.com/lamoda/gonkey/v2/storage/aerospike`. При использовании Gonkey как библиотеки передайте `aerospike.NewLoader(aerospike.New(client, namespace), fixturesDir, debug)` в поле `Fixtures` структуры `gonkey.Storage`.
 
 ```go
 import (
@@ -992,15 +1003,13 @@ if err != nil {
     panic(err)
 }
 loader := aerospikeStorage.NewLoader(aerospikeStorage.New(client, "test"), "./fixtures", false)
-runner.RunWithTesting(t, &runner.RunWithTestingParams{
-    Server: srv,
-    TestsDir: "./cases",
-    DbType: fixtures.Aerospike,
-    FixtureLoader: loader,
-})
+gonkey.RunTests(t, srv.URL, "./cases",
+    gonkey.WithStorage("main", gonkey.Storage{Fixtures: loader}),
+    gonkey.WithDefaultStorage("main"),
+)
 ```
 
-Для проверки записей передайте `aerospikeStorage.NewChecker(aerospikeStorage.New(client, "test"))` в `RunWithTestingParams.Checkers`. В `dbQuery` укажите JSON с set и key:
+Для проверки записей передайте `aerospikeStorage.NewChecker(aerospikeStorage.New(client, "test"))` в поле `Checker` той же структуры `gonkey.Storage`. В `dbQuery` укажите JSON с set и key:
 
 ```yaml
 dbQuery: '{"set":"users","key":"user-1"}'
@@ -1062,7 +1071,7 @@ Redis и Valkey используют одинаковый формат фикс�
 `go-redis`. Для Valkey подключите `github.com/lamoda/gonkey/v2/storage/valkey` и
 передайте `valkey.ClientOption` из `valkey-go` в поле `LoaderOptions.Valkey`.
 При использовании Gonkey как библиотеки передайте загрузчик в поле
-`FixtureLoader` параметров `runner.RunWithTesting`.
+`Fixtures` структуры `gonkey.Storage`.
 
 Список, поддерживаемых структур данных:
 
@@ -1210,8 +1219,7 @@ import (
 	"context"
 
 	mongoStorage "github.com/lamoda/gonkey/v2/storage/mongo"
-	"github.com/lamoda/gonkey/v2/fixtures"
-	"github.com/lamoda/gonkey/v2/runner"
+	"github.com/lamoda/gonkey/v2"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
@@ -1223,15 +1231,13 @@ if err != nil {
 defer client.Disconnect(context.Background())
 
 loader := mongoStorage.NewLoader(mongoStorage.New(client), "./fixtures", false)
-runner.RunWithTesting(t, &runner.RunWithTestingParams{
-	Server: srv,
-	TestsDir: "./cases",
-	DbType: fixtures.CustomLoader,
-	FixtureLoader: loader,
-})
+gonkey.RunTests(t, srv.URL, "./cases",
+    gonkey.WithStorage("main", gonkey.Storage{Fixtures: loader}),
+    gonkey.WithDefaultStorage("main"),
+)
 ```
 
-Для проверки документов передайте `mongoStorage.NewChecker(mongoStorage.New(client))` в `RunWithTestingParams.Checkers`. В `dbQuery` укажите Extended JSON с именем базы данных, коллекцией и необязательным фильтром:
+Для проверки документов передайте `mongoStorage.NewChecker(mongoStorage.New(client))` в поле `Checker` той же структуры `gonkey.Storage`. В `dbQuery` укажите Extended JSON с именем базы данных, коллекцией и необязательным фильтром:
 
 ```yaml
 dbQuery: '{"database":"app","collection":"users","filter":{"active":true}}'
@@ -1301,11 +1307,9 @@ defer srv.Close()
 Как только вы подняли моки и сконфигурировали свой сервис, можно запускать тесты.
 
 ```go
-runner.RunWithTesting(t, &runner.RunWithTestingParams{
-    Server:    srv,
-    Directory: "tests/cases",
-    Mocks:     m, // передаем моки в раннер тестов
-})
+gonkey.RunTests(t, srv.URL, "tests/cases",
+    gonkey.WithMocks(m),
+)
 ```
 
 Дополнительно библиотека регистрирует специальные переменные окружения `GONKEY_MOCK_<ИМЯ_MOCK>`, которые содержат адрес и порт соответствующего мок-сервера. Эти переменные окружения вы можете использовать при написании тестов.

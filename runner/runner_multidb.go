@@ -10,16 +10,23 @@ import (
 	"github.com/lamoda/gonkey/v2/checker/response_db"
 	"github.com/lamoda/gonkey/v2/fixtures"
 	"github.com/lamoda/gonkey/v2/fixtures/multidb"
+	"github.com/lamoda/gonkey/v2/internal/testrunner"
 	"github.com/lamoda/gonkey/v2/mocks"
 	"github.com/lamoda/gonkey/v2/output"
 )
 
+// DbMapInstance configures a database for RunWithMultiDb.
+//
+// Deprecated: Use gonkey.WithSQL or gonkey.WithStorage.
 type DbMapInstance struct {
 	DB            *sql.DB
 	DbType        fixtures.DbType
 	FixtureLoader fixtures.Loader
 }
 
+// RunWithMultiDbParams configures RunWithMultiDb.
+//
+// Deprecated: Use gonkey.RunTests with options.
 type RunWithMultiDbParams struct {
 	Server            *httptest.Server
 	TestsDir          string
@@ -35,8 +42,9 @@ type RunWithMultiDbParams struct {
 	NoSubtests bool
 }
 
-// RunWithMultiDb is a helper function the wraps the common Run and provides simple way
-// to configure Gonkey by filling the params structure.
+// RunWithMultiDb runs YAML scenarios with named databases.
+//
+// Deprecated: Use gonkey.RunTests with gonkey.WithSQL or gonkey.WithStorage.
 func RunWithMultiDb(t *testing.T, params *RunWithMultiDbParams) {
 	t.Helper()
 
@@ -64,16 +72,16 @@ func RunWithMultiDb(t *testing.T, params *RunWithMultiDbParams) {
 		fixturesLoader = params.FixtureLoader
 	}
 
-	runWithTesting(t, Config{
+	testrunner.RunWithTesting(t, Config{
 		Host:                  params.Server.URL,
 		Mocks:                 params.Mocks,
 		FixturesLoaderMultiDb: fixturesLoader,
 		VariableFunctions:     params.VariableFunctions,
-	}, testingOptions{
-		testsDir:   params.TestsDir,
-		noSubtests: params.NoSubtests,
-		output:     params.OutputFunc,
-		checkers:   params.Checkers,
+	}, testrunner.TestingOptions{
+		TestsDir:   params.TestsDir,
+		NoSubtests: params.NoSubtests,
+		Output:     params.OutputFunc,
+		Checkers:   params.Checkers,
 	}, response_db.NewMultiDbCheckerWithConfig(getDbCheckerConfigs(params.DbMap)))
 }
 

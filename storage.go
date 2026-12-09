@@ -1,0 +1,101 @@
+package gonkey
+
+import (
+	"errors"
+	"fmt"
+
+	"github.com/lamoda/gonkey/v2/checker"
+	"github.com/lamoda/gonkey/v2/fixtures"
+	"github.com/lamoda/gonkey/v2/models"
+)
+
+// Storage provides fixture loading, database checks, or both.
+// A storage checker receives one routed database check at a time.
+type Storage struct {
+	Fixtures fixtures.Loader
+	Checker  checker.CheckerInterface
+}
+
+type storageRegistry struct {
+	byName      map[string]Storage
+	defaultName string
+}
+
+func (r storageRegistry) Check(test *models.Test, result *models.Result) ([]error, error) {
+	var mismatches []error
+	for _, check := range test.AllDatabaseChecks() {
+		storage, name, err := r.lookup(check.Name)
+		if err != nil {
+			return nil, fmt.Errorf("database check in test %q: %w", test.Name, err)
+		}
+
+		if storage.Checker == nil {
+			return nil, fmt.Errorf("storage %q does not support database checks in test %q", name, test.Name)
+		}
+
+		// Reuse the existing checkers with only the check routed to this storage.
+		scoped := *test
+		scoped.DefaultDatabaseCheck = check
+		scoped.DatabaseChecks = nil
+
+		errs, err := storage.Checker.Check(&scoped, result)
+		if err != nil {
+			return nil, fmt.Errorf("database check on storage %q in test %q: %w", name, test.Name, err)
+		}
+
+		mismatches = append(mismatches, errs...)
+	}
+
+	return mismatches, nil
+}
+
+func (r storageRegistry) loadFixtures(test *models.Test) error {
+	requests := test.FixturesListMultiDb
+	if len(test.FixtureFiles) > 0 {
+		requests = append(models.FixturesMultiDb{{Files: test.FixtureFiles}}, requests...)
+	}
+
+	// Load each storage once. Some loaders clear their data before loading files.
+	batches := make(models.FixturesMultiDb, 0, len(requests))
+	batchIndices := make(map[string]int, len(requests))
+	for _, request := range requests {
+		storage, name, err := r.lookup(request.DbName)
+		if err != nil {
+			return fmt.Errorf("fixtures in test %q: %w", test.Name, err)
+		}
+		if storage.Fixtures == nil {
+			return fmt.Errorf("storage %q does not load fixtures in test %q", name, test.Name)
+		}
+		index, ok := batchIndices[name]
+		if !ok {
+			index = len(batches)
+			batchIndices[name] = index
+			batches = append(batches, models.Fixture{DbName: name})
+		}
+		batches[index].Files = append(batches[index].Files, request.Files...)
+	}
+
+	for _, batch := range batches {
+		if err := r.byName[batch.DbName].Fixtures.Load(batch.Files); err != nil {
+			return fmt.Errorf("cannot load fixtures on storage %q in test %q: %w", batch.DbName, test.Name, err)
+		}
+	}
+
+	return nil
+}
+
+func (r storageRegistry) lookup(name string) (Storage, string, error) {
+	if name == "" {
+		name = r.defaultName
+		if name == "" {
+			return Storage{}, "", errors.New("no default storage configured")
+		}
+	}
+
+	storage, ok := r.byName[name]
+	if !ok {
+		return Storage{}, "", fmt.Errorf("storage %q is not registered", name)
+	}
+
+	return storage, name, nil
+}

@@ -13,8 +13,8 @@ import (
 	valkeyClient "github.com/valkey-io/valkey-go"
 	"go.mongodb.org/mongo-driver/v2/bson"
 
+	"github.com/lamoda/gonkey/v2"
 	"github.com/lamoda/gonkey/v2/fixtures"
-	"github.com/lamoda/gonkey/v2/runner"
 	aerospikeStorage "github.com/lamoda/gonkey/v2/storage/aerospike"
 	mongoStorage "github.com/lamoda/gonkey/v2/storage/mongo"
 	pgxStorage "github.com/lamoda/gonkey/v2/storage/pgx"
@@ -114,24 +114,31 @@ func TestAllStorageFixtures(t *testing.T) {
 	}))
 	defer server.Close()
 
-	runner.RunWithMultiDb(t, &runner.RunWithMultiDbParams{
-		Server:      server,
-		TestsDir:    "cases/all-storages",
-		FixturesDir: fixtureDir,
-		DbMap: map[string]*runner.DbMapInstance{
-			"postgres":  {DB: postgres, DbType: fixtures.Postgres},
-			"pgx":       {FixtureLoader: pgxStorage.NewLoader(ctx, pgx, fixtureDir, false)},
-			"mysql":     {DB: mysql, DbType: fixtures.Mysql},
-			"mongo":     {FixtureLoader: mongoStorage.NewLoader(mongoStorage.New(mongo), fixtureDir, false)},
-			"aerospike": {FixtureLoader: aerospikeStorage.NewLoader(aerospikeStorage.New(aerospike, "test"), fixtureDir, false)},
-			"redis": {FixtureLoader: redisStorage.New(redisStorage.LoaderOptions{
+	gonkey.RunTests(t, server.URL, "cases/all-storages",
+		gonkey.WithDefaultStorage("postgres"),
+		gonkey.WithSQL("postgres", postgres, fixtures.Postgres, fixtureDir),
+		gonkey.WithSQL("mysql", mysql, fixtures.Mysql, fixtureDir),
+		gonkey.WithStorage("pgx", gonkey.Storage{
+			Fixtures: pgxStorage.NewLoader(ctx, pgx, fixtureDir, false),
+			Checker:  pgxStorage.NewChecker(ctx, pgx),
+		}),
+		gonkey.WithStorage("mongo", gonkey.Storage{
+			Fixtures: mongoStorage.NewLoader(mongoStorage.New(mongo), fixtureDir, false),
+		}),
+		gonkey.WithStorage("aerospike", gonkey.Storage{
+			Fixtures: aerospikeStorage.NewLoader(aerospikeStorage.New(aerospike, "test"), fixtureDir, false),
+		}),
+		gonkey.WithStorage("redis", gonkey.Storage{
+			Fixtures: redisStorage.New(redisStorage.LoaderOptions{
 				FixtureDir: fixtureDir,
 				Redis:      &redisClient.Options{Addr: redisAddr},
-			})},
-			"valkey": {FixtureLoader: valkeyStorage.New(valkeyStorage.LoaderOptions{
+			}),
+		}),
+		gonkey.WithStorage("valkey", gonkey.Storage{
+			Fixtures: valkeyStorage.New(valkeyStorage.LoaderOptions{
 				FixtureDir: fixtureDir,
 				Valkey:     valkeyClient.ClientOption{InitAddress: []string{valkeyAddr}},
-			})},
-		},
-	})
+			}),
+		}),
+	)
 }

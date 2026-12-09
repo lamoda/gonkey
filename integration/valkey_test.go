@@ -8,7 +8,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"github.com/valkey-io/valkey-go"
 
-	"github.com/lamoda/gonkey/v2/runner"
+	"github.com/lamoda/gonkey/v2"
 	valkeyStorage "github.com/lamoda/gonkey/v2/storage/valkey"
 )
 
@@ -28,12 +28,11 @@ func TestValkeyFixtureLoader(t *testing.T) {
 	}))
 	defer server.Close()
 
-	runner.RunWithTesting(t, &runner.RunWithTestingParams{
-		Server:   server,
-		TestsDir: "cases/valkey",
-		FixtureLoader: valkeyStorage.New(valkeyStorage.LoaderOptions{
+	gonkey.RunTests(t, server.URL, "cases/valkey",
+		gonkey.WithStorage("valkey", gonkey.Storage{Fixtures: valkeyStorage.New(valkeyStorage.LoaderOptions{
 			FixtureDir: "fixtures/valkey",
 			Valkey:     valkey.ClientOption{InitAddress: []string{addr}},
-		}),
-	})
+		})}),
+		gonkey.WithDefaultStorage("valkey"),
+	)
 }

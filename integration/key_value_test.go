@@ -7,8 +7,8 @@ import (
 	redisClient "github.com/redis/go-redis/v9"
 	valkeyClient "github.com/valkey-io/valkey-go"
 
+	"github.com/lamoda/gonkey/v2"
 	"github.com/lamoda/gonkey/v2/fixtures"
-	"github.com/lamoda/gonkey/v2/runner"
 	redisStorage "github.com/lamoda/gonkey/v2/storage/redis"
 	valkeyStorage "github.com/lamoda/gonkey/v2/storage/valkey"
 )
@@ -49,11 +49,10 @@ func checkKeyValueFixtures(t *testing.T, options *redisClient.Options, loader fi
 	db0, db1, db2 := client(0), client(1), client(2)
 	server := newServer()
 	defer server.Close()
-	runner.RunWithTesting(t, &runner.RunWithTestingParams{
-		Server:        server,
-		TestsDir:      "cases/key-value",
-		FixtureLoader: loader,
-	})
+	gonkey.RunTests(t, server.URL, "cases/key-value",
+		gonkey.WithStorage("cache", gonkey.Storage{Fixtures: loader}),
+		gonkey.WithDefaultStorage("cache"),
+	)
 
 	ctx := t.Context()
 	assertValue(t, db0.Get(ctx, "stale"), "old")

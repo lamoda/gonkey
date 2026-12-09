@@ -10,6 +10,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/lamoda/gonkey/v2"
 	"github.com/lamoda/gonkey/v2/testloader/yaml_file"
 	"github.com/lamoda/gonkey/v2/variables"
 )
@@ -24,8 +25,8 @@ func TestVariableFunctions(t *testing.T) {
 
 	testsDir := filepath.Join("testdata", "variable-functions")
 	runners := map[string]func(*testing.T, map[string]VariableFunction){
-		"RunWithTesting": func(t *testing.T, functions map[string]VariableFunction) {
-			RunWithTesting(t, &RunWithTestingParams{Server: srv, TestsDir: testsDir, VariableFunctions: functions})
+		"RunTests": func(t *testing.T, functions map[string]VariableFunction) {
+			gonkey.RunTests(t, srv.URL, testsDir, gonkey.WithVariableFunctions(functions))
 		},
 		"RunWithMultiDb": func(t *testing.T, functions map[string]VariableFunction) {
 			RunWithMultiDb(t, &RunWithMultiDbParams{Server: srv, TestsDir: testsDir, VariableFunctions: functions})
