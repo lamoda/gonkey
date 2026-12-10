@@ -1,4 +1,4 @@
-// Package jsonpath reads values using dotted object keys and numeric array indexes.
+// Package jsonpath reads and updates values at JSON paths.
 package jsonpath
 
 import (

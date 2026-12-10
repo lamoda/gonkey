@@ -7,6 +7,8 @@ import (
 	"os"
 	"strings"
 	"sync"
+
+	"github.com/lamoda/gonkey/v2/internal/jsonpath"
 )
 
 type ReplyStrategy interface {
@@ -33,16 +35,22 @@ func unhandledRequestError(r *http.Request) []error {
 }
 
 func NewFileReplyWithCode(filename string, statusCode int, headers map[string]string) (ReplyStrategy, error) {
+	return newFileReply(filename, statusCode, headers, nil)
+}
+
+func newFileReply(filename string, statusCode int, headers map[string]string, overrides map[string]any) (ReplyStrategy, error) {
 	content, err := os.ReadFile(filename)
 	if err != nil {
 		return nil, err
 	}
-	r := &constantReply{
-		replyBody:  content,
-		statusCode: statusCode,
-		headers:    headers,
+	if len(overrides) > 0 {
+		content, err = jsonpath.ApplyOverrides(content, overrides)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", filename, err)
+		}
 	}
-	return r, nil
+
+	return NewConstantReplyWithCode(content, statusCode, headers), nil
 }
 
 func NewConstantReplyWithCode(content []byte, statusCode int, headers map[string]string) ReplyStrategy {

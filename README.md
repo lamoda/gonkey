@@ -1666,6 +1666,7 @@ Parameters:
 
 - `filename` (mandatory) - name of the file that contains the response body;
 - `statusCode` - HTTP-code of the response, the default value is `200`;
+- `overrideParams` - map of JSON paths to replacement values. Use dots for object keys and brackets for array indexes, as in `order[0].amount`. Array indexes start at zero and must already exist. Replacements apply to the response body in lexicographic path order;
 - `headers` - response headers.
 
 Example:
@@ -1677,6 +1678,8 @@ Example:
       strategy: file
       filename: responses/service1_success.json
       statusCode: 500
+      overrideParams:
+        order[0].amount: 1000.01
       headers:
         Content-Type: application/json
     ...

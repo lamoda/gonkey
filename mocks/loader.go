@@ -181,7 +181,7 @@ func (l *Loader) loadStrategy(path, strategyName string, definition map[string]a
 		*ak = append(*ak, "methods")
 		return l.loadMethodVaryStrategy(path, definition)
 	case "file":
-		*ak = append(*ak, "filename", "statusCode", "headers")
+		*ak = append(*ak, "filename", "statusCode", "headers", "overrideParams")
 		return l.loadFileStrategy(path, definition)
 	case "constant":
 		*ak = append(*ak, "body", "statusCode", "headers")
@@ -264,6 +264,14 @@ func (l *Loader) loadFileStrategy(path string, def map[string]any) (ReplyStrateg
 		return nil, errors.New("`filename` must be string")
 	}
 
+	var overrides map[string]any
+	if raw, exists := def["overrideParams"]; exists {
+		overrides, ok = raw.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("at path %s: `overrideParams` must be a map", path)
+		}
+	}
+
 	statusCode := http.StatusOK
 	if c, ok := def["statusCode"]; ok {
 		if n, ok := toInt(c); ok {
@@ -275,7 +283,7 @@ func (l *Loader) loadFileStrategy(path string, def map[string]any) (ReplyStrateg
 	if err != nil {
 		return nil, err
 	}
-	return NewFileReplyWithCode(filename, statusCode, headers)
+	return newFileReply(filename, statusCode, headers, overrides)
 }
 
 func (l *Loader) loadConstantStrategy(def map[string]any, requireBody bool) (*constantReply, error) {
