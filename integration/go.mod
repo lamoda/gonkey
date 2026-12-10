@@ -13,7 +13,7 @@ require (
 	github.com/lamoda/gonkey/v2/storage/pgx v0.0.0
 	github.com/lamoda/gonkey/v2/storage/redis v1.0.0
 	github.com/lamoda/gonkey/v2/storage/valkey v1.0.0
-	github.com/lib/pq v1.10.9
+	github.com/lib/pq v1.12.3
 	github.com/redis/go-redis/v9 v9.24.1
 	github.com/valkey-io/valkey-go v1.0.80
 	go.mongodb.org/mongo-driver/v2 v2.10.1
