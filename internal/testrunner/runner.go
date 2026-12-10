@@ -165,6 +165,31 @@ func (r *Runner) executeTest(v *models.Test) (*models.Result, error) {
 		fmt.Printf("Sleep %ds before requests\n", pause)
 	}
 
+	if v.Retry.Count <= 0 {
+		return r.executeAttempt(v, testVariables, r.config.Variables)
+	}
+
+	for retriesLeft := v.Retry.Count; ; retriesLeft-- {
+		attemptVariables := variables.New()
+		attemptVariables.Merge(r.config.Variables)
+
+		result, err := r.executeAttempt(v, testVariables, attemptVariables)
+		if err != nil {
+			return nil, err
+		}
+		if result.Passed() || retriesLeft == 0 {
+			r.config.Variables.Merge(attemptVariables)
+			return result, nil
+		}
+
+		time.Sleep(v.Retry.Frequency)
+		if r.config.Mocks != nil {
+			r.config.Mocks.ResetRunningContext()
+		}
+	}
+}
+
+func (r *Runner) executeAttempt(v *models.Test, testVariables map[string]string, vars *variables.Variables) (*models.Result, error) {
 	req, err := newRequest(r.config.Host, v)
 	if err != nil {
 		return nil, err
@@ -213,15 +238,15 @@ func (r *Runner) executeTest(v *models.Test) (*models.Result, error) {
 		errs := r.config.Mocks.EndRunningContext()
 		result.Errors = append(result.Errors, errs...)
 		// load before setVariablesFromResponse below, so response vars win on name collision
-		r.config.Variables.Load(r.config.Mocks.CapturedVariables())
+		vars.Load(r.config.Mocks.CapturedVariables())
 	}
 
-	if err := r.setVariablesFromResponse(v, result.ResponseContentType, bodyStr, resp.StatusCode); err != nil {
+	if err := setVariablesFromResponse(vars, v, result.ResponseContentType, bodyStr, resp.StatusCode); err != nil {
 		return nil, err
 	}
 
-	r.config.Variables.Load(testVariables)
-	v = r.config.Variables.Apply(v)
+	vars.Load(testVariables)
+	v = vars.Apply(v)
 
 	result.Test = v
 	for _, c := range r.checkers {
@@ -282,15 +307,15 @@ func (r *Runner) resolveTestVariables(values map[string]string) (map[string]stri
 	return resolved, nil
 }
 
-func (r *Runner) setVariablesFromResponse(t *models.Test, contentType, body string, statusCode int) error {
-	varTemplates := t.VariablesToSet
-	if varTemplates == nil {
+func setVariablesFromResponse(target *variables.Variables, t *models.Test, contentType, body string, statusCode int) error {
+	varTemplates, ok := t.VariablesToSet[statusCode]
+	if !ok {
 		return nil
 	}
 
 	isJSON := strings.Contains(contentType, "json") && body != ""
 
-	vars, err := variables.FromResponse(varTemplates[statusCode], body, isJSON)
+	vars, err := variables.FromResponse(varTemplates, body, isJSON)
 	if err != nil {
 		return err
 	}
@@ -299,7 +324,7 @@ func (r *Runner) setVariablesFromResponse(t *models.Test, contentType, body stri
 		return nil
 	}
 
-	r.config.Variables.Merge(vars)
+	target.Merge(vars)
 
 	return nil
 }

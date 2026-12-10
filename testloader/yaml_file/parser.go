@@ -2,12 +2,14 @@ package yaml_file
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
 	"regexp"
 	"strings"
 	"text/template"
+	"time"
 
 	"github.com/lamoda/gonkey/v2/internal/yamlcompat"
 	"github.com/lamoda/gonkey/v2/models"
@@ -109,6 +111,11 @@ func substituteArgsToMap(tmpl map[string]string, args map[string]any) (map[strin
 func makeTestFromDefinition(filePath string, testDefinition TestDefinition) ([]*models.Test, error) {
 	var tests []*models.Test
 
+	retry, err := compileRetryPolicy(testDefinition.Retry)
+	if err != nil {
+		return nil, fmt.Errorf("%s: test %q: %w", filePath, testDefinition.Name, err)
+	}
+
 	if testDefinition.RequestFromFile != nil {
 		body, err := loadJSONBody(filePath, testDefinition.RequestFromFile)
 		if err != nil {
@@ -148,6 +155,7 @@ func makeTestFromDefinition(filePath string, testDefinition TestDefinition) ([]*
 		MocksDefinition:           testDefinition.MocksDefinition,
 		MockSettingsDefinition:    testDefinition.MockSettingsDefinition,
 		Pause:                     testDefinition.PauseValue,
+		Retry:                     retry,
 		BeforeScript:              testDefinition.BeforeScriptParams.PathTmpl,
 		BeforeScriptTimeout:       testDefinition.BeforeScriptParams.Timeout,
 		AfterRequestScript:        testDefinition.AfterRequestScriptParams.PathTmpl,
@@ -168,8 +176,6 @@ func makeTestFromDefinition(filePath string, testDefinition TestDefinition) ([]*
 
 		return []*models.Test{&base}, err
 	}
-
-	var err error
 
 	requestTmpl := testDefinition.RequestTmpl
 	beforeScriptPathTmpl := testDefinition.BeforeScriptParams.PathTmpl
@@ -291,6 +297,28 @@ func makeTestFromDefinition(filePath string, testDefinition TestDefinition) ([]*
 	}
 
 	return tests, nil
+}
+
+func compileRetryPolicy(policy retryPolicy) (models.RetryPolicy, error) {
+	if policy.Count < 0 {
+		return models.RetryPolicy{}, errors.New("retry.count must be non-negative")
+	}
+
+	retry := models.RetryPolicy{Count: policy.Count}
+	if policy.Frequency == "" {
+		return retry, nil
+	}
+
+	frequency, err := time.ParseDuration(policy.Frequency)
+	if err != nil {
+		return models.RetryPolicy{}, fmt.Errorf("retry.frequency: %w", err)
+	}
+	if frequency < 0 {
+		return models.RetryPolicy{}, errors.New("retry.frequency must be non-negative")
+	}
+	retry.Frequency = frequency
+
+	return retry, nil
 }
 
 func compileDatabaseChecks(definitions []DatabaseCheck, testCase *CaseData) ([]models.DatabaseCheck, error) {

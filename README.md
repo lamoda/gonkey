@@ -77,6 +77,7 @@ To test changes against real storage services, run [`make test-integration`](int
         - [chunkedDribbleDelay](#chunkeddribbledelay)
       - [Global mock delays (mockSettings)](#global-mock-delays-mocksettings)
       - [Calls count](#calls-count)
+  - [Retry policy](#retry-policy)
   - [Shell scripts usage](#shell-scripts-usage)
     - [Script definition](#script-definition)
     - [Running a script with parameterization](#running-a-script-with-parameterization)
@@ -2018,6 +2019,32 @@ Example:
           filename: responses/books_list.json
   ...
 ```
+
+## Retry policy
+
+Use `retry` to poll an endpoint until all test checks pass.
+
+```yaml
+- name: Check that the event has arrived
+  pause: 10
+  retry:
+    count: 10
+    frequency: 2s
+  method: GET
+  path: /v1/event/{{ $newEventID }}
+  response:
+    200: '{"state": "ready"}'
+```
+
+`count` is the maximum number of additional attempts. It defaults to zero. `frequency` is the
+wait after a failed attempt, expressed as a Go duration such as `500ms` or `2s`. It defaults to zero.
+Each case in `cases` inherits the policy and has its own retry limit.
+
+Gonkey loads fixtures and mock definitions, runs `beforeScript`, and applies the initial `pause`
+in seconds once per case. Each retry sends a fresh HTTP request, runs `afterRequestScript`, and
+repeats the checks. Mock call counts and captured variables are reset before each retry.
+Execution errors, such as a transport error or a failed script, end the test immediately.
+The final attempt supplies the reported result and the variables available to later tests.
 
 ## Shell scripts usage
 

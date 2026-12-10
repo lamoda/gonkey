@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/lamoda/gonkey/v2/internal/testutils"
@@ -58,6 +59,30 @@ var testsYAMLData = `
       variables:
         newVar: some_value
 `
+
+func TestInvalidRetryPolicy(t *testing.T) {
+	tests := []struct {
+		retry     string
+		wantField string
+	}{
+		{retry: "count: -1", wantField: "retry.count"},
+		{retry: "frequency: -2s", wantField: "retry.frequency"},
+		{retry: "frequency: often", wantField: "retry.frequency"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.retry, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "retry.yaml")
+			definition := "- name: invalid policy\n  retry:\n    " + tt.retry + "\n"
+			if err := os.WriteFile(path, []byte(definition), 0600); err != nil {
+				t.Fatal(err)
+			}
+			_, err := parseTestDefinitionFile(path)
+			if err == nil || !strings.Contains(err.Error(), tt.wantField) || !strings.Contains(err.Error(), "invalid policy") {
+				t.Errorf("error = %v, want test name and %q", err, tt.wantField)
+			}
+		})
+	}
+}
 
 func TestParseTestsWithCases(t *testing.T) {
 	tmpfile, err := os.CreateTemp("../..", "tmpfile_")

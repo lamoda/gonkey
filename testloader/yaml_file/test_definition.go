@@ -31,6 +31,7 @@ type TestDefinition struct {
 	MocksDefinition          map[string]any            `json:"mocks" yaml:"mocks"`
 	MockSettingsDefinition   map[string]any            `json:"mockSettings" yaml:"mockSettings"`
 	PauseValue               int                       `json:"pause" yaml:"pause"`
+	Retry                    retryPolicy               `json:"retry" yaml:"retry"`
 	DbQueryTmpl              string                    `json:"dbQuery" yaml:"dbQuery"`
 	DbResponseTmpl           []string                  `json:"dbResponse" yaml:"dbResponse"`
 	DatabaseChecks           []DatabaseCheck           `json:"dbChecks" yaml:"dbChecks"`
@@ -68,6 +69,11 @@ type DatabaseCheck struct {
 type scriptParams struct {
 	PathTmpl string `json:"path" yaml:"path"`
 	Timeout  int    `json:"timeout" yaml:"timeout"`
+}
+
+type retryPolicy struct {
+	Count     int    `json:"count" yaml:"count"`
+	Frequency string `json:"frequency" yaml:"frequency"`
 }
 
 type VariablesToSet map[int]map[string]string

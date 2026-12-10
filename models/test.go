@@ -2,6 +2,7 @@ package models
 
 import (
 	"slices"
+	"time"
 
 	"github.com/lamoda/gonkey/v2/compare"
 )
@@ -30,6 +31,7 @@ type Test struct {
 	MocksDefinition           map[string]any
 	MockSettingsDefinition    map[string]any
 	Pause                     int
+	Retry                     RetryPolicy
 	BeforeScript              string
 	BeforeScriptTimeout       int
 	AfterRequestScript        string
@@ -42,6 +44,12 @@ type Test struct {
 	DefaultDatabaseCheck DatabaseCheck // Top-level dbQuery and dbResponse.
 	DatabaseChecks       []DatabaseCheck
 	Allure               *AllureMetadata
+}
+
+// RetryPolicy controls retries after a test check fails.
+type RetryPolicy struct {
+	Count     int           // Additional attempts after the initial request.
+	Frequency time.Duration // Wait between attempts.
 }
 
 type DatabaseCheck struct {
