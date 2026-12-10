@@ -5,5 +5,5 @@ import (
 )
 
 type LoaderInterface interface {
-	Load() ([]models.TestInterface, error)
+	Load() ([]*models.Test, error)
 }

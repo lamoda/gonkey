@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lamoda/gonkey/v2"
 	"github.com/lamoda/gonkey/v2/fixtures"
 )
 
@@ -38,12 +39,10 @@ func TestMySQLDatabaseChecks(t *testing.T) {
 			types:   []string{"INT", "VARCHAR", "JSON", "TEXT"},
 			values:  []driver.Value{[]byte("1"), []byte("123456"), []byte(`{"active":true}`), nil},
 		})
-		RunWithTesting(t, &RunWithTestingParams{
-			Server:   server,
-			TestsDir: filepath.Join("testdata", "mysql-checks", "single.yaml"),
-			DB:       db,
-			DbType:   fixtures.Mysql,
-		})
+		gonkey.RunTests(t, server.URL, filepath.Join("testdata", "mysql-checks", "single.yaml"),
+			gonkey.WithSQL("mysql", db, fixtures.Mysql, ""),
+			gonkey.WithDefaultStorage("mysql"),
+		)
 	})
 
 	t.Run("mixed named databases", func(t *testing.T) {

@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lamoda/gonkey/v2"
 	"github.com/lamoda/gonkey/v2/internal/testutils"
 	"github.com/lamoda/gonkey/v2/mocks"
-	"github.com/lamoda/gonkey/v2/runner"
 )
 
 func TestMockNetworkDelays(t *testing.T) {
@@ -51,9 +51,7 @@ func TestMockNetworkDelays(t *testing.T) {
 	}))
 	defer server.Close()
 
-	runner.RunWithTesting(t, &runner.RunWithTestingParams{
-		Server:   server,
-		TestsDir: "cases",
-		Mocks:    m,
-	})
+	gonkey.RunTests(t, server.URL, "cases",
+		gonkey.WithMocks(m),
+	)
 }

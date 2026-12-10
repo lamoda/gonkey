@@ -20,7 +20,7 @@ const (
 
 var gonkeyProtectTemplate = regexp.MustCompile(`{{\s*\$`)
 
-func parseTestDefinitionFile(absPath string) ([]Test, error) {
+func parseTestDefinitionFile(absPath string) ([]*models.Test, error) {
 	data, err := os.ReadFile(absPath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read file %s:\n%w", absPath, err)
@@ -36,7 +36,7 @@ func parseTestDefinitionFile(absPath string) ([]Test, error) {
 		normalizeTestDefinition(&testDefinitions[i])
 	}
 
-	var tests []Test
+	var tests []*models.Test
 
 	for i := range testDefinitions {
 		testCases, err := makeTestFromDefinition(absPath, testDefinitions[i])
@@ -106,8 +106,8 @@ func substituteArgsToMap(tmpl map[string]string, args map[string]any) (map[strin
 }
 
 // Make tests from the given test definition.
-func makeTestFromDefinition(filePath string, testDefinition TestDefinition) ([]Test, error) { //nolint:gocyclo // Нужно уменьшить функцию
-	var tests []Test
+func makeTestFromDefinition(filePath string, testDefinition TestDefinition) ([]*models.Test, error) {
+	var tests []*models.Test
 
 	if testDefinition.RequestFromFile != nil {
 		body, err := loadJSONBody(filePath, testDefinition.RequestFromFile)
@@ -128,30 +128,45 @@ func makeTestFromDefinition(filePath string, testDefinition TestDefinition) ([]T
 		testDefinition.ResponseTmpls[200] = body
 	}
 
-	// test definition has no cases, so using request/response as is
+	base := models.Test{
+		Name:                      testDefinition.Name,
+		Description:               testDefinition.Description,
+		Status:                    testDefinition.Status,
+		Filename:                  filePath,
+		Method:                    testDefinition.Method,
+		RequestURL:                testDefinition.RequestURL,
+		QueryParams:               testDefinition.QueryParams,
+		Request:                   testDefinition.RequestTmpl,
+		Form:                      testDefinition.Form,
+		Headers:                   testDefinition.HeadersVal,
+		Cookies:                   testDefinition.CookiesVal,
+		Responses:                 testDefinition.ResponseTmpls,
+		ResponseHeaders:           testDefinition.ResponseHeaders,
+		ComparisonParams:          testDefinition.ComparisonParams,
+		FixtureFiles:              testDefinition.FixtureFiles,
+		FixturesListMultiDb:       testDefinition.FixturesListMultiDb,
+		MocksDefinition:           testDefinition.MocksDefinition,
+		MockSettingsDefinition:    testDefinition.MockSettingsDefinition,
+		Pause:                     testDefinition.PauseValue,
+		BeforeScript:              testDefinition.BeforeScriptParams.PathTmpl,
+		BeforeScriptTimeout:       testDefinition.BeforeScriptParams.Timeout,
+		AfterRequestScript:        testDefinition.AfterRequestScriptParams.PathTmpl,
+		AfterRequestScriptTimeout: testDefinition.AfterRequestScriptParams.Timeout,
+		Variables:                 testDefinition.Variables,
+		CombinedVariables:         testDefinition.Variables,
+		VariablesToSet:            testDefinition.VariablesToSet,
+		DefaultDatabaseCheck: models.DatabaseCheck{
+			Query:    testDefinition.DbQueryTmpl,
+			Response: testDefinition.DbResponseTmpl,
+		},
+		Allure: testDefinition.Allure,
+	}
+
 	if len(testDefinition.Cases) == 0 {
-		test := Test{TestDefinition: testDefinition, Filename: filePath}
-		test.Description = testDefinition.Description
-		test.Request = testDefinition.RequestTmpl
-		test.Responses = testDefinition.ResponseTmpls
-		test.ResponseHeaders = testDefinition.ResponseHeaders
-		test.BeforeScript = testDefinition.BeforeScriptParams.PathTmpl
-		test.AfterRequestScript = testDefinition.AfterRequestScriptParams.PathTmpl
-		test.DbQuery = testDefinition.DbQueryTmpl
-		test.DbResponse = testDefinition.DbResponseTmpl
-		test.CombinedVariables = testDefinition.Variables
+		checks, err := compileDatabaseChecks(testDefinition.DatabaseChecks, nil)
+		base.DatabaseChecks = checks
 
-		dbChecks := []models.DatabaseCheck{}
-		for _, check := range testDefinition.DatabaseChecks {
-			dbChecks = append(dbChecks, &dbCheck{
-				dbName:   check.DbName,
-				query:    check.DbQueryTmpl,
-				response: check.DbResponseTmpl,
-			})
-		}
-		test.DbChecks = dbChecks
-
-		return append(tests, test), nil
+		return []*models.Test{&base}, err
 	}
 
 	var err error
@@ -169,7 +184,7 @@ func makeTestFromDefinition(filePath string, testDefinition TestDefinition) ([]T
 
 	// produce as many tests as cases defined
 	for caseIdx, testCase := range testDefinition.Cases {
-		test := Test{TestDefinition: testDefinition, Filename: filePath}
+		test := base
 
 		if testCase.Description != "" {
 			test.Description = testCase.Description
@@ -198,12 +213,12 @@ func makeTestFromDefinition(filePath string, testDefinition TestDefinition) ([]T
 			return nil, err
 		}
 
-		test.HeadersVal, err = substituteArgsToMap(headersValTmpl, testCase.RequestArgs)
+		test.Headers, err = substituteArgsToMap(headersValTmpl, testCase.RequestArgs)
 		if err != nil {
 			return nil, err
 		}
 
-		test.CookiesVal, err = substituteArgsToMap(cookiesValTmpl, testCase.RequestArgs)
+		test.Cookies, err = substituteArgsToMap(cookiesValTmpl, testCase.RequestArgs)
 		if err != nil {
 			return nil, err
 		}
@@ -249,7 +264,7 @@ func makeTestFromDefinition(filePath string, testDefinition TestDefinition) ([]T
 			return nil, err
 		}
 
-		test.DbQuery, err = substituteArgs(testDefinition.DbQueryTmpl, testCase.DbQueryArgs)
+		test.DefaultDatabaseCheck.Query, err = substituteArgs(testDefinition.DbQueryTmpl, testCase.DbQueryArgs)
 		if err != nil {
 			return nil, err
 		}
@@ -259,49 +274,62 @@ func makeTestFromDefinition(filePath string, testDefinition TestDefinition) ([]T
 		}
 		test.CombinedVariables = maps.Clone(combinedVariables)
 
-		// compile DbResponse
 		if testCase.DbResponse != nil {
-			// DbResponse from test case has top priority
-			test.DbResponse = testCase.DbResponse
+			test.DefaultDatabaseCheck.Response = testCase.DbResponse
 		} else {
-			if len(testDefinition.DbResponseTmpl) != 0 {
-				// compile DbResponse string by string
-				for _, tpl := range testDefinition.DbResponseTmpl {
-					dbResponseString, err := substituteArgs(tpl, testCase.DbResponseArgs)
-					if err != nil {
-						return nil, err
-					}
-					test.DbResponse = append(test.DbResponse, dbResponseString)
-				}
-			} else {
-				test.DbResponse = testDefinition.DbResponseTmpl
-			}
-		}
-
-		dbChecks := []models.DatabaseCheck{}
-		for _, check := range testDefinition.DatabaseChecks {
-			query, err := substituteArgs(check.DbQueryTmpl, testCase.DbQueryArgs)
+			test.DefaultDatabaseCheck.Response, err = substituteDatabaseResponse(testDefinition.DbResponseTmpl, testCase.DbResponseArgs)
 			if err != nil {
 				return nil, err
 			}
-
-			c := &dbCheck{query: query}
-			for _, tpl := range check.DbResponseTmpl {
-				responseString, err := substituteArgs(tpl, testCase.DbResponseArgs)
-				if err != nil {
-					return nil, err
-				}
-
-				c.response = append(c.response, responseString)
-			}
-
-			dbChecks = append(dbChecks, c)
 		}
 
-		test.DbChecks = dbChecks
-
-		tests = append(tests, test)
+		test.DatabaseChecks, err = compileDatabaseChecks(testDefinition.DatabaseChecks, &testCase)
+		if err != nil {
+			return nil, err
+		}
+		tests = append(tests, &test)
 	}
 
 	return tests, nil
+}
+
+func compileDatabaseChecks(definitions []DatabaseCheck, testCase *CaseData) ([]models.DatabaseCheck, error) {
+	checks := make([]models.DatabaseCheck, 0, len(definitions))
+	for _, definition := range definitions {
+		check := models.DatabaseCheck{
+			Name:     definition.DbName,
+			Query:    definition.DbQueryTmpl,
+			Response: definition.DbResponseTmpl,
+		}
+		if testCase != nil {
+			var err error
+			check.Query, err = substituteArgs(check.Query, testCase.DbQueryArgs)
+			if err != nil {
+				return nil, err
+			}
+			check.Response, err = substituteDatabaseResponse(check.Response, testCase.DbResponseArgs)
+			if err != nil {
+				return nil, err
+			}
+		}
+		checks = append(checks, check)
+	}
+
+	return checks, nil
+}
+
+func substituteDatabaseResponse(templates []string, args map[string]any) ([]string, error) {
+	if templates == nil {
+		return nil, nil
+	}
+	rows := make([]string, len(templates))
+	for i, tmpl := range templates {
+		row, err := substituteArgs(tmpl, args)
+		if err != nil {
+			return nil, err
+		}
+		rows[i] = row
+	}
+
+	return rows, nil
 }

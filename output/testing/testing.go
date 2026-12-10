@@ -14,7 +14,7 @@ func NewOutput() *Output {
 	return &Output{}
 }
 
-func (o *Output) Process(_ models.TestInterface, result *models.Result) error {
+func (o *Output) Process(result *models.Result) error {
 	if !result.Passed() {
 		text, err := renderResult(result)
 		if err != nil {
@@ -28,25 +28,25 @@ func (o *Output) Process(_ models.TestInterface, result *models.Result) error {
 
 func renderResult(result *models.Result) (string, error) {
 	text := `
-       Name: {{ .Test.GetName }}
+       Name: {{ .Test.Name }}
        Description:
-{{- if .Test.GetDescription }}{{ .Test.GetDescription }}{{ else }}{{ " No description" }}{{ end }}
-       File: {{ .Test.GetFileName }}
+{{- if .Test.Description }}{{ .Test.Description }}{{ else }}{{ " No description" }}{{ end }}
+       File: {{ .Test.Filename }}
 
 Request:
-     Method: {{ .Test.GetMethod }}
-       Path: {{ .Test.Path }}
-      Query: {{ .Test.ToQuery }}
-{{- if .Test.Headers }}
+     Method: {{ .RequestMethod }}
+       Path: {{ .Path }}
+      Query: {{ .Query }}
+{{- if .RequestHeaders }}
     Headers: 
-{{- range $key, $value := .Test.Headers }}
-      {{ $key }}: {{ $value }}
+{{- range $key, $values := .RequestHeaders }}
+      {{ $key }}: {{ range $i, $value := $values }}{{ if $i }}, {{ end }}{{ $value }}{{ end }}
 {{- end }}
 {{- end }}
-{{- if .Test.Cookies }}
+{{- if .RequestCookies }}
     Cookies: 
-{{- range $key, $value := .Test.Cookies }}
-      {{ $key }}: {{ $value }}
+{{- range .RequestCookies }}
+      {{ .Name }}: {{ .Value }}
 {{- end }}
 {{- end }}
        Body:

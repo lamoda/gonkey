@@ -1,0 +1,16 @@
+- name: resolve explicit PostgreSQL schemas and the default public schema
+  method: GET
+  path: /health
+  fixtures: [sql_schema]
+  response:
+    200: '{"status":"ok"}'
+  dbChecks:
+    - dbQuery: SELECT f1, f2 FROM schema1.table1
+      dbResponse:
+        - '{"f1":"value1","f2":"value2"}'
+    - dbQuery: SELECT f1, f2 FROM schema2.table2
+      dbResponse:
+        - '{"f1":"value3","f2":"value4"}'
+    - dbQuery: SELECT f1, f2 FROM public.table3
+      dbResponse:
+        - '{"f1":"value5","f2":"value6"}'

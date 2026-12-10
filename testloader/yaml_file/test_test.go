@@ -3,8 +3,6 @@ package yaml_file
 import (
 	"reflect"
 	"testing"
-
-	"github.com/lamoda/gonkey/v2/internal/testutils"
 )
 
 func TestNewTestWithCases(t *testing.T) {
@@ -63,26 +61,24 @@ func TestNewTestWithCases(t *testing.T) {
 		t.Errorf("wait len(tests) == 2, got len(tests) == %d", len(tests))
 	}
 
-	reqData, err := tests[0].ToJSON()
-	testutils.Assert(t).NoError(err)
+	reqData := tests[0].Request
 
-	if !reflect.DeepEqual(reqData, []byte(`{"foo": "bar", "hello": "world" }`)) {
+	if !reflect.DeepEqual(reqData, `{"foo": "bar", "hello": "world" }`) {
 		t.Errorf("want request %s, got %s", `{"foo": "bar", "hello": "world" }`, reqData)
 	}
 
-	filename := tests[0].GetFileName()
+	filename := tests[0].Filename
 	if !reflect.DeepEqual(filename, "cases/example.yaml") {
 		t.Errorf("want filename %s, got %s", "cases/example.yaml", filename)
 	}
 
-	reqData, err = tests[1].ToJSON()
-	testutils.Assert(t).NoError(err)
+	reqData = tests[1].Request
 
-	if !reflect.DeepEqual(reqData, []byte(`{"foo": "bar", "hello": "world2" }`)) {
+	if !reflect.DeepEqual(reqData, `{"foo": "bar", "hello": "world2" }`) {
 		t.Errorf("want request %s, got %s", `{"foo": "bar", "hello": "world2" }`, reqData)
 	}
 
-	filename = tests[1].GetFileName()
+	filename = tests[1].Filename
 	if !reflect.DeepEqual(filename, "cases/example.yaml") {
 		t.Errorf("want filename %s, got %s", "cases/example.yaml", filename)
 	}

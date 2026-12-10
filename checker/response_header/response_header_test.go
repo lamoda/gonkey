@@ -6,11 +6,10 @@ import (
 
 	"github.com/lamoda/gonkey/v2/internal/testutils"
 	"github.com/lamoda/gonkey/v2/models"
-	"github.com/lamoda/gonkey/v2/testloader/yaml_file"
 )
 
 func TestCheckShouldMatchSubset(t *testing.T) {
-	test := &yaml_file.Test{
+	test := &models.Test{
 		ResponseHeaders: map[int]map[string]string{
 			200: {
 				"content-type": "application/json",
@@ -41,7 +40,7 @@ func TestCheckShouldMatchSubset(t *testing.T) {
 }
 
 func TestCheckWhenNotMatchedShouldReturnError(t *testing.T) {
-	test := &yaml_file.Test{
+	test := &models.Test{
 		ResponseHeaders: map[int]map[string]string{
 			200: {
 				"content-type": "application/json",

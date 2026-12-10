@@ -2,7 +2,4 @@ module github.com/lamoda/gonkey/v2
 
 go 1.27
 
-require (
-	go.yaml.in/yaml/v4 v4.0.0
-	gopkg.in/DATA-DOG/go-sqlmock.v1 v1.3.0
-)
+require go.yaml.in/yaml/v4 v4.0.0

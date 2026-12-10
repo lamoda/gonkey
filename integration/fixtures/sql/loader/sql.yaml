@@ -1,5 +1,5 @@
 tables:
-  table:
+  fixture_values:
     - field1: "value1"
       field2: 1
     - field1: "value2"

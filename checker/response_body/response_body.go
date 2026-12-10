@@ -17,11 +17,11 @@ func NewChecker() checker.CheckerInterface {
 	return &ResponseBodyChecker{}
 }
 
-func (c *ResponseBodyChecker) Check(t models.TestInterface, result *models.Result) ([]error, error) {
+func (c *ResponseBodyChecker) Check(t *models.Test, result *models.Result) ([]error, error) {
 	var errs []error
 	var foundResponse bool
 
-	if expectedBody, ok := t.GetResponse(result.ResponseStatusCode); ok {
+	if expectedBody, ok := t.Responses[result.ResponseStatusCode]; ok {
 		foundResponse = true
 		switch {
 		case strings.Contains(result.ResponseContentType, "json") && expectedBody != "":
@@ -45,7 +45,7 @@ func (c *ResponseBodyChecker) Check(t models.TestInterface, result *models.Resul
 	}
 
 	if !foundResponse {
-		expectedCodes := getExpectedStatusCodes(t.GetResponses())
+		expectedCodes := getExpectedStatusCodes(t.Responses)
 		err := models.NewStatusCodeError(expectedCodes[0], result.ResponseStatusCode)
 		errs = append(errs, err)
 	}
@@ -62,12 +62,12 @@ func getExpectedStatusCodes(responses map[int]string) []int {
 	return codes
 }
 
-func compareJsonBody(t models.TestInterface, expectedBody string, result *models.Result) ([]error, error) {
+func compareJsonBody(t *models.Test, expectedBody string, result *models.Result) ([]error, error) {
 	var expected any
 	if err := json.Unmarshal([]byte(expectedBody), &expected); err != nil {
 		return nil, fmt.Errorf(
 			"invalid JSON in response for test %s (status %d): %s",
-			t.GetName(),
+			t.Name,
 			result.ResponseStatusCode,
 			err.Error(),
 		)
@@ -79,9 +79,9 @@ func compareJsonBody(t models.TestInterface, expectedBody string, result *models
 	}
 
 	params := compare.Params{
-		IgnoreValues:         !t.NeedsCheckingValues(),
-		IgnoreArraysOrdering: t.IgnoreArraysOrdering(),
-		DisallowExtraFields:  t.DisallowExtraFields(),
+		IgnoreValues:         t.ComparisonParams.IgnoreValues,
+		IgnoreArraysOrdering: t.ComparisonParams.IgnoreArraysOrdering,
+		DisallowExtraFields:  t.ComparisonParams.DisallowExtraFields,
 	}
 
 	compareErrs := compare.Compare(expected, actual, params)
@@ -93,12 +93,12 @@ func compareJsonBody(t models.TestInterface, expectedBody string, result *models
 	return errs, nil
 }
 
-func compareXmlBody(t models.TestInterface, expectedBody string, result *models.Result) ([]error, error) {
+func compareXmlBody(t *models.Test, expectedBody string, result *models.Result) ([]error, error) {
 	expected, err := xmlparsing.Parse(expectedBody)
 	if err != nil {
 		return nil, fmt.Errorf(
 			"invalid XML in response for test %s (status %d): %s",
-			t.GetName(),
+			t.Name,
 			result.ResponseStatusCode,
 			err.Error(),
 		)
@@ -109,9 +109,9 @@ func compareXmlBody(t models.TestInterface, expectedBody string, result *models.
 		return []error{models.NewBodyErrorWithCause(err, "could not parse response")}, nil
 	}
 	params := compare.Params{
-		IgnoreValues:         !t.NeedsCheckingValues(),
-		IgnoreArraysOrdering: t.IgnoreArraysOrdering(),
-		DisallowExtraFields:  t.DisallowExtraFields(),
+		IgnoreValues:         t.ComparisonParams.IgnoreValues,
+		IgnoreArraysOrdering: t.ComparisonParams.IgnoreArraysOrdering,
+		DisallowExtraFields:  t.ComparisonParams.DisallowExtraFields,
 	}
 
 	compareErrs := compare.Compare(expected, actual, params)

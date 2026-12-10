@@ -1,0 +1,16 @@
+- name: load SQL values including default, null, quoted text and encoded JSON
+  method: GET
+  path: /health
+  fixtures: [sql]
+  response:
+    200: '{"status":"ok"}'
+  dbQuery: |
+    SELECT field1, field2, field3,
+           CASE WHEN field4 IS NULL THEN NULL WHEN field4 = FALSE THEN 0 ELSE 1 END AS field4,
+           field5
+    FROM fixture_values ORDER BY id
+  dbResponse:
+    - '{"field1":"value1","field2":1,"field3":null,"field4":null,"field5":"default"}'
+    - '{"field1":"value2","field2":2,"field3":2.5699477736545666,"field4":null,"field5":"default"}'
+    - '{"field1":"\"","field2":null,"field3":null,"field4":0,"field5":null}'
+    - '{"field1":"\u0027","field2":null,"field3":null,"field4":null,"field5":"[1,\"2\"]"}'

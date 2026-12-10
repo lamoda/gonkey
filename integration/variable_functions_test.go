@@ -9,7 +9,7 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lamoda/gonkey/v2/runner"
+	"github.com/lamoda/gonkey/v2"
 )
 
 func TestVariableFunctions(t *testing.T) {
@@ -22,16 +22,14 @@ func TestVariableFunctions(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 
-	runner.RunWithTesting(t, &runner.RunWithTestingParams{
-		Server:   server,
-		TestsDir: "cases/variable-functions",
-		VariableFunctions: map[string]runner.VariableFunction{
+	gonkey.RunTests(t, server.URL, "cases/variable-functions",
+		gonkey.WithVariableFunctions(map[string]gonkey.VariableFunction{
 			"generateUUID4": func() (string, error) {
 				return uuid.NewV4().String(), nil
 			},
 			"unixTimestamp": func() (string, error) {
 				return strconv.FormatInt(time.Now().Unix(), 10), nil
 			},
-		},
-	})
+		}),
+	)
 }

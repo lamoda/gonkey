@@ -1,0 +1,17 @@
+- name: extend named rows and templates and evaluate SQL expressions
+  method: GET
+  path: /health
+  fixtures: [sql_extend]
+  response:
+    200: '{"status":"ok"}'
+  dbChecks:
+    - dbQuery: SELECT f1, f2 FROM table1
+      dbResponse:
+        - '{"f1":"value1","f2":"value2"}'
+    - dbQuery: SELECT f1, f2, f3 FROM table2
+      dbResponse:
+        - '{"f1":"value1 overwritten","f2":"value2","f3":13}'
+    - dbQuery: SELECT f1, f2, f3 FROM table3 ORDER BY id
+      dbResponse:
+        - '{"f1":"value1 overwritten","f2":"value2","f3":13}'
+        - '{"f1":"tplVal1","f2":"tplVal2","f3":null}'

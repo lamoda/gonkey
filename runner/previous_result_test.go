@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
+
+	"github.com/lamoda/gonkey/v2"
 )
 
 const (
@@ -16,10 +18,7 @@ func Test_PreviousResult(t *testing.T) {
 	srv := testServer()
 	defer srv.Close()
 
-	RunWithTesting(t, &RunWithTestingParams{
-		Server:   srv,
-		TestsDir: filepath.Join("testdata", "previous-result"),
-	})
+	gonkey.RunTests(t, srv.URL, filepath.Join("testdata", "previous-result"))
 }
 
 func testServer() *httptest.Server {

@@ -44,18 +44,11 @@ func NewCheckerWithQuery(query func(string) ([]string, error)) checker.CheckerIn
 	return &ResponseDbChecker{query: query}
 }
 
-func (c *ResponseDbChecker) Check(t models.TestInterface, result *models.Result) ([]error, error) {
+func (c *ResponseDbChecker) Check(t *models.Test, result *models.Result) ([]error, error) {
 	var errors []error
-	queryIndex := len(result.DatabaseResult)
-	errs, err := c.check(t.GetName(), t.IgnoreDbOrdering(), t, result, queryIndex)
-	if err != nil {
-		return nil, err
-	}
-	errors = append(errors, errs...)
-
-	for _, dbCheck := range t.GetDatabaseChecks() {
-		queryIndex = len(result.DatabaseResult)
-		errs, err := c.check(t.GetName(), t.IgnoreDbOrdering(), dbCheck, result, queryIndex)
+	for _, dbCheck := range t.AllDatabaseChecks() {
+		queryIndex := len(result.DatabaseResult)
+		errs, err := c.check(t.Name, t.ComparisonParams.IgnoreDbOrdering, dbCheck, result, queryIndex)
 		if err != nil {
 			return nil, err
 		}
@@ -72,29 +65,29 @@ func (c *ResponseDbChecker) check(
 	result *models.Result,
 	queryIndex int,
 ) ([]error, error) {
-	if t.DbQueryString() == "" && t.DbResponseJson() == nil {
+	if t.Query == "" && t.Response == nil {
 		return nil, nil
 	}
 
-	if t.DbQueryString() == "" {
+	if t.Query == "" {
 		return nil, fmt.Errorf("DB query not found for test \"%s\"", testName)
 	}
 
-	if t.DbResponseJson() == nil {
+	if t.Response == nil {
 		return nil, fmt.Errorf("expected DB response not found for test \"%s\"", testName)
 	}
 
-	actualDbResponse, err := c.query(t.DbQueryString())
+	actualDbResponse, err := c.query(t.Query)
 	if err != nil {
 		return nil, err
 	}
 
 	result.DatabaseResult = append(
 		result.DatabaseResult,
-		models.DatabaseResult{Query: t.DbQueryString(), Response: actualDbResponse},
+		models.DatabaseResult{Query: t.Query, Response: actualDbResponse},
 	)
 
-	return CompareResponse(testName, ignoreOrdering, t.DbQueryString(), t.DbResponseJson(), actualDbResponse, queryIndex)
+	return CompareResponse(testName, ignoreOrdering, t.Query, t.Response, actualDbResponse, queryIndex)
 }
 
 func toJSONArray(items []string, qual, testName string) ([]any, error) {

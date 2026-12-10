@@ -4,14 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"strings"
 )
 
 var (
 	ErrFixtureNotFound  = errors.New("fixture not found")
 	ErrFixtureFileLoad  = errors.New("failed to load fixture file")
 	ErrFixtureParseFile = errors.New("failed to parse fixture file")
-	ErrParserNotFound   = errors.New("parser not found")
 )
 
 func loadError(fixtureName string, err error) error {
@@ -22,17 +20,17 @@ func parseError(fixtureName string, err error) error {
 	return fmt.Errorf("%w %s: %w", ErrFixtureParseFile, fixtureName, err)
 }
 
-type fileParser struct {
+type FileParser struct {
 	locations []string
 }
 
-func New(locations []string) *fileParser {
-	return &fileParser{
+func New(locations []string) *FileParser {
+	return &FileParser{
 		locations: locations,
 	}
 }
 
-func (l *fileParser) ParseFiles(ctx *Context, names []string) ([]*Fixture, error) {
+func (l *FileParser) ParseFiles(ctx *Context, names []string) ([]*Fixture, error) {
 	fileNameCache := make(map[string]struct{})
 	var fixtures []*Fixture
 
@@ -46,14 +44,7 @@ func (l *fileParser) ParseFiles(ctx *Context, names []string) ([]*Fixture, error
 				continue
 			}
 
-			extension := strings.ReplaceAll(filepath.Ext(filename), ".", "")
-			fixtureParser := GetParser(extension)
-			if fixtureParser == nil {
-				return nil, ErrParserNotFound
-			}
-			parserCopy := fixtureParser.Copy(l)
-
-			fixture, err := parserCopy.Parse(ctx, filename)
+			fixture, err := l.parseYAML(ctx, filename)
 			if err != nil {
 				return nil, parseError(filename, err)
 			}
@@ -66,11 +57,11 @@ func (l *fileParser) ParseFiles(ctx *Context, names []string) ([]*Fixture, error
 	return fixtures, nil
 }
 
-func (l *fileParser) getFirstExistsFileName(name, location string) (string, error) {
+func (l *FileParser) getFirstExistsFileName(name, location string) (string, error) {
 	candidates := []string{
 		name,
-		name + ".yaml", name,
-		name + ".yml", name,
+		name + ".yaml",
+		name + ".yml",
 	}
 
 	for _, p := range candidates {

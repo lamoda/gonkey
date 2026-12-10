@@ -15,7 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/lib/pq"
 
-	"github.com/lamoda/gonkey/v2/checker"
+	"github.com/lamoda/gonkey/v2"
 	openapiCompliance "github.com/lamoda/gonkey/v2/checker/addons/openapi2_compliance"
 	"github.com/lamoda/gonkey/v2/fixtures"
 	"github.com/lamoda/gonkey/v2/runner"
@@ -31,11 +31,9 @@ func TestHTTPAndOpenAPICheckers(t *testing.T) {
 	server := newServer()
 	defer server.Close()
 
-	runner.RunWithTesting(t, &runner.RunWithTestingParams{
-		Server:   server,
-		TestsDir: "cases/http",
-		Checkers: []checker.CheckerInterface{schemaChecker},
-	})
+	gonkey.RunTests(t, server.URL, "cases/http",
+		gonkey.WithCheckers(schemaChecker),
+	)
 }
 
 func TestPostgresDatabaseChecker(t *testing.T) {
@@ -43,13 +41,10 @@ func TestPostgresDatabaseChecker(t *testing.T) {
 	server := newServer()
 	defer server.Close()
 
-	runner.RunWithTesting(t, &runner.RunWithTestingParams{
-		Server:      server,
-		TestsDir:    "cases/postgres",
-		FixturesDir: "fixtures/sql",
-		DB:          db,
-		DbType:      fixtures.Postgres,
-	})
+	gonkey.RunTests(t, server.URL, "cases/postgres",
+		gonkey.WithSQL("postgres", db, fixtures.Postgres, "fixtures/sql"),
+		gonkey.WithDefaultStorage("postgres"),
+	)
 }
 
 func TestMySQLDatabaseChecker(t *testing.T) {
@@ -57,13 +52,10 @@ func TestMySQLDatabaseChecker(t *testing.T) {
 	server := newServer()
 	defer server.Close()
 
-	runner.RunWithTesting(t, &runner.RunWithTestingParams{
-		Server:      server,
-		TestsDir:    "cases/mysql",
-		FixturesDir: "fixtures/sql",
-		DB:          db,
-		DbType:      fixtures.Mysql,
-	})
+	gonkey.RunTests(t, server.URL, "cases/mysql",
+		gonkey.WithSQL("mysql", db, fixtures.Mysql, "fixtures/sql"),
+		gonkey.WithDefaultStorage("mysql"),
+	)
 }
 
 func TestMultiDatabaseFixtures(t *testing.T) {
@@ -134,12 +126,13 @@ func TestPGXDatabaseChecker(t *testing.T) {
 
 	server := newServer()
 	defer server.Close()
-	runner.RunWithTesting(t, &runner.RunWithTestingParams{
-		Server:        server,
-		TestsDir:      "cases/pgx",
-		FixtureLoader: pgxStorage.NewLoader(ctx, pool, "fixtures/pgx", false),
-		Checkers:      []checker.CheckerInterface{pgxStorage.NewChecker(ctx, pool)},
-	})
+	gonkey.RunTests(t, server.URL, "cases/pgx",
+		gonkey.WithStorage("pgx", gonkey.Storage{
+			Fixtures: pgxStorage.NewLoader(ctx, pool, "fixtures/pgx", false),
+			Checker:  pgxStorage.NewChecker(ctx, pool),
+		}),
+		gonkey.WithDefaultStorage("pgx"),
+	)
 }
 
 func openPGX(t *testing.T, ctx context.Context) *pgxpool.Pool {
@@ -189,12 +182,13 @@ func TestAerospikeChecker(t *testing.T) {
 
 	server := newServer()
 	defer server.Close()
-	runner.RunWithTesting(t, &runner.RunWithTestingParams{
-		Server:        server,
-		TestsDir:      "cases/aerospike",
-		FixtureLoader: aerospikeStorage.NewLoader(storage, "fixtures/aerospike", false),
-		Checkers:      []checker.CheckerInterface{aerospikeStorage.NewChecker(storage)},
-	})
+	gonkey.RunTests(t, server.URL, "cases/aerospike",
+		gonkey.WithStorage("aerospike", gonkey.Storage{
+			Fixtures: aerospikeStorage.NewLoader(storage, "fixtures/aerospike", false),
+			Checker:  aerospikeStorage.NewChecker(storage),
+		}),
+		gonkey.WithDefaultStorage("aerospike"),
+	)
 }
 
 func newServer() *httptest.Server {

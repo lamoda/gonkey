@@ -27,25 +27,27 @@ func NewChecker(specLocation string) checker.CheckerInterface {
 	if err != nil {
 		return nil
 	}
+
 	return &ResponseSchemaChecker{
 		swagger: document.Spec(),
 	}
 }
 
-func (c *ResponseSchemaChecker) Check(t models.TestInterface, result *models.Result) ([]error, error) {
+func (c *ResponseSchemaChecker) Check(t *models.Test, result *models.Result) ([]error, error) {
 	// decode actual body
-	var actual interface{}
+	var actual any
 	if err := json.Unmarshal([]byte(result.ResponseBody), &actual); err != nil {
 		return nil, err
 	}
 
 	errs := validateResponseAgainstSwagger(
-		t.Path(),
-		t.GetMethod(),
+		t.RequestURL,
+		t.Method,
 		result.ResponseStatusCode,
 		actual,
 		c.swagger,
 	)
+
 	return errs, nil
 }
 
@@ -69,6 +71,7 @@ func validateResponseAgainstSwagger(path, method string, statusCode int, respons
 			errs = append(errs, err)
 		}
 	}
+
 	return errs
 }
 
@@ -93,10 +96,11 @@ func findResponse(swagger *spec.Swagger, testPath, testMethod string, statusCode
 	} else {
 		swaggerResponse = operation.Responses.Default
 	}
+
 	return swaggerResponse
 }
 
-func validateHeaders(response interface{}, headers map[string]spec.Header) error {
+func validateHeaders(response any, headers map[string]spec.Header) error {
 	//for name, header := range headers {
 	//	v := validate.NewHeaderValidator(name, &header, strfmt.Default)
 	//	v.Validate(&spec.Header{})

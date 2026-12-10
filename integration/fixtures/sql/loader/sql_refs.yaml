@@ -1,6 +1,7 @@
 tables:
   table1:
     - $name: ref1
+      id: 1
       f1: value1
       f2: value2
 

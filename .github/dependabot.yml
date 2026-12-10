@@ -2,9 +2,20 @@ version: 2
 
 updates:
   - package-ecosystem: gomod
-    directory: /
+    directories:
+      - /
+      - /checker/addons/openapi2_compliance
+      - /cmd/gonkey
+      - /integration
+      - /storage/aerospike
+      - /storage/mongo
+      - /storage/pgx
+      - /storage/redis
+      - /storage/valkey
     schedule:
       interval: daily
+    allow:
+      - dependency-type: all
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

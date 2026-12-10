@@ -1,4 +1,4 @@
-package runner
+package testrunner
 
 import (
 	"bytes"
@@ -33,8 +33,8 @@ func newClient(proxyURL *url.URL) *http.Client {
 	}
 }
 
-func newRequest(host string, test models.TestInterface) (req *http.Request, err error) {
-	if test.GetForm() != nil {
+func newRequest(host string, test *models.Test) (req *http.Request, err error) {
+	if test.Form != nil {
 		req, err = newMultipartRequest(host, test)
 		if err != nil {
 			return nil, err
@@ -46,25 +46,26 @@ func newRequest(host string, test models.TestInterface) (req *http.Request, err 
 		}
 	}
 
-	for k, v := range test.Cookies() {
+	for k, v := range test.Cookies {
 		req.AddCookie(&http.Cookie{Name: k, Value: v}) //nolint:gosec // it's for tests.
 	}
 
 	return req, nil
 }
 
-func newMultipartRequest(host string, test models.TestInterface) (*http.Request, error) {
+func newMultipartRequest(host string, test *models.Test) (*http.Request, error) {
 	var boundary string
+	configuredContentType := test.Headers["Content-Type"]
 
-	if test.ContentType() != "" {
-		contentType, params, err := mime.ParseMediaType(test.ContentType())
+	if configuredContentType != "" {
+		contentType, params, err := mime.ParseMediaType(configuredContentType)
 		if err != nil {
 			return nil, err
 		}
 		if contentType != "multipart/form-data" {
 			return nil, fmt.Errorf(
 				"test has unexpected Content-Type: %s, expected: multipart/form-data",
-				test.ContentType(),
+				configuredContentType,
 			)
 		}
 
@@ -82,12 +83,12 @@ func newMultipartRequest(host string, test models.TestInterface) (*http.Request,
 		}
 	}
 
-	err := addFields(test.GetForm().Fields, w)
+	err := addFields(test.Form.Fields, w)
 	if err != nil {
 		return nil, err
 	}
 
-	err = addFiles(test.GetForm().Files, w)
+	err = addFiles(test.Form.Files, w)
 	if err != nil {
 		return nil, err
 	}
@@ -153,13 +154,8 @@ func addFile(path string, w *multipart.Writer, name string) error {
 	return nil
 }
 
-func newCommonRequest(host string, test models.TestInterface) (*http.Request, error) {
-	body, err := test.ToJSON()
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := request(test, bytes.NewBuffer(body), host)
+func newCommonRequest(host string, test *models.Test) (*http.Request, error) {
+	req, err := request(test, bytes.NewBufferString(test.Request), host)
 	if err != nil {
 		return nil, err
 	}
@@ -171,18 +167,17 @@ func newCommonRequest(host string, test models.TestInterface) (*http.Request, er
 	return req, nil
 }
 
-//nolint:gosec // G704: URL is controlled by test cases (gonkey), not user input
-func request(test models.TestInterface, b *bytes.Buffer, host string) (*http.Request, error) {
+func request(test *models.Test, b *bytes.Buffer, host string) (*http.Request, error) {
 	req, err := http.NewRequest(
-		strings.ToUpper(test.GetMethod()),
-		host+test.Path()+test.ToQuery(),
+		strings.ToUpper(test.Method),
+		host+test.RequestURL+test.QueryParams,
 		b,
 	)
 	if err != nil {
 		return nil, err
 	}
 
-	for k, v := range test.Headers() {
+	for k, v := range test.Headers {
 		if strings.EqualFold(k, "host") {
 			req.Host = v
 		} else {

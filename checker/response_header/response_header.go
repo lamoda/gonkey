@@ -14,8 +14,8 @@ func NewChecker() checker.CheckerInterface {
 	return &ResponseHeaderChecker{}
 }
 
-func (c *ResponseHeaderChecker) Check(t models.TestInterface, result *models.Result) ([]error, error) {
-	expectedHeaders, ok := t.GetResponseHeaders(result.ResponseStatusCode)
+func (c *ResponseHeaderChecker) Check(t *models.Test, result *models.Result) ([]error, error) {
+	expectedHeaders, ok := t.ResponseHeaders[result.ResponseStatusCode]
 	if !ok || len(expectedHeaders) == 0 {
 		return nil, nil
 	}

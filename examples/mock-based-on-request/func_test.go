@@ -5,8 +5,8 @@ import (
 	"os"
 	"testing"
 
+	"github.com/lamoda/gonkey/v2"
 	"github.com/lamoda/gonkey/v2/mocks"
-	"github.com/lamoda/gonkey/v2/runner"
 )
 
 func TestProxy(t *testing.T) {
@@ -20,9 +20,7 @@ func TestProxy(t *testing.T) {
 	initServer()
 	srv := httptest.NewServer(nil)
 
-	runner.RunWithTesting(t, &runner.RunWithTestingParams{
-		Server:   srv,
-		TestsDir: "cases",
-		Mocks:    m,
-	})
+	gonkey.RunTests(t, srv.URL, "cases",
+		gonkey.WithMocks(m),
+	)
 }

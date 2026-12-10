@@ -59,6 +59,11 @@ linters:
     - wastedassign
     - whitespace
   settings:
+    nlreturn:
+      # Size of the block (including return statement that is still "OK"),
+      # so no return split required.
+      # Default: 1
+      block-size: 2
     gocritic:
       disabled-checks:
         - hugeParam

@@ -18,14 +18,14 @@ func TestParse_EniromentVariables(t *testing.T) {
 	tests, err := parseTestDefinitionFile("testdata/variables-enviroment.yaml")
 	testutils.Require(t).NoError(err)
 
-	testOriginal := &tests[0]
+	testOriginal := tests[0]
 
 	vars := variables.New()
 	testApplied := vars.Apply(testOriginal)
 
-	testutils.Assert(t).Equal("/some/path/path_value", testApplied.Path())
+	testutils.Assert(t).Equal("/some/path/path_value", testApplied.RequestURL)
 
-	resp, ok := testApplied.GetResponse(200)
+	resp, ok := testApplied.Responses[200]
 	testutils.Assert(t).True(ok)
 	testutils.Assert(t).Equal("resp_val", resp)
 }
@@ -34,10 +34,10 @@ func TestParseTestsWithVariables(t *testing.T) {
 	tests, err := parseTestDefinitionFile("testdata/variables.yaml")
 	testutils.Require(t).NoError(err)
 
-	testOriginal := &tests[0]
+	testOriginal := tests[0]
 
 	vars := variables.New()
-	vars.Load(testOriginal.GetVariables())
+	vars.Load(testOriginal.Variables)
 	testutils.Assert(t).NoError(err)
 
 	testApplied := vars.Apply(testOriginal)
@@ -52,10 +52,10 @@ func TestParseTestsWithCombinedVariables(t *testing.T) {
 	tests, err := parseTestDefinitionFile("testdata/combined-variables.yaml")
 	testutils.Require(t).NoError(err)
 
-	testOriginal := &tests[0]
+	testOriginal := tests[0]
 
 	vars := variables.New()
-	vars.Load(testOriginal.GetCombinedVariables())
+	vars.Load(testOriginal.CombinedVariables)
 	testutils.Assert(t).NoError(err)
 
 	testApplied := vars.Apply(testOriginal)
@@ -65,83 +65,81 @@ func TestParseTestsWithCombinedVariables(t *testing.T) {
 
 	checkApplied(t, testApplied, true)
 
-	secondTest := &tests[1]
-	vars.Load(secondTest.GetCombinedVariables())
+	secondTest := tests[1]
+	vars.Load(secondTest.CombinedVariables)
 	secondApplied := vars.Apply(secondTest)
-	secondMock := secondApplied.ServiceMocks()["server"].(map[string]any)
+	secondMock := secondApplied.MocksDefinition["server"].(map[string]any)
 	testutils.Assert(t).Equal(`{"reqParam": "second_value"}`, secondMock["body"])
 	testutils.Assert(t).Equal([]any{
 		map[string]any{"kind": "headerIs", "header": "X-Req-Param", "value": "second_value"},
 	}, secondMock["requestConstraints"])
 
-	originalMock := testOriginal.ServiceMocks()["server"].(map[string]any)
+	originalMock := testOriginal.MocksDefinition["server"].(map[string]any)
 	testutils.Assert(t).Equal(requestOriginal, originalMock["body"])
 }
 
-func checkOriginal(t *testing.T, test models.TestInterface, combined bool) {
+func checkOriginal(t *testing.T, test *models.Test, combined bool) {
 	t.Helper()
 
-	req, err := test.ToJSON()
-	testutils.Assert(t).NoError(err)
-	testutils.Assert(t).Equal(requestOriginal, string(req))
+	req := test.Request
+	testutils.Assert(t).Equal(requestOriginal, req)
 
-	testutils.Assert(t).Equal("{{ $method }}", test.GetMethod())
-	testutils.Assert(t).Equal("/some/path/{{ $pathPart }}", test.Path())
-	testutils.Assert(t).Equal("{{ $query }}", test.ToQuery())
-	testutils.Assert(t).Equal(map[string]string{"header1": "{{ $header }}"}, test.Headers())
+	testutils.Assert(t).Equal("{{ $method }}", test.Method)
+	testutils.Assert(t).Equal("/some/path/{{ $pathPart }}", test.RequestURL)
+	testutils.Assert(t).Equal("{{ $query }}", test.QueryParams)
+	testutils.Assert(t).Equal(map[string]string{"header1": "{{ $header }}"}, test.Headers)
 
-	headers, ok := test.GetResponseHeaders(200)
+	headers, ok := test.ResponseHeaders[200]
 	testutils.Assert(t).True(ok)
 	testutils.Assert(t).Equal(map[string]string{"Foo": "{{ $header }}", "X-Static": "Bar"}, headers)
 
-	resp, ok := test.GetResponse(200)
+	resp, ok := test.Responses[200]
 	testutils.Assert(t).True(ok)
 	testutils.Assert(t).Equal("{{ $resp }}", resp)
 
-	resp, ok = test.GetResponse(404)
+	resp, ok = test.Responses[404]
 	testutils.Assert(t).True(ok)
 	testutils.Assert(t).Equal("{{ $respRx }}", resp)
 
 	if combined {
-		resp, ok = test.GetResponse(501)
+		resp, ok = test.Responses[501]
 		testutils.Assert(t).True(ok)
 		testutils.Assert(t).Equal("{{ $newVar }} - {{ $redefinedVar }}", resp)
 	}
 }
 
-func checkApplied(t *testing.T, test models.TestInterface, combined bool) {
+func checkApplied(t *testing.T, test *models.Test, combined bool) {
 	t.Helper()
 
-	req, err := test.ToJSON()
-	testutils.Assert(t).NoError(err)
-	testutils.Assert(t).Equal(requestApplied, string(req))
+	req := test.Request
+	testutils.Assert(t).Equal(requestApplied, req)
 
-	testutils.Assert(t).Equal("POST", test.GetMethod())
-	testutils.Assert(t).Equal("/some/path/part_of_path", test.Path())
-	testutils.Assert(t).Equal("?query_val", test.ToQuery())
-	testutils.Assert(t).Equal(map[string]string{"header1": "header_val"}, test.Headers())
+	testutils.Assert(t).Equal("POST", test.Method)
+	testutils.Assert(t).Equal("/some/path/part_of_path", test.RequestURL)
+	testutils.Assert(t).Equal("?query_val", test.QueryParams)
+	testutils.Assert(t).Equal(map[string]string{"header1": "header_val"}, test.Headers)
 
-	headers, ok := test.GetResponseHeaders(200)
+	headers, ok := test.ResponseHeaders[200]
 	testutils.Assert(t).True(ok)
 	testutils.Assert(t).Equal(map[string]string{"Foo": "header_val", "X-Static": "Bar"}, headers)
 
-	headers, ok = test.GetResponseHeaders(404)
+	headers, ok = test.ResponseHeaders[404]
 	testutils.Assert(t).True(ok)
 	testutils.Assert(t).Equal(map[string]string{"Foo": "$matchRegexp(^[0-9.]+$)"}, headers)
 
-	resp, ok := test.GetResponse(200)
+	resp, ok := test.Responses[200]
 	testutils.Assert(t).True(ok)
 	testutils.Assert(t).Equal("resp_val", resp)
 
-	resp, ok = test.GetResponse(404)
+	resp, ok = test.Responses[404]
 	testutils.Assert(t).True(ok)
 	testutils.Assert(t).Equal("$matchRegexp(^[0-9.]+$)", resp)
 
-	resp, ok = test.GetResponse(500)
+	resp, ok = test.Responses[500]
 	testutils.Assert(t).True(ok)
 	testutils.Assert(t).Equal("existingVar_Value - {{ $notExistingVar }}", resp)
 
-	raw, ok := test.ServiceMocks()["server"]
+	raw, ok := test.MocksDefinition["server"]
 	testutils.Assert(t).True(ok)
 	mockMap, ok := raw.(map[string]any)
 	testutils.Assert(t).True(ok)
@@ -150,7 +148,7 @@ func checkApplied(t *testing.T, test models.TestInterface, combined bool) {
 	testutils.Assert(t).Equal("{\"reqParam\": \"reqParam_value\"}", mockBody)
 
 	if combined {
-		resp, ok = test.GetResponse(501)
+		resp, ok = test.Responses[501]
 		testutils.Assert(t).True(ok)
 		t.Log(resp)
 		testutils.Assert(t).Equal("some_value - redefined_value", resp)

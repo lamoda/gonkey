@@ -9,6 +9,7 @@ import (
 
 	"github.com/lamoda/gonkey/v2/internal/testutils"
 	"github.com/lamoda/gonkey/v2/models"
+	"github.com/lamoda/gonkey/v2/variables"
 )
 
 var testsYAMLData = `
@@ -87,24 +88,36 @@ func TestParseTestsWithFixtures(t *testing.T) {
 	testutils.Assert(t).Equal(2, len(tests))
 
 	expectedSimple := []string{"path/fixture1.yaml", "path/fixture2.yaml"}
-	testutils.Assert(t).Equal(expectedSimple, tests[0].Fixtures())
+	testutils.Assert(t).Equal(expectedSimple, tests[0].FixtureFiles)
 
 	expectedMultiDb := models.FixturesMultiDb([]models.Fixture{
 		{DbName: "conn1", Files: []string{"path/fixture3.yaml"}},
 		{DbName: "conn2", Files: []string{"path/fixture4.yaml"}},
 	})
-	testutils.Assert(t).Equal(expectedMultiDb, tests[1].FixturesMultiDb())
+	testutils.Assert(t).Equal(expectedMultiDb, tests[1].FixturesListMultiDb)
 }
 
 func TestParseTestsWithDbChecks(t *testing.T) {
 	tests, err := parseTestDefinitionFile("./testdata/with-db-checks.yaml")
-	if err != nil {
-		t.Error(err)
-	}
+	testutils.Require(t).NoError(err)
+	testutils.Require(t).Equal(3, len(tests))
+	testutils.Assert(t).Equal("", tests[0].DatabaseChecks[0].Name)
+	testutils.Assert(t).Equal("connection_name", tests[1].DatabaseChecks[0].Name)
 
-	testutils.Assert(t).Equal(2, len(tests))
-	testutils.Assert(t).Equal("", tests[0].GetDatabaseChecks()[0].DbNameString())
-	testutils.Assert(t).Equal("connection_name", tests[1].GetDatabaseChecks()[0].DbNameString())
+	original := tests[2]
+	check := original.DatabaseChecks[0]
+	testutils.Assert(t).Equal("connection_name", check.Name)
+	testutils.Assert(t).Equal("SELECT id FROM users WHERE id=23 AND tenant={{ $tenant }}", check.Query)
+	testutils.Assert(t).Equal([]string{`{"id":23}`}, check.Response)
+
+	vars := variables.New()
+	vars.Set("tenant", "1")
+	first := vars.Apply(original)
+	vars.Set("tenant", "2")
+	second := vars.Apply(original)
+	testutils.Assert(t).Equal("SELECT id FROM users WHERE id=23 AND tenant=1", first.DatabaseChecks[0].Query)
+	testutils.Assert(t).Equal("SELECT id FROM users WHERE id=23 AND tenant=2", second.DatabaseChecks[0].Query)
+	testutils.Assert(t).Equal(check, original.DatabaseChecks[0])
 }
 
 func TestParseTestsWithRequestAndResponseFromFile(t *testing.T) {
@@ -139,13 +152,13 @@ func TestParseTestsWithRequestAndResponseFromFile(t *testing.T) {
 		t.Fatalf("expected one test, got %d", len(tests))
 	}
 	var request, response map[string]any
-	if err := json.Unmarshal([]byte(tests[0].GetRequest()), &request); err != nil {
+	if err := json.Unmarshal([]byte(tests[0].Request), &request); err != nil {
 		t.Fatal(err)
 	}
 	if got := request["order"].([]any)[0].(map[string]any)["amount"]; got != float64(1000.01) {
 		t.Errorf("request amount = %v, want 1000.01", got)
 	}
-	responseBody, ok := tests[0].GetResponse(200)
+	responseBody, ok := tests[0].Responses[200]
 	if !ok {
 		t.Fatal("response for status 200 is missing")
 	}

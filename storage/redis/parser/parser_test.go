@@ -7,7 +7,7 @@ import (
 	"github.com/lamoda/gonkey/v2/internal/testutils"
 )
 
-func TestRedisFixtureParser_Load(t *testing.T) {
+func TestParseFiles(t *testing.T) {
 	type args struct {
 		fixtures []string
 	}

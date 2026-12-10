@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lamoda/gonkey/v2"
 	"github.com/lamoda/gonkey/v2/internal/testutils"
 	"github.com/lamoda/gonkey/v2/mocks"
 )
@@ -71,9 +72,5 @@ func Test_MockVariablesToSet(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	RunWithTesting(t, &RunWithTestingParams{
-		Server:   srv,
-		TestsDir: filepath.Join("testdata", "mock-variables"),
-		Mocks:    m,
-	})
+	gonkey.RunTests(t, srv.URL, filepath.Join("testdata", "mock-variables"), gonkey.WithMocks(m))
 }

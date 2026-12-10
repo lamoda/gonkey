@@ -1,0 +1,16 @@
+- name: resolve references to rows inserted in previous tables
+  method: GET
+  path: /health
+  fixtures: [sql_refs]
+  response:
+    200: '{"status":"ok"}'
+  dbChecks:
+    - dbQuery: SELECT f1, f2 FROM table1
+      dbResponse:
+        - '{"f1":"value1","f2":"value2"}'
+    - dbQuery: SELECT f1, f2 FROM table2
+      dbResponse:
+        - '{"f1":"value2","f2":"value1"}'
+    - dbQuery: SELECT f1, f2 FROM table3
+      dbResponse:
+        - '{"f1":"value1","f2":"value2"}'

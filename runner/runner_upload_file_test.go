@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/lamoda/gonkey/v2"
 	"github.com/lamoda/gonkey/v2/internal/testutils"
 )
 
@@ -15,11 +16,8 @@ func TestUploadFiles(t *testing.T) {
 	srv := testServerUpload(t)
 	defer srv.Close()
 
-	// TODO: refactor RunWithTesting() for testing negative scenario (when tests has expected errors)
-	RunWithTesting(t, &RunWithTestingParams{
-		Server:   srv,
-		TestsDir: filepath.Join("testdata", "upload-files"),
-	})
+	// TODO: refactor gonkey.RunTests() for testing negative scenario (when tests has expected errors)
+	gonkey.RunTests(t, srv.URL, filepath.Join("testdata", "upload-files"))
 }
 
 type response struct {

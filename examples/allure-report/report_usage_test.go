@@ -6,8 +6,8 @@ import (
 	"os"
 	"testing"
 
+	"github.com/lamoda/gonkey/v2"
 	"github.com/lamoda/gonkey/v2/models"
-	"github.com/lamoda/gonkey/v2/runner"
 )
 
 // Example of using gonkey as a library with Allure 2 reports
@@ -28,12 +28,12 @@ func TestAPIWithAllure2(t *testing.T) {
 	os.Setenv("GONKEY_ALLURE_DIR", "./allure-results")
 	os.Setenv("GONKEY_ALLURE_FORMAT", "v2")
 
-	runner.RunWithTesting(t, &runner.RunWithTestingParams{
-		Server:          srv,
-		TestsDir:        "./simple_api_test.yaml",
-		AllurePackage:   "api",
-		AllureTestClass: "UsersHandler",
-	})
+	gonkey.RunTests(t, srv.URL, "./simple_api_test.yaml",
+		gonkey.WithAllureLabels(
+			models.AllureLabel{Name: "package", Value: "api"},
+			models.AllureLabel{Name: "testClass", Value: "UsersHandler"},
+		),
+	)
 }
 
 func TestAPIWithAllure1Legacy(t *testing.T) {
@@ -52,10 +52,7 @@ func TestAPIWithAllure1Legacy(t *testing.T) {
 	os.Setenv("GONKEY_ALLURE_DIR", "./allure-results-v1")
 	os.Setenv("GONKEY_ALLURE_FORMAT", "v1")
 
-	runner.RunWithTesting(t, &runner.RunWithTestingParams{
-		Server:   srv,
-		TestsDir: "./simple_api_test.yaml",
-	})
+	gonkey.RunTests(t, srv.URL, "./simple_api_test.yaml")
 }
 
 func TestAPIWithAllure2Default(t *testing.T) {
@@ -74,10 +71,7 @@ func TestAPIWithAllure2Default(t *testing.T) {
 	os.Setenv("GONKEY_ALLURE_DIR", "./allure-results-default")
 	os.Unsetenv("GONKEY_ALLURE_FORMAT")
 
-	runner.RunWithTesting(t, &runner.RunWithTestingParams{
-		Server:   srv,
-		TestsDir: "./simple_api_test.yaml",
-	})
+	gonkey.RunTests(t, srv.URL, "./simple_api_test.yaml")
 }
 
 func TestAPIWithoutAllure(t *testing.T) {
@@ -96,10 +90,7 @@ func TestAPIWithoutAllure(t *testing.T) {
 	os.Unsetenv("GONKEY_ALLURE_DIR")
 	os.Unsetenv("GONKEY_ALLURE_FORMAT")
 
-	runner.RunWithTesting(t, &runner.RunWithTestingParams{
-		Server:   srv,
-		TestsDir: "./simple_api_test.yaml",
-	})
+	gonkey.RunTests(t, srv.URL, "./simple_api_test.yaml")
 }
 
 func TestAPIWithAllure2_TestITLabels(t *testing.T) {
@@ -118,12 +109,12 @@ func TestAPIWithAllure2_TestITLabels(t *testing.T) {
 	os.Setenv("GONKEY_ALLURE_DIR", "./allure-results-without-labels")
 	os.Setenv("GONKEY_ALLURE_FORMAT", "v2")
 
-	runner.RunWithTesting(t, &runner.RunWithTestingParams{
-		Server:          srv,
-		TestsDir:        "without_labels_test.yaml",
-		AllurePackage:   "api",
-		AllureTestClass: "UsersHandler",
-	})
+	gonkey.RunTests(t, srv.URL, "without_labels_test.yaml",
+		gonkey.WithAllureLabels(
+			models.AllureLabel{Name: "package", Value: "api"},
+			models.AllureLabel{Name: "testClass", Value: "UsersHandler"},
+		),
+	)
 }
 
 func TestAPIWithAllure2_CustomDefaultLabels(t *testing.T) {
@@ -142,14 +133,12 @@ func TestAPIWithAllure2_CustomDefaultLabels(t *testing.T) {
 	os.Setenv("GONKEY_ALLURE_DIR", "./allure-results-custom-labels")
 	os.Setenv("GONKEY_ALLURE_FORMAT", "v2")
 
-	runner.RunWithTesting(t, &runner.RunWithTestingParams{
-		Server:          srv,
-		TestsDir:        "without_labels_test.yaml",
-		AllurePackage:   "api",
-		AllureTestClass: "UsersHandler",
-		AllureDefaultLabels: []models.AllureLabel{
-			{Name: "layer", Value: "Integration"},
-			{Name: "package", Value: "cron"},
-		},
-	})
+	gonkey.RunTests(t, srv.URL, "without_labels_test.yaml",
+		gonkey.WithAllureLabels(
+			models.AllureLabel{Name: "layer", Value: "Integration"},
+			models.AllureLabel{Name: "package", Value: "cron"},
+			models.AllureLabel{Name: "package", Value: "api"},
+			models.AllureLabel{Name: "testClass", Value: "UsersHandler"},
+		),
+	)
 }

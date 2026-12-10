@@ -2,27 +2,22 @@ package runner
 
 import (
 	"database/sql"
-	"errors"
 	"net/http/httptest"
-	"net/url"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/lamoda/gonkey/v2/checker"
-	"github.com/lamoda/gonkey/v2/checker/response_body"
 	"github.com/lamoda/gonkey/v2/checker/response_db"
-	"github.com/lamoda/gonkey/v2/checker/response_header"
 	"github.com/lamoda/gonkey/v2/fixtures"
+	"github.com/lamoda/gonkey/v2/internal/testrunner"
 	"github.com/lamoda/gonkey/v2/mocks"
 	"github.com/lamoda/gonkey/v2/models"
 	"github.com/lamoda/gonkey/v2/output"
-	"github.com/lamoda/gonkey/v2/output/allure_report"
-	testingOutput "github.com/lamoda/gonkey/v2/output/testing"
-	"github.com/lamoda/gonkey/v2/testloader/yaml_file"
-	"github.com/lamoda/gonkey/v2/variables"
 )
 
+// RunWithTestingParams configures RunWithTesting.
+//
+// Deprecated: Use gonkey.RunTests with options.
 type RunWithTestingParams struct {
 	Server      *httptest.Server
 	TestsDir    string
@@ -46,108 +41,38 @@ type RunWithTestingParams struct {
 	AllureDefaultLabels []models.AllureLabel
 }
 
-func registerMocksEnvironment(m *mocks.Mocks) {
-	names := m.GetNames()
-	for _, n := range names {
-		varName := "GONKEY_MOCK_" + strings.ToUpper(n)
-		os.Setenv(varName, m.Service(n).ServerAddr())
-	}
-}
-
-// RunWithTesting is a helper function the wraps the common Run and provides simple way
-// to configure Gonkey by filling the params structure.
+// RunWithTesting runs YAML scenarios against a test server.
+//
+// Deprecated: Use gonkey.RunTests.
 func RunWithTesting(t *testing.T, params *RunWithTestingParams) {
-	var mocksLoader *mocks.Loader
-	if params.Mocks != nil {
-		mocksLoader = mocks.NewLoader(params.Mocks)
-		registerMocksEnvironment(params.Mocks)
-	}
-
-	debug := os.Getenv("GONKEY_DEBUG") != ""
-
+	t.Helper()
 	var fixturesLoader fixtures.Loader
 	if params.DB != nil || params.FixtureLoader != nil {
 		fixturesLoader = fixtures.NewLoader(&fixtures.Config{
 			Location:      params.FixturesDir,
 			DB:            params.DB,
-			Debug:         debug,
+			Debug:         os.Getenv("GONKEY_DEBUG") != "",
 			DbType:        params.DbType,
 			FixtureLoader: params.FixtureLoader,
 		})
 	}
 
-	var proxyURL *url.URL
-	if os.Getenv("HTTP_PROXY") != "" {
-		httpURL, err := url.Parse(os.Getenv("HTTP_PROXY"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		proxyURL = httpURL
+	var dbChecker checker.CheckerInterface
+	if params.DB != nil {
+		dbChecker = response_db.NewCheckerWithDBType(params.DB, params.DbType)
 	}
-
-	runner := initRunner(t, params, mocksLoader, fixturesLoader, proxyURL)
-
-	if params.OutputFunc != nil {
-		runner.AddOutput(params.OutputFunc)
-	} else {
-		runner.AddOutput(testingOutput.NewOutput())
-	}
-
-	if allureDir := os.Getenv("GONKEY_ALLURE_DIR"); allureDir != "" {
-		allureFormat := os.Getenv("GONKEY_ALLURE_FORMAT")
-		if allureFormat == "" {
-			allureFormat = "v2"
-		}
-
-		switch allureFormat {
-		case "v1", "xml":
-			allureOutput := allure_report.NewOutput("Gonkey", allureDir)
-			defer allureOutput.Finalize()
-			runner.AddOutput(allureOutput)
-		case "v2", "json":
-			allureOutput := allure_report.NewAllure2Output(allureDir).
-				WithDefaultAllureLabels(buildAllureDefaultLabels(params))
-			defer allureOutput.Finalize()
-			runner.AddOutput(allureOutput)
-		default:
-			t.Fatalf("unknown GONKEY_ALLURE_FORMAT: %s (supported: v1, v2, xml, json)", allureFormat)
-		}
-	}
-
-	addCheckers(runner, params)
-
-	err := runner.Run()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
-
-func initRunner(
-	t *testing.T,
-	params *RunWithTestingParams,
-	mocksLoader *mocks.Loader,
-	fixturesLoader fixtures.Loader,
-	proxyURL *url.URL,
-) *Runner {
-	yamlLoader := yaml_file.NewLoader(params.TestsDir)
-	yamlLoader.SetFileFilter(os.Getenv("GONKEY_FILE_FILTER"))
-
-	handler := testingHandler{t: t, noSubtests: params.NoSubtests}
-	runner := New(
-		&Config{
-			Host:              params.Server.URL,
-			Mocks:             params.Mocks,
-			MocksLoader:       mocksLoader,
-			FixturesLoader:    fixturesLoader,
-			Variables:         variables.New(),
-			VariableFunctions: params.VariableFunctions,
-			HTTPProxyURL:      proxyURL,
-		},
-		yamlLoader,
-		handler.HandleTest,
-	)
-
-	return runner
+	testrunner.RunWithTesting(t, Config{
+		Host:              params.Server.URL,
+		Mocks:             params.Mocks,
+		FixturesLoader:    fixturesLoader,
+		VariableFunctions: params.VariableFunctions,
+	}, testrunner.TestingOptions{
+		TestsDir:     params.TestsDir,
+		NoSubtests:   params.NoSubtests,
+		Output:       params.OutputFunc,
+		Checkers:     params.Checkers,
+		AllureLabels: buildAllureDefaultLabels(params),
+	}, dbChecker)
 }
 
 func buildAllureDefaultLabels(params *RunWithTestingParams) []models.AllureLabel {
@@ -156,74 +81,14 @@ func buildAllureDefaultLabels(params *RunWithTestingParams) []models.AllureLabel
 		if label.Name == "" || label.Value == "" {
 			continue
 		}
-		labels = upsertAllureLabel(labels, label.Name, label.Value)
+		labels = testrunner.UpsertAllureLabel(labels, label.Name, label.Value)
 	}
 	if params.AllurePackage != "" {
-		labels = upsertAllureLabel(labels, "package", params.AllurePackage)
+		labels = testrunner.UpsertAllureLabel(labels, "package", params.AllurePackage)
 	}
 	if params.AllureTestClass != "" {
-		labels = upsertAllureLabel(labels, "testClass", params.AllureTestClass)
+		labels = testrunner.UpsertAllureLabel(labels, "testClass", params.AllureTestClass)
 	}
 
 	return labels
-}
-
-func upsertAllureLabel(labels []models.AllureLabel, name, value string) []models.AllureLabel {
-	for i := range labels {
-		if labels[i].Name == name {
-			labels[i].Value = value
-
-			return labels
-		}
-	}
-
-	return append(labels, models.AllureLabel{Name: name, Value: value})
-}
-
-func addCheckers(runner *Runner, params *RunWithTestingParams) {
-	runner.AddCheckers(response_body.NewChecker())
-	runner.AddCheckers(response_header.NewChecker())
-
-	if params.DB != nil {
-		runner.AddCheckers(response_db.NewCheckerWithDBType(params.DB, params.DbType))
-	}
-
-	runner.AddCheckers(params.Checkers...)
-}
-
-type testingHandler struct {
-	t          *testing.T
-	noSubtests bool
-}
-
-func (h testingHandler) HandleTest(test models.TestInterface, executeTest testExecutor) error {
-	var returnErr error
-	runCase := func(t *testing.T) {
-		result, err := executeTest(test)
-		if err != nil {
-			if errors.Is(err, errTestSkipped) || errors.Is(err, errTestBroken) {
-				t.Skip()
-
-				return
-			}
-			returnErr = err
-			t.Fatal(err)
-
-			return
-		}
-
-		if !result.Passed() {
-			t.Fail()
-		}
-	}
-
-	if h.noSubtests {
-		runCase(h.t)
-
-		return returnErr
-	}
-
-	h.t.Run(test.GetName(), runCase)
-
-	return returnErr
 }

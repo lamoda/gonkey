@@ -1,6 +1,9 @@
 package models
 
-import "errors"
+import (
+	"errors"
+	"net/http"
+)
 
 type DatabaseResult struct {
 	Query    string
@@ -9,8 +12,11 @@ type DatabaseResult struct {
 
 // Result of test execution.
 type Result struct {
-	Path                string // TODO: remove
-	Query               string // TODO: remove
+	Path                string
+	Query               string
+	RequestMethod       string
+	RequestHeaders      http.Header
+	RequestCookies      []*http.Cookie
 	RequestBody         string
 	ResponseStatusCode  int
 	ResponseStatus      string
@@ -18,7 +24,7 @@ type Result struct {
 	ResponseBody        string
 	ResponseHeaders     map[string][]string
 	Errors              []error
-	Test                TestInterface
+	Test                *Test
 	DatabaseResult      []DatabaseResult
 }
 
@@ -41,7 +47,7 @@ func notRunnedStatus(status string) bool {
 }
 
 func (r *Result) AllureStatus() (string, error) {
-	testStatus := r.Test.GetStatus()
+	testStatus := r.Test.Status
 	if testStatus != "" && allureStatus(testStatus) && notRunnedStatus(testStatus) {
 		return testStatus, nil
 	}
