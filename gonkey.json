@@ -107,6 +107,24 @@
           "not": { "required": ["fixedDelay", "delayDistribution"] },
           "additionalProperties": false
         },
+        "retry": {
+          "type": "object",
+          "description": "Retry the request and checks after a failed check",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "description": "Maximum number of additional attempts"
+            },
+            "frequency": {
+              "type": "string",
+              "default": "0s",
+              "description": "Wait after a failed attempt as a Go duration, e.g. 500ms or 2s"
+            }
+          },
+          "additionalProperties": false
+        },
         "beforeScript": {
           "type":"object",
           "description": "script, that executes after mocks setup and before the HTTP-request is sent",
