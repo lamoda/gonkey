@@ -37,7 +37,7 @@ jobs:
       run: cd cmd/gonkey && go build -v .
 
     - name: Test
-      run: go test -v ./... ./storage/aerospike/... ./storage/redis/... ./storage/valkey/...
+      run: go test -v ./... ./storage/aerospike/... ./storage/clickhouse/... ./storage/redis/... ./storage/valkey/...
 
   integration:
     name: Storage integration tests

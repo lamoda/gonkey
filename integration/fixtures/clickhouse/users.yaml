@@ -1,0 +1,8 @@
+inherits: [base]
+tables:
+  gonkey_test.clickhouse_users:
+    - id: 2
+      name: Grace
+      tags: []
+      note: null
+  clickhouse_empty: []

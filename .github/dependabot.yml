@@ -8,6 +8,7 @@ updates:
       - /cmd/gonkey
       - /integration
       - /storage/aerospike
+      - /storage/clickhouse
       - /storage/mongo
       - /storage/pgx
       - /storage/redis

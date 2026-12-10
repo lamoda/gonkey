@@ -1,0 +1,16 @@
+- name: load ClickHouse fixtures and check typed rows
+  method: GET
+  path: /health
+  fixtures:
+    - users
+    - base.yaml
+  response:
+    200: '{"status":"ok"}'
+  dbQuery: SELECT id, name, tags, note FROM clickhouse_users ORDER BY id;
+  dbResponse:
+    - '{"id":1,"name":"user-1","tags":["math","computing"],"note":"Ada''s notes; backslash: \\"}'
+    - '{"id":2,"name":"Grace","tags":[],"note":null}'
+  dbChecks:
+    - dbName: clickhouse
+      dbQuery: SELECT id FROM clickhouse_empty
+      dbResponse: []

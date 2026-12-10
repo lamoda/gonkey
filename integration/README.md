@@ -6,7 +6,7 @@ Run from the repository root with Go and Docker Compose installed.
 make test-integration
 ```
 
-The target starts six services in an isolated Compose project, waits for their
+The target starts seven services in an isolated Compose project, waits for their
 health checks, and runs the Go tests. It publishes random ports on loopback
 and removes the containers, network, and volumes on exit. GitHub Actions runs
 the same target in a separate Linux job. Run `make test` for the regular suite
@@ -17,13 +17,14 @@ without Docker.
 | PostgreSQL via `database/sql` | SQL fixtures and `dbQuery` |
 | PostgreSQL via `pgx` | SQL fixtures with row references, `dbQuery`, and `dbChecks` |
 | MySQL | SQL fixtures, typed row checks, and named `dbChecks` |
+| ClickHouse | YAML fixtures and typed checks over the native and HTTP protocols |
 | MongoDB | Document fixtures, HTTP readback, and `dbChecks` |
 | Aerospike | Record fixtures and `dbChecks` |
 | Redis | Strings, sets, hashes, lists, sorted sets, TTL, and logical database isolation |
 | Valkey | The same fixture coverage and HTTP readback |
 
 [`TestAllStorageFixtures`](all_storages_test.go) uses `fixturesWithDb` in one
-scenario to load all six services, including PostgreSQL through both
+scenario to load six services, including PostgreSQL through both
 `database/sql` and pgx. A single HTTP response verifies the data read back from
 each connection. The HTTP checker scenarios also cover headers and OpenAPI 2.
 
@@ -41,6 +42,18 @@ from the repository root. The fixture loader clears the test tables.
 ```sh
 cd integration
 GOWORK=off go test -count=1 -v -run '^TestPGXDatabaseChecker$' .
+```
+
+## ClickHouse
+
+[`TestClickHouseFixturesAndChecker`](clickhouse_test.go) checks fixture inheritance,
+table resets, omitted fields with defaults, and typed query results. To run it
+against an existing disposable ClickHouse database named `gonkey_test`, set
+`GONKEY_TEST_CLICKHOUSE_DSN` and optionally `GONKEY_TEST_CLICKHOUSE_HTTP_DSN`.
+
+```sh
+cd integration
+GOWORK=off go test -count=1 -v -run '^TestClickHouseFixturesAndChecker$' .
 ```
 
 ## Redis and Valkey

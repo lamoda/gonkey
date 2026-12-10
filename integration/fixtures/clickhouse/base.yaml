@@ -1,0 +1,5 @@
+tables:
+  gonkey_test.clickhouse_users:
+    - id: 1
+      tags: [math, computing]
+      note: "Ada's notes; backslash: \\"
