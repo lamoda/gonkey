@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"flag"
@@ -10,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/ClickHouse/clickhouse-go/v2"
 	"github.com/aerospike/aerospike-client-go/v5"
 	"github.com/joho/godotenv"
 	_ "github.com/lib/pq"
@@ -23,6 +25,7 @@ import (
 	"github.com/lamoda/gonkey/v2/output/console_colored"
 	"github.com/lamoda/gonkey/v2/runner"
 	aerospikeAdapter "github.com/lamoda/gonkey/v2/storage/aerospike"
+	clickhouseStorage "github.com/lamoda/gonkey/v2/storage/clickhouse"
 	redisLoader "github.com/lamoda/gonkey/v2/storage/redis"
 	valkeyLoader "github.com/lamoda/gonkey/v2/storage/valkey"
 	"github.com/lamoda/gonkey/v2/testloader/yaml_file"
@@ -46,18 +49,22 @@ type config struct {
 }
 
 type storages struct {
-	db        *sql.DB
-	aerospike *aerospikeAdapter.Client
+	db         *sql.DB
+	aerospike  *aerospikeAdapter.Client
+	clickhouse clickhouse.Conn
 }
+
+const clickhouseType = "clickhouse"
 
 func main() {
 	cfg := getConfig()
 	validateConfig(&cfg)
 
 	storages := initStorages(cfg)
+	ctx := context.Background()
 
 	testHandler := runner.NewConsoleHandler()
-	fixturesLoader := initLoaders(storages, cfg)
+	fixturesLoader := initLoaders(ctx, storages, cfg)
 
 	proxyURL, err := proxyURLFromEnv()
 	if err != nil {
@@ -69,7 +76,7 @@ func main() {
 	consoleOutput := console_colored.NewOutput(cfg.Verbose)
 	testsRunner.AddOutput(consoleOutput)
 
-	addCheckers(testsRunner, storages.db)
+	addCheckers(ctx, testsRunner, storages)
 
 	// Setup Allure reporting based on format
 	var allureOutputV1 *allure_report.AllureReportOutput
@@ -91,6 +98,9 @@ func main() {
 	}
 
 	err = testsRunner.Run()
+	if storages.clickhouse != nil {
+		_ = storages.clickhouse.Close()
+	}
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -111,22 +121,34 @@ func main() {
 }
 
 func initStorages(cfg config) storages {
-	db := initDB(cfg)
-	aerospikeClient := initAerospike(cfg)
+	if cfg.DbType == clickhouseType {
+		options, err := clickhouse.ParseDSN(cfg.DbDsn)
+		if err != nil {
+			log.Fatal("Invalid ClickHouse DSN: ", err)
+		}
+		db, err := clickhouse.Open(options)
+		if err != nil {
+			log.Fatal("Could not open ClickHouse: ", err)
+		}
+
+		return storages{clickhouse: db}
+	}
 
 	return storages{
-		db:        db,
-		aerospike: aerospikeClient,
+		db:        initDB(cfg),
+		aerospike: initAerospike(cfg),
 	}
 }
 
-func initLoaders(storages storages, cfg config) fixtures.Loader {
+func initLoaders(ctx context.Context, storages storages, cfg config) fixtures.Loader {
 	if cfg.FixturesLocation == "" {
 		return nil
 	}
 
 	var fixturesLoader fixtures.Loader
 	switch {
+	case storages.clickhouse != nil:
+		fixturesLoader = clickhouseStorage.NewLoader(ctx, storages.clickhouse, cfg.FixturesLocation, cfg.Debug)
 	case storages.aerospike != nil:
 		fixturesLoader = aerospikeAdapter.NewLoader(
 			storages.aerospike,
@@ -185,10 +207,13 @@ func validateConfig(cfg *config) {
 	}
 }
 
-func addCheckers(r *runner.Runner, db *sql.DB) {
+func addCheckers(ctx context.Context, r *runner.Runner, storages storages) {
 	r.AddCheckers(response_body.NewChecker())
-	if db != nil {
-		r.AddCheckers(response_db.NewChecker(db))
+	if storages.clickhouse != nil {
+		r.AddCheckers(clickhouseStorage.NewChecker(ctx, storages.clickhouse))
+	}
+	if storages.db != nil {
+		r.AddCheckers(response_db.NewChecker(storages.db))
 	}
 }
 
@@ -262,7 +287,7 @@ func getConfig() config {
 		&cfg.DbType,
 		"db-type",
 		fixtures.PostgresParam,
-		"Type of database (options: postgres, mysql, aerospike, redis, valkey)",
+		"Type of database (options: postgres, mysql, clickhouse, aerospike, redis, valkey)",
 	)
 
 	flag.Parse()

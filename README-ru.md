@@ -6,7 +6,7 @@ Gonkey протестирует ваши сервисы, используя их
 
 - работает с REST/JSON API
 - проверка API сервиса на соответствие OpenAPI-спеке
-- заполнение БД сервиса данными из фикстур (PostgreSQL, MySQL, Aerospike, Redis, Valkey; MongoDB доступна как дополнительный загрузчик при использовании библиотеки)
+- заполнение БД сервиса данными из фикстур (PostgreSQL, MySQL, ClickHouse, Aerospike, Redis, Valkey; MongoDB доступна как дополнительный загрузчик при использовании библиотеки)
 - моки для имитации внешних сервисов
 - можно подключить к проекту как библиотеку и запускать вместе с юнит-тестами
 - запись результата тестов в виде отчета [Allure](http://allure.qatools.ru/) с поддержкой интеграции с TMS (TestIT, Allure TestOps)
@@ -43,6 +43,7 @@ Gonkey протестирует ваши сервисы, используя их
     - [Связывание записей](#связывание-записей)
     - [Выражения](#выражения)
     - [PostgreSQL через pgx](#postgresql-через-pgx)
+    - [ClickHouse](#clickhouse)
     - [Aerospike](#aerospike)
     - [Redis](#redis)
     - [MongoDB](#mongodb)
@@ -100,8 +101,8 @@ CLI находится в отдельном Go-модуле. Установит
 - `-spec <...>` путь к файлу или URL со swagger-спецификацией сервиса
 - `-host <...>` хост:порт сервиса
 - `-tests <...>` файл или директория с тестами
-- `-db-type <...>` - тип базы данных. Поддерживаются PostgreSQL, MySQL, Aerospike, Redis и Valkey.
-- `-db_dsn <...>` dsn для вашей тестовой SQL базы данных (бд будет очищена перед наполнением!), поддерживается только PostgreSQL
+- `-db-type <...>` - тип базы данных. Поддерживаются PostgreSQL, MySQL, ClickHouse, Aerospike, Redis и Valkey.
+- `-db_dsn <...>` dsn для вашей тестовой SQL базы данных (бд будет очищена перед наполнением!), поддерживаются PostgreSQL и ClickHouse
 - `-aerospike_host <...>` при использовании Aerospike - URL для подключения к нему в формате `host:port/namespace`
 - `-valkey_url <...>` при использовании Valkey, например `valkey://localhost:6379`.
 - `-redis_url <...>` при использовании Redis - адрес для подключения к Redis, например `redis://user:password@localhost:6789/1?dial_timeout=1&db=1&read_timeout=6s&max_retries=2`
@@ -988,6 +989,32 @@ gonkey.RunTests(t, server.URL, "./cases",
 ```
 
 Используйте обычные PostgreSQL-фикстуры и SQL-проверки (`dbQuery`, `dbResponse` и `dbChecks`). По умолчанию перед вставкой загрузчик очищает таблицы из фикстур командой `TRUNCATE ... CASCADE`. Запускайте сценарии на тестовой БД. См. [интеграционный тест с pgx](integration#postgresql-with-pgx).
+
+### ClickHouse
+
+В CLI укажите `-db-type clickhouse -db_dsn 'clickhouse://user:password@localhost:9000/test'`.
+В библиотеке подключите модуль `github.com/lamoda/gonkey/v2/storage/clickhouse` и передайте
+подключение из `clickhouse.Open` в загрузчик и checker. Поддерживаются native и HTTP.
+[Официальный драйвер clickhouse-go/v2](https://github.com/ClickHouse/clickhouse-go).
+
+```go
+gonkey.RunTests(t, server.URL, "cases",
+    gonkey.WithStorage("clickhouse", gonkey.Storage{
+        Fixtures: clickhouseStorage.NewLoader(t.Context(), conn, "fixtures", false),
+        Checker:  clickhouseStorage.NewChecker(t.Context(), conn),
+    }),
+    gonkey.WithDefaultStorage("clickhouse"),
+)
+```
+
+Импортируйте модуль под именем `clickhouseStorage`. YAML-фикстуры содержат `tables` и
+опциональный список `inherits`. Имя таблицы может включать имя базы (`test.events`).
+Перед вставкой загрузчик очищает перечисленные таблицы. Используйте тестовую БД.
+Пустой список строк очищает таблицу, а пропущенные поля получают значения по умолчанию.
+
+Для проверки используйте `dbQuery` и `dbResponse` или список `dbChecks`. Каждая строка
+результата представлена JSON-объектом с именами колонок или их псевдонимами в ключах.
+Если важен порядок строк, задайте `ORDER BY`. См. [интеграционный сценарий](integration/cases/clickhouse/users.yaml).
 
 ### Aerospike
 

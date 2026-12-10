@@ -8,7 +8,7 @@ Capabilities:
 
 - works with REST/JSON API
 - tests service API for compliance with OpenAPI-specs
-- seeds the DB with fixtures data (supports PostgreSQL, MySQL, Aerospike, Redis, Valkey, and optional MongoDB loading when used as a library)
+- seeds the DB with fixtures data (supports PostgreSQL, MySQL, ClickHouse, Aerospike, Redis, Valkey, and optional MongoDB loading when used as a library)
 - provides mocks for external services
 - can be used as a library and ran together with unit-tests
 - stores the results as an [Allure](http://allure.qatools.ru/) report with TMS integration support (TestIT, Allure TestOps)
@@ -45,6 +45,7 @@ To test changes against real storage services, run [`make test-integration`](int
     - [Record linking](#record-linking)
     - [Expressions](#expressions)
     - [PostgreSQL with pgx](#postgresql-with-pgx)
+    - [ClickHouse](#clickhouse)
     - [Aerospike](#aerospike)
     - [Redis](#redis)
     - [MongoDB](#mongodb)
@@ -102,11 +103,11 @@ The CLI is a separate module. Install it with `go install github.com/lamoda/gonk
 - `-spec <...>` path to a file or URL with the swagger-specs for the service
 - `-host <...>` service host:port
 - `-tests <...>` test file or directory
-- `-db-type <...>` - database type. PostgreSQL, MySQL, Aerospike, Redis, and Valkey are supported.
+- `-db-type <...>` - database type. PostgreSQL, MySQL, ClickHouse, Aerospike, Redis, and Valkey are supported.
 - `-aerospike_host <...>` when using Aerospike - connection URL in a form of `host:port/namespace`
 - `-valkey_url <...>` when using Valkey, for example `valkey://localhost:6379`.
 - `-redis_url <...>` when using Redis - connection address, for example `redis://user:password@localhost:6789/1?dial_timeout=1&db=1&read_timeout=6s&max_retries=2`
-- `-db_dsn <...>` DSN for the test DB (the DB will be cleared before seeding!), supports only PostgreSQL
+- `-db_dsn <...>` DSN for the test DB (the DB will be cleared before seeding!), supports PostgreSQL and ClickHouse
 - `-fixtures <...>` fixtures directory
 - `-allure` generate an Allure-report
 - `-allure-format <...>` Allure report format: `v2`/`json` (modern JSON, default) or `v1`/`xml` (legacy XML)
@@ -992,6 +993,31 @@ gonkey.RunTests(t, server.URL, "./cases",
 ```
 
 Use the same PostgreSQL fixture files and SQL checks (`dbQuery`, `dbResponse`, and `dbChecks`). By default the loader clears fixture tables with `TRUNCATE ... CASCADE` before inserting data, so use a test database. See the [pgx integration test](integration#postgresql-with-pgx).
+
+### ClickHouse
+
+In the CLI, use `-db-type clickhouse -db_dsn 'clickhouse://user:password@localhost:9000/test'`.
+The optional `github.com/lamoda/gonkey/v2/storage/clickhouse` module works with a connection from
+[clickhouse-go/v2](https://github.com/ClickHouse/clickhouse-go) over the native or HTTP protocol.
+
+```go
+gonkey.RunTests(t, server.URL, "cases",
+    gonkey.WithStorage("clickhouse", gonkey.Storage{
+        Fixtures: clickhouseStorage.NewLoader(t.Context(), conn, "fixtures", false),
+        Checker:  clickhouseStorage.NewChecker(t.Context(), conn),
+    }),
+    gonkey.WithDefaultStorage("clickhouse"),
+)
+```
+
+Import the module as `clickhouseStorage` and pass the connection returned by `clickhouse.Open`.
+YAML fixtures use `tables` and optional `inherits`. Table names can include the database
+(`test.events`). The loader truncates listed tables before inserting rows, so use a test
+database. An empty row list clears the table and omitted fields use ClickHouse defaults.
+
+Use `dbQuery` with `dbResponse`, or list checks under `dbChecks`. Each result row is a
+JSON object whose keys are the selected column names or aliases. Use `ORDER BY` when
+the expected response depends on row order. See the [integration scenario](integration/cases/clickhouse/users.yaml).
 
 ### Aerospike
 
