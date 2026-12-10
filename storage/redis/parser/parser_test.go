@@ -1,4 +1,4 @@
-package keyvaluefixture
+package parser
 
 import (
 	"testing"
@@ -695,7 +695,7 @@ func TestParseFiles(t *testing.T) {
 		},
 	}
 
-	p := New([]string{"testdata"})
+	p := New([]string{"../testdata"})
 
 	// test parsing example file from README
 	_, err := p.ParseFiles(NewContext(), []string{"redis_example"})

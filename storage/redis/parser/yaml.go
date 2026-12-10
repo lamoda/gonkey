@@ -1,4 +1,4 @@
-package keyvaluefixture
+package parser
 
 import (
 	"errors"
