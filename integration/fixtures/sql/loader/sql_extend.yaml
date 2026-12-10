@@ -14,7 +14,7 @@ tables:
     - $name: ref2
       $extend: ref1
       f1: value1 overwritten
-      f3: $eval("1" || "2" || 3 + 5)
+      f3: $eval(3 + 5 * 2)
 
   table3:
     - $extend: ref2
