@@ -18,7 +18,7 @@ require (
 	github.com/lib/pq v1.12.3
 	github.com/redis/go-redis/v9 v9.24.1
 	github.com/valkey-io/valkey-go v1.0.80
-	go.mongodb.org/mongo-driver/v2 v2.10.2
+	go.mongodb.org/mongo-driver/v2 v2.11.0
 )
 
 require (
