@@ -3,21 +3,24 @@ package kafka
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
 
-	"github.com/lamoda/gonkey/v2/models"
 	"github.com/twmb/franz-go/pkg/kerr"
 	"github.com/twmb/franz-go/pkg/kgo"
 	"github.com/twmb/franz-go/pkg/kmsg"
 	"go.yaml.in/yaml/v4"
+
+	"github.com/lamoda/gonkey/v2/models"
 )
 
 func kafkaContext(timeout time.Duration) (context.Context, context.CancelFunc) {
 	if timeout == 0 {
 		timeout = 10 * time.Second
 	}
+
 	return context.WithTimeout(context.Background(), timeout)
 }
 
@@ -47,6 +50,7 @@ func decodeOptions(options map[string]any) (scenario, error) {
 		return s, err
 	}
 	err = yaml.Load(data, &s, yaml.WithKnownFields())
+
 	return s, err
 }
 
@@ -56,19 +60,19 @@ func (a *Adapter) Prepare(options map[string]any) (models.StorageAttempt, error)
 		return nil, err
 	}
 	if len(scenario.Expect)+len(scenario.Publish) == 0 {
-		return nil, fmt.Errorf("Kafka options require publish or expect")
+		return nil, errors.New("Kafka options require publish or expect")
 	}
 
 	if len(a.brokers) == 0 {
-		return nil, fmt.Errorf("bootstrap brokers are required")
+		return nil, errors.New("bootstrap brokers are required")
 	}
 	if scenario.Timeout < 0 {
-		return nil, fmt.Errorf("timeout must be positive")
+		return nil, errors.New("timeout must be positive")
 	}
 	for _, records := range [][]record{scenario.Expect, scenario.Publish} {
 		for _, record := range records {
 			if record.Topic == "" {
-				return nil, fmt.Errorf("topic is required")
+				return nil, errors.New("topic is required")
 			}
 		}
 	}
@@ -92,6 +96,7 @@ func (a *Adapter) Prepare(options map[string]any) (models.StorageAttempt, error)
 			return nil, fmt.Errorf("publish to %q: %w", msg.Topic, err)
 		}
 	}
+
 	return attempt{client}, nil
 }
 
@@ -142,6 +147,7 @@ func watchKafkaTopics(ctx context.Context, client *kgo.Client, records []record)
 		}
 	}
 	client.AddConsumePartitions(offsets)
+
 	return nil
 }
 
@@ -179,5 +185,6 @@ func (a attempt) Expect(options map[string]any) error {
 			}
 		})
 	}
+
 	return nil
 }

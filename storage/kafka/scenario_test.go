@@ -9,10 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lamoda/gonkey/v2"
-	"github.com/lamoda/gonkey/v2/storage/kafka"
 	"github.com/twmb/franz-go/pkg/kfake"
 	"github.com/twmb/franz-go/pkg/kgo"
+
+	"github.com/lamoda/gonkey/v2"
+	"github.com/lamoda/gonkey/v2/storage/kafka"
 )
 
 func TestKafkaScenario(t *testing.T) {
@@ -28,17 +29,17 @@ func TestKafkaScenario(t *testing.T) {
 		defer cancel()
 		batch := service.PollRecords(ctx, 1)
 		if len(batch.Errors()) > 0 || len(batch.Records()) != 1 {
-			http.Error(w, "missing input", 500)
+			http.Error(w, "missing input", http.StatusInternalServerError)
 			return
 		}
 		input := batch.Records()[0]
 		if string(input.Key) != "order-42" {
-			http.Error(w, "unexpected order key", 500)
+			http.Error(w, "unexpected order key", http.StatusInternalServerError)
 			return
 		}
 		err := service.ProduceSync(ctx, &kgo.Record{Topic: "output", Key: input.Key, Value: append(input.Value, []byte("-done")...)}).FirstErr()
 		if err != nil {
-			http.Error(w, err.Error(), 500)
+			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)

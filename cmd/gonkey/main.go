@@ -230,6 +230,7 @@ func initRunner(
 	if cfg.KafkaBrokers != "" {
 		adapters = map[string]models.StoragePreparer{"kafka": kafka.New(strings.Split(cfg.KafkaBrokers, ",")...)}
 	}
+
 	return runner.New(
 		&runner.Config{
 			Preparers:      adapters,

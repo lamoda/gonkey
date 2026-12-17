@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -197,6 +198,11 @@ func (r *Runner) executeAttempt(v *models.Test, testVariables map[string]string,
 	}
 
 	attempts := make([]models.StorageAttempt, 0, len(v.PreparedChecks))
+	defer func() {
+		for _, attempt := range slices.Backward(attempts) {
+			attempt.Close()
+		}
+	}()
 	for _, check := range v.PreparedChecks {
 		adapter := r.config.Preparers[check.Name]
 		if adapter == nil {
@@ -206,7 +212,6 @@ func (r *Runner) executeAttempt(v *models.Test, testVariables map[string]string,
 		if err != nil {
 			return nil, fmt.Errorf("prepare storage %q: %w", check.Name, err)
 		}
-		defer attempt.Close()
 		attempts = append(attempts, attempt)
 	}
 
