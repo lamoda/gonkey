@@ -6,6 +6,7 @@ import (
 )
 
 type TestDefinition struct {
+	LegacyKafka              map[string]any            `json:"kafka" yaml:"kafka"`
 	Name                     string                    `json:"name" yaml:"name"`
 	Description              string                    `json:"description" yaml:"description"`
 	Status                   string                    `json:"status" yaml:"status"`
@@ -61,9 +62,10 @@ type CaseData struct {
 }
 
 type DatabaseCheck struct {
-	DbName         string   `json:"dbName" yaml:"dbName"`
-	DbQueryTmpl    string   `json:"dbQuery" yaml:"dbQuery"`
-	DbResponseTmpl []string `json:"dbResponse" yaml:"dbResponse"`
+	Options        map[string]any `json:"options" yaml:"options"`
+	DbName         string         `json:"dbName" yaml:"dbName"`
+	DbQueryTmpl    string         `json:"dbQuery" yaml:"dbQuery"`
+	DbResponseTmpl []string       `json:"dbResponse" yaml:"dbResponse"`
 }
 
 type scriptParams struct {

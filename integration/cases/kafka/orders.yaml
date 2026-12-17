@@ -1,0 +1,17 @@
+- name: Process an order from Kafka
+  method: POST
+  path: /process
+  dbChecks:
+    - dbName: kafka
+      options:
+        timeout: 10s
+        publish:
+          - topic: "{{$GONKEY_KAFKA_INPUT}}"
+            key: order-42
+            value: '{"state":"pending"}'
+        expect:
+          - topic: "{{$GONKEY_KAFKA_OUTPUT}}"
+            key: order-42
+            value: '{"state":"processed"}'
+  response:
+    204: ""

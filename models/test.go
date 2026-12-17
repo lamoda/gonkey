@@ -43,7 +43,24 @@ type Test struct {
 
 	DefaultDatabaseCheck DatabaseCheck // Top-level dbQuery and dbResponse.
 	DatabaseChecks       []DatabaseCheck
+	PreparedChecks       []PreparedStorageCheck
 	Allure               *AllureMetadata
+}
+
+// StoragePreparer opens a check before the HTTP attempt.
+type StoragePreparer interface {
+	Prepare(options map[string]any) (StorageAttempt, error)
+}
+
+// StorageAttempt checks the result with resolved variables and releases per-attempt resources.
+type StorageAttempt interface {
+	Expect(options map[string]any) error
+	Close()
+}
+
+type PreparedStorageCheck struct {
+	Name    string
+	Options map[string]any
 }
 
 // RetryPolicy controls retries after a test check fails.
@@ -69,33 +86,37 @@ func (t *Test) AllDatabaseChecks() []DatabaseCheck {
 
 func (t *Test) Clone() *Test {
 	res := *t
+	res.PreparedChecks = slices.Clone(t.PreparedChecks)
+	for i := range res.PreparedChecks {
+		res.PreparedChecks[i].Options = cloneMap(t.PreparedChecks[i].Options)
+	}
 	res.DatabaseChecks = slices.Clone(t.DatabaseChecks)
-	res.MocksDefinition = cloneMockMap(t.MocksDefinition)
-	res.MockSettingsDefinition = cloneMockMap(t.MockSettingsDefinition)
+	res.MocksDefinition = cloneMap(t.MocksDefinition)
+	res.MockSettingsDefinition = cloneMap(t.MockSettingsDefinition)
 
 	return &res
 }
 
-func cloneMockMap(values map[string]any) map[string]any {
+func cloneMap(values map[string]any) map[string]any {
 	if values == nil {
 		return nil
 	}
 	cloned := make(map[string]any, len(values))
 	for key, value := range values {
-		cloned[key] = cloneMockValue(value)
+		cloned[key] = cloneValue(value)
 	}
 
 	return cloned
 }
 
-func cloneMockValue(value any) any {
+func cloneValue(value any) any {
 	switch value := value.(type) {
 	case map[string]any:
-		return cloneMockMap(value)
+		return cloneMap(value)
 	case []any:
 		cloned := slices.Clone(value)
 		for i, item := range value {
-			cloned[i] = cloneMockValue(item)
+			cloned[i] = cloneValue(item)
 		}
 
 		return cloned

@@ -2364,3 +2364,29 @@ Gonkey отправляет новый HTTP-запрос, запускает `af
 
 В примере выше, схема из файла C:\Users\Leo\gonkey.json будет применяться ко всем файлам
 с расширением .gonkey.yaml
+
+## Kafka
+
+`go get github.com/lamoda/gonkey/v2/storage/kafka`
+
+Укажите брокер через `-kafka-brokers localhost:9092` или `gonkey.WithStorage("kafka", gonkey.Storage{Preparer: kafka.New("localhost:9092")})`. Перед каждой попыткой HTTP-запроса Gonkey запоминает конечные смещения в топиках из `expect` и по порядку публикует записи из `publish`. После ответа он ждёт отдельную новую запись для каждого ожидания. Порядок получения произвольный, значения сравниваются побайтно. Если опустить ключ в ожидании, подойдёт любой ключ. На подготовку и проверку по умолчанию отводится по 10 секунд. Для запуска нужны существующие топики и подключение к брокеру без шифрования и аутентификации.
+
+```yaml
+- name: Process order
+  method: POST
+  path: /orders/42/process
+  dbChecks:
+    - dbName: kafka
+      options:
+        timeout: 5s
+        publish:
+          - topic: orders.input
+            key: "42"
+            value: '{"id":42}'
+        expect:
+          - topic: orders.processed
+            key: "42"
+            value: '{"id":42,"status":"done"}'
+  response:
+    204: ""
+```

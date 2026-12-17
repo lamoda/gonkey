@@ -2361,3 +2361,29 @@ Add file match to apply the JSON on YAML files.
 ```
 
 In the example above the JSON schema stored in C:\Users\Leo\gonkey.json will be applied on all the files that ends with .gonkey.yaml
+
+## Kafka
+
+`go get github.com/lamoda/gonkey/v2/storage/kafka`
+
+Configure bootstrap brokers with `-kafka-brokers localhost:9092` or `gonkey.WithStorage("kafka", gonkey.Storage{Preparer: kafka.New("localhost:9092")})`. Before each HTTP attempt, Gonkey snapshots the end offsets of the expected topics and publishes the input records in order. After the response it waits for one new record per expectation, in any order. Values match byte for byte. Omit the key to accept any key. The timeout defaults to 10s each for setup and verification. Use existing topics and plaintext brokers.
+
+```yaml
+- name: Process order
+  method: POST
+  path: /orders/42/process
+  dbChecks:
+    - dbName: kafka
+      options:
+        timeout: 5s
+        publish:
+          - topic: orders.input
+            key: "42"
+            value: '{"id":42}'
+        expect:
+          - topic: orders.processed
+            key: "42"
+            value: '{"id":42,"status":"done"}'
+  response:
+    204: ""
+```

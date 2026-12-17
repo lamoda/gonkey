@@ -48,6 +48,9 @@ func (vs *Variables) Apply(t *models.Test) *models.Test {
 	if newTest.QueryParams != "" && newTest.QueryParams[0] != '?' {
 		newTest.QueryParams = "?" + newTest.QueryParams
 	}
+	for _, check := range newTest.PreparedChecks {
+		vs.performInterface(check.Options)
+	}
 	newTest.Method = vs.perform(newTest.Method)
 	newTest.RequestURL = vs.perform(newTest.RequestURL)
 	newTest.Request = vs.perform(newTest.Request)

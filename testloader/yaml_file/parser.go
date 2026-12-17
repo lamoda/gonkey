@@ -170,6 +170,19 @@ func makeTestFromDefinition(filePath string, testDefinition TestDefinition) ([]*
 		Allure: testDefinition.Allure,
 	}
 
+	if testDefinition.LegacyKafka != nil {
+		return nil, errors.New("move top-level kafka to dbChecks with dbName and options")
+	}
+	for _, check := range testDefinition.DatabaseChecks {
+		if check.Options == nil {
+			continue
+		}
+		if check.DbQueryTmpl != "" || check.DbResponseTmpl != nil {
+			return nil, fmt.Errorf("dbChecks on %q: options cannot be combined with dbQuery or dbResponse", check.DbName)
+		}
+		normalizeStringAnyMap(check.Options)
+		base.PreparedChecks = append(base.PreparedChecks, models.PreparedStorageCheck{Name: check.DbName, Options: check.Options})
+	}
 	if len(testDefinition.Cases) == 0 {
 		checks, err := compileDatabaseChecks(testDefinition.DatabaseChecks, nil)
 		base.DatabaseChecks = checks
@@ -324,6 +337,9 @@ func compileRetryPolicy(policy retryPolicy) (models.RetryPolicy, error) {
 func compileDatabaseChecks(definitions []DatabaseCheck, testCase *CaseData) ([]models.DatabaseCheck, error) {
 	checks := make([]models.DatabaseCheck, 0, len(definitions))
 	for _, definition := range definitions {
+		if definition.Options != nil {
+			continue
+		}
 		check := models.DatabaseCheck{
 			Name:     definition.DbName,
 			Query:    definition.DbQueryTmpl,

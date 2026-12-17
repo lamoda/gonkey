@@ -11,6 +11,7 @@ updates:
       - /storage/clickhouse
       - /storage/mongo
       - /storage/pgx
+      - /storage/kafka
       - /storage/redis
       - /storage/valkey
     schedule:

@@ -25,6 +25,7 @@ import (
 type VariableFunction func() (string, error)
 
 type Config struct {
+	Preparers             map[string]models.StoragePreparer
 	Host                  string
 	FixturesLoader        fixtures.Loader
 	FixturesLoaderMultiDb fixtures.LoaderMultiDb
@@ -195,6 +196,20 @@ func (r *Runner) executeAttempt(v *models.Test, testVariables map[string]string,
 		return nil, err
 	}
 
+	attempts := make([]models.StorageAttempt, 0, len(v.PreparedChecks))
+	for _, check := range v.PreparedChecks {
+		adapter := r.config.Preparers[check.Name]
+		if adapter == nil {
+			return nil, fmt.Errorf("dbChecks: storage %q has no adapter for options", check.Name)
+		}
+		attempt, err := adapter.Prepare(check.Options)
+		if err != nil {
+			return nil, fmt.Errorf("prepare storage %q: %w", check.Name, err)
+		}
+		defer attempt.Close()
+		attempts = append(attempts, attempt)
+	}
+
 	resp, err := r.client.Do(req)
 	if err != nil {
 		return nil, err
@@ -248,6 +263,12 @@ func (r *Runner) executeAttempt(v *models.Test, testVariables map[string]string,
 	vars.Load(testVariables)
 	v = vars.Apply(v)
 
+	for i, attempt := range attempts {
+		check := v.PreparedChecks[i]
+		if err := attempt.Expect(check.Options); err != nil {
+			result.Errors = append(result.Errors, fmt.Errorf("check storage %q: %w", check.Name, err))
+		}
+	}
 	result.Test = v
 	for _, c := range r.checkers {
 		errs, err := c.Check(v, &result)
