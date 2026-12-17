@@ -9,6 +9,7 @@ require (
 	github.com/lamoda/gonkey/v2 v2.0.0
 	github.com/lamoda/gonkey/v2/storage/aerospike v1.0.0
 	github.com/lamoda/gonkey/v2/storage/clickhouse v1.0.0
+	github.com/lamoda/gonkey/v2/storage/kafka v1.0.0
 	github.com/lamoda/gonkey/v2/storage/redis v1.0.0
 	github.com/lamoda/gonkey/v2/storage/valkey v1.0.0
 	github.com/lib/pq v1.12.3
@@ -23,11 +24,13 @@ require (
 	github.com/go-faster/city v1.0.1 // indirect
 	github.com/go-faster/errors v0.8.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
-	github.com/klauspost/compress v1.20.4 // indirect
+	github.com/klauspost/compress v1.20.5 // indirect
 	github.com/paulmach/orb v0.14.0 // indirect
-	github.com/pierrec/lz4/v4 v4.1.33 // indirect
+	github.com/pierrec/lz4/v4 v4.1.34 // indirect
 	github.com/segmentio/asm v1.2.1 // indirect
 	github.com/shopspring/decimal v1.6.0 // indirect
+	github.com/twmb/franz-go v1.22.4 // indirect
+	github.com/twmb/franz-go/pkg/kmsg v1.15.2 // indirect
 	github.com/yuin/gopher-lua v1.1.2 // indirect
 	go.opentelemetry.io/otel v1.47.0 // indirect
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect

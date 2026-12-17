@@ -6,17 +6,21 @@ require (
 	github.com/ClickHouse/clickhouse-go/v2 v2.52.0
 	github.com/aerospike/aerospike-client-go/v5 v5.11.0
 	github.com/go-sql-driver/mysql v1.11.0
+	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/lamoda/gonkey/v2 v2.0.0
 	github.com/lamoda/gonkey/v2/checker/addons/openapi2_compliance v0.0.0
 	github.com/lamoda/gonkey/v2/storage/aerospike v1.0.0
 	github.com/lamoda/gonkey/v2/storage/clickhouse v1.0.0
+	github.com/lamoda/gonkey/v2/storage/kafka v1.0.0
 	github.com/lamoda/gonkey/v2/storage/mongo v1.0.0
 	github.com/lamoda/gonkey/v2/storage/pgx v0.0.0
 	github.com/lamoda/gonkey/v2/storage/redis v1.0.0
 	github.com/lamoda/gonkey/v2/storage/valkey v1.0.0
 	github.com/lib/pq v1.12.3
 	github.com/redis/go-redis/v9 v9.24.1
+	github.com/twmb/franz-go v1.22.4
+	github.com/twmb/franz-go/pkg/kadm v1.18.0
 	github.com/valkey-io/valkey-go v1.0.80
 	go.mongodb.org/mongo-driver/v2 v2.11.0
 )
@@ -46,7 +50,6 @@ require (
 	github.com/go-openapi/swag/yamlutils v0.29.3 // indirect
 	github.com/go-openapi/validate v1.0.4 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
-	github.com/google/uuid v1.6.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
 	github.com/jackc/puddle/v2 v2.2.4 // indirect
@@ -56,6 +59,7 @@ require (
 	github.com/pierrec/lz4/v4 v4.1.35 // indirect
 	github.com/segmentio/asm v1.2.1 // indirect
 	github.com/shopspring/decimal v1.6.0 // indirect
+	github.com/twmb/franz-go/pkg/kmsg v1.15.2 // indirect
 	github.com/xdg-go/scram v1.4.1 // indirect
 	github.com/xdg-go/stringprep v1.0.5 // indirect
 	github.com/youmark/pkcs8 v0.0.0-20240726163527-a2c0da244d78 // indirect
@@ -87,3 +91,5 @@ replace github.com/lamoda/gonkey/v2/storage/pgx => ../storage/pgx
 replace github.com/lamoda/gonkey/v2/storage/valkey => ../storage/valkey
 
 replace github.com/lamoda/gonkey/v2/storage/redis => ../storage/redis
+
+replace github.com/lamoda/gonkey/v2/storage/kafka => ../storage/kafka

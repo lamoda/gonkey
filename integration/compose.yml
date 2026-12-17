@@ -86,3 +86,30 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  kafka:
+    image: apache/kafka:4.1.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    ports:
+      - "127.0.0.1::9094"
+    # run.sh supplies the Docker-assigned host address before the broker starts.
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        until [ -s /tmp/external-address ]; do sleep 0.2; done
+        export KAFKA_ADVERTISED_LISTENERS="INTERNAL://kafka:9092,EXTERNAL://$$(cat /tmp/external-address)"
+        exec /etc/kafka/docker/run
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--list"]
+      interval: 5s
+      timeout: 10s
+      retries: 20

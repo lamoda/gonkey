@@ -6,7 +6,7 @@ Run from the repository root with Go and Docker Compose installed.
 make test-integration
 ```
 
-The target starts seven services in an isolated Compose project, waits for their
+The target starts eight services in an isolated Compose project, waits for their
 health checks, and runs the Go tests. It publishes random ports on loopback
 and removes the containers, network, and volumes on exit. GitHub Actions runs
 the same target in a separate Linux job. Run `make test` for the regular suite
@@ -19,6 +19,7 @@ without Docker.
 | MySQL | SQL fixtures, typed row checks, and named `dbChecks` |
 | ClickHouse | YAML fixtures and typed checks over the native and HTTP protocols |
 | MongoDB | Document fixtures, HTTP readback, and `dbChecks` |
+| Kafka | Keyed input published before HTTP and processed event observed on a separate topic |
 | Aerospike | Record fixtures and `dbChecks` |
 | Redis | Strings, sets, hashes, lists, sorted sets, TTL, and logical database isolation |
 | Valkey | The same fixture coverage and HTTP readback |
@@ -67,4 +68,15 @@ fixtures.
 ```sh
 cd integration
 GOWORK=off go test -count=1 -v -run '^TestKeyValueFixtures$' .
+```
+
+## Kafka
+
+To run against a disposable plaintext broker, set `GONKEY_TEST_KAFKA_ADDR` to
+its advertised host and port. The test creates two uniquely named topics and
+deletes them after the run.
+
+```sh
+cd integration
+GOWORK=off go test -count=1 -v -run '^TestKafkaPublishAndExpect$' .
 ```

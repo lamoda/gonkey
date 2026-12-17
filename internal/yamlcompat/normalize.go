@@ -100,8 +100,15 @@ func (p legacyMergeKey) MergeMappings(input yaml.MergeKeyInput) (*yaml.Node, err
 		}
 
 		if len(mappings) > 1 {
-			merged := mergeMappingKeys(mappings, input.Key)
-			result.Content[i+1] = merged
+			// Let the YAML decoder resolve each mocks mapping's own merge
+			// directives before applying first-source precedence to services.
+			result.Content[i+1] = &yaml.Node{
+				Kind: yaml.MappingNode,
+				Content: []*yaml.Node{
+					{Kind: yaml.ScalarNode, Tag: "!!merge", Value: "<<"},
+					{Kind: yaml.SequenceNode, Content: mappings},
+				},
+			}
 		}
 	}
 
@@ -117,39 +124,6 @@ func dereferenceMapping(node *yaml.Node) *yaml.Node {
 	}
 
 	return node
-}
-
-// mergeMappingKeys overlays mapping entries from left to right. Values are
-// kept whole so an explicitly overridden service definition replaces its base
-// definition, as it did when yaml.v2 decoded the mocks field into a Go map.
-func mergeMappingKeys(mappings []*yaml.Node, keyFor func(*yaml.Node) (any, error)) *yaml.Node {
-	base := *mappings[0]
-	base.Anchor = ""
-	base.Content = append([]*yaml.Node(nil), mappings[0].Content...)
-
-	seen := make(map[any]struct{}, len(base.Content)/2)
-	for i := 0; i+1 < len(base.Content); i += 2 {
-		key, err := keyFor(base.Content[i])
-		if err == nil {
-			seen[key] = struct{}{}
-		}
-	}
-
-	for _, mapping := range mappings[1:] {
-		for i := 0; i+1 < len(mapping.Content); i += 2 {
-			key, err := keyFor(mapping.Content[i])
-			if err != nil {
-				continue
-			}
-			if _, exists := seen[key]; exists {
-				continue
-			}
-			seen[key] = struct{}{}
-			base.Content = append(base.Content, mapping.Content[i], mapping.Content[i+1])
-		}
-	}
-
-	return &base
 }
 
 // Normalize recursively converts YAML mappings into string-keyed maps.

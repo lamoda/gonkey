@@ -12,6 +12,7 @@ import (
 // Storage provides fixture loading, database checks, or both.
 // A storage checker receives one routed database check at a time.
 type Storage struct {
+	Preparer models.StoragePreparer
 	Fixtures fixtures.Loader
 	Checker  checker.CheckerInterface
 }

@@ -6,6 +6,7 @@ use (
 	./integration
 	./storage/aerospike
 	./storage/clickhouse
+	./storage/kafka
 	./storage/mongo
 	./storage/pgx
 	./storage/redis
@@ -16,6 +17,7 @@ use (
 replace github.com/lamoda/gonkey/v2 v2.0.0 => .
 replace github.com/lamoda/gonkey/v2/storage/aerospike v1.0.0 => ./storage/aerospike
 replace github.com/lamoda/gonkey/v2/storage/clickhouse v1.0.0 => ./storage/clickhouse
+replace github.com/lamoda/gonkey/v2/storage/kafka v1.0.0 => ./storage/kafka
 replace github.com/lamoda/gonkey/v2/storage/mongo v1.0.0 => ./storage/mongo
 replace github.com/lamoda/gonkey/v2/storage/pgx v1.0.0 => ./storage/pgx
 replace github.com/lamoda/gonkey/v2/storage/redis v1.0.0 => ./storage/redis

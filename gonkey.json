@@ -168,6 +168,7 @@
             "type":"object",
             "properties":{
               "dbName": {"$ref": "#/$defs/dbName"},
+              "options": {"type":"object","description":"Storage adapter options for preparation before HTTP and verification after HTTP"},
               "dbQuery": {"$ref": "#/$defs/dbQuery"},
               "dbResponse": {"$ref": "#/$defs/dbResponse"}
             }

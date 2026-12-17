@@ -21,11 +21,13 @@ import (
 	"github.com/lamoda/gonkey/v2/checker/response_body"
 	"github.com/lamoda/gonkey/v2/checker/response_db"
 	"github.com/lamoda/gonkey/v2/fixtures"
+	"github.com/lamoda/gonkey/v2/models"
 	"github.com/lamoda/gonkey/v2/output/allure_report"
 	"github.com/lamoda/gonkey/v2/output/console_colored"
 	"github.com/lamoda/gonkey/v2/runner"
 	aerospikeAdapter "github.com/lamoda/gonkey/v2/storage/aerospike"
 	clickhouseStorage "github.com/lamoda/gonkey/v2/storage/clickhouse"
+	"github.com/lamoda/gonkey/v2/storage/kafka"
 	redisLoader "github.com/lamoda/gonkey/v2/storage/redis"
 	valkeyLoader "github.com/lamoda/gonkey/v2/storage/valkey"
 	"github.com/lamoda/gonkey/v2/testloader/yaml_file"
@@ -33,6 +35,7 @@ import (
 )
 
 type config struct {
+	KafkaBrokers     string
 	Host             string
 	TestsLocation    string
 	DbDsn            string
@@ -223,8 +226,14 @@ func initRunner(
 	handler *runner.ConsoleHandler,
 	proxyURL *url.URL,
 ) *runner.Runner {
+	var adapters map[string]models.StoragePreparer
+	if cfg.KafkaBrokers != "" {
+		adapters = map[string]models.StoragePreparer{"kafka": kafka.New(strings.Split(cfg.KafkaBrokers, ",")...)}
+	}
+
 	return runner.New(
 		&runner.Config{
+			Preparers:      adapters,
 			Host:           cfg.Host,
 			FixturesLoader: fixturesLoader,
 			Variables:      variables.New(),
@@ -266,6 +275,7 @@ func initDB(cfg config) *sql.DB {
 func getConfig() config {
 	cfg := config{}
 
+	flag.StringVar(&cfg.KafkaBrokers, "kafka-brokers", "", "Comma-separated Kafka bootstrap brokers")
 	flag.StringVar(&cfg.Host, "host", "", "Target system hostname")
 	flag.StringVar(&cfg.TestsLocation, "tests", "", "Path to tests file or directory")
 	flag.StringVar(&cfg.DbDsn, "db_dsn", "", "DSN for the fixtures database (WARNING! Db tables will be truncated)")

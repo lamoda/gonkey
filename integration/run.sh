@@ -22,6 +22,11 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+compose up -d kafka
+GONKEY_TEST_KAFKA_ADDR=$(compose port kafka 9094)
+export GONKEY_TEST_KAFKA_ADDR
+compose exec -T kafka sh -c 'echo "$1" > /tmp/external-address' sh "$GONKEY_TEST_KAFKA_ADDR"
+
 compose up -d --wait --wait-timeout 180
 postgres_addr=$(compose port postgres 5432)
 mysql_addr=$(compose port mysql 3306)

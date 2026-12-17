@@ -51,20 +51,25 @@ func RunTests(t *testing.T, baseURL, testsPath string, options ...Option) {
 		}
 	}
 
+	opts.config.Preparers = make(map[string]models.StoragePreparer)
+	for name, storage := range opts.storages.byName {
+		opts.config.Preparers[name] = storage.Preparer
+	}
+	opts.config.Preparers[""] = opts.config.Preparers[opts.storages.defaultName]
 	opts.testing.LoadFixtures = opts.storages.loadFixtures
 
 	testrunner.RunWithTesting(t, opts.config, opts.testing, opts.storages)
 }
 
-// WithStorage registers a fixture loader, a database checker, or both under name.
+// WithStorage registers fixture loading and check capabilities under name.
 func WithStorage(name string, storage Storage) Option {
 	return func(opts *runOptions) error {
 		if name == "" {
 			return errors.New("storage name is required")
 		}
 
-		if storage.Fixtures == nil && storage.Checker == nil {
-			return fmt.Errorf("storage %q requires a fixture loader or checker", name)
+		if storage.Fixtures == nil && storage.Checker == nil && storage.Preparer == nil {
+			return fmt.Errorf("storage %q requires a fixture loader, checker, or preparer", name)
 		}
 
 		if _, ok := opts.storages.byName[name]; ok {
