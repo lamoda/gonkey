@@ -41,8 +41,8 @@ github.com/go-openapi/spec v1.0.2 h1:he/1tHjyi+fpihu27rCIOhX6JXIk6stR0635RZfshTE
 github.com/go-openapi/spec v1.0.2/go.mod h1:EST/+XYtBNCApIt+lcRKRV7QPWi5MscHp/fJ/nw668Y=
 github.com/go-openapi/strfmt v0.27.5 h1:5eY3a5ww8oKbq2LXtM5jMec9Kcr9G+Imrf3zwAijWDo=
 github.com/go-openapi/strfmt v0.27.5/go.mod h1:SwN57PtXhi3zS28oAxcdDMdtcrAdBQmijIQJtk46G0I=
-github.com/go-openapi/swag/conv v0.29.3 h1:/vaxRbi6PfPJ7g6HqvmdJ0IPyKkANeo+HtkJh/QDdrQ=
-github.com/go-openapi/swag/conv v0.29.3/go.mod h1:Qd/EJRmzwUilbXMtNR9qh+U7NIH+oCx14TWyC4pzZWM=
+github.com/go-openapi/swag/conv v0.30.0 h1:FRkvKe8/lrYHO27ORw2Akj+/dbbCHcErR0CMBavzQok=
+github.com/go-openapi/swag/conv v0.30.0/go.mod h1:L74BFz5aN+N48r6DJRantcU3jQPPaLds02Hih+TxNx8=
 github.com/go-openapi/swag/fileutils v0.29.3 h1:p+4vok5vLSAO4D59z2pF/jDTh3cm0QyOjfJ2mzwwh7s=
 github.com/go-openapi/swag/fileutils v0.29.3/go.mod h1:QuX/4l/zjt26j94viIATatgVnCCrdxwd7JRBUOm2cyw=
 github.com/go-openapi/swag/jsonutils v0.29.3 h1:9vZ8Qvxw61RBnV4k5BAUpRhA4dDXabIGscG3DWOkEgM=
