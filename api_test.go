@@ -1,6 +1,7 @@
 package gonkey_test
 
 import (
+	"encoding/xml"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -61,6 +62,9 @@ func TestRunSummaryAndReports(t *testing.T) {
 			if err != nil || len(files) != tc.count {
 				t.Fatalf("reports = %v, err = %v", files, err)
 			}
+			if tc.format == "v1" {
+				checkAllureXML(t, files[0])
+			}
 		})
 	}
 }
@@ -69,5 +73,49 @@ func TestRunRejectsUnknownDefault(t *testing.T) {
 	summary, err := gonkey.Run(t.Context(), "", t.TempDir(), gonkey.WithDefaultStorage("missing"))
 	if summary != nil || err == nil {
 		t.Fatalf("summary = %v, err = %v", summary, err)
+	}
+}
+
+func checkAllureXML(t *testing.T, file string) {
+	t.Helper()
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var suite struct {
+		XMLName xml.Name `xml:"urn:model.allure.qatools.yandex.ru test-suite"`
+		Cases   []struct {
+			Name        string `xml:"name"`
+			Status      string `xml:"status,attr"`
+			Failure     string `xml:"failure>message"`
+			Attachments []struct {
+				Source string `xml:"source,attr"`
+				Size   int64  `xml:"size,attr"`
+			} `xml:"attachments>attachment"`
+		} `xml:"test-cases>test-case"`
+	}
+	if err := xml.Unmarshal(data, &suite); err != nil {
+		t.Fatal(err)
+	}
+	if len(suite.Cases) != 2 {
+		t.Fatalf("got %d XML cases, want 2", len(suite.Cases))
+	}
+	passed, failed := suite.Cases[0], suite.Cases[1]
+	if passed.Name != "pass" || passed.Status != "passed" || failed.Name != "mismatch" || failed.Status != "failed" || failed.Failure == "" {
+		t.Fatalf("unexpected XML results: %+v", suite.Cases)
+	}
+	for _, c := range suite.Cases {
+		if len(c.Attachments) != 2 {
+			t.Fatalf("%s: missing request or response attachment", c.Name)
+		}
+		for _, a := range c.Attachments {
+			info, err := os.Stat(filepath.Join(filepath.Dir(file), a.Source))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if info.Size() != a.Size {
+				t.Errorf("%s: attachment size %d, XML reports %d", a.Source, info.Size(), a.Size)
+			}
+		}
 	}
 }

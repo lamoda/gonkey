@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/lamoda/gonkey/v2/mocks"
@@ -45,13 +46,13 @@ func Run(ctx context.Context, baseURL, testsPath string, options ...Option) (*Su
 	if err != nil {
 		return nil, err
 	}
-	h := newSummaryHandler()
-	r := opts.runner(h.HandleTest)
+	summary := &Summary{Success: true}
+	r := opts.runner(summary.handleTest)
 	if err := opts.execute(r); err != nil {
 		return nil, err
 	}
 
-	return h.Summary(), nil
+	return summary, nil
 }
 
 func configure(ctx context.Context, baseURL, testsPath string, options []Option) (*runOptions, error) {
@@ -91,7 +92,7 @@ func configure(ctx context.Context, baseURL, testsPath string, options []Option)
 
 func (opts *runOptions) runner(handler testHandler) *scenarioRunner {
 	loader := newYAMLLoader(opts.testsDir)
-	loader.SetFileFilter(os.Getenv("GONKEY_FILE_FILTER"))
+	loader.fileFilter = os.Getenv("GONKEY_FILE_FILTER")
 	r := newRunner(&opts.config, loader, handler)
 	r.storages = opts.storages
 	r.AddCheckers(bodyChecker{}, headerChecker{}, opts.storages)
@@ -157,6 +158,14 @@ func WithSQL(name string, db *sql.DB, dbType SQLDialect, fixturesDir string) Opt
 	}
 }
 
+func registerMocksEnvironment(m *mocks.Mocks) {
+	names := m.GetNames()
+	for _, n := range names {
+		varName := "GONKEY_MOCK_" + strings.ToUpper(n)
+		os.Setenv(varName, m.Service(n).ServerAddr())
+	}
+}
+
 // WithMocks configures the mock services available to scenarios.
 func WithMocks(services *mocks.Mocks) Option {
 	return func(opts *runOptions) error {
@@ -193,19 +202,6 @@ func WithVariableFunctions(functions map[string]VariableFunction) Option {
 func WithoutSubtests() Option {
 	return func(opts *runOptions) error {
 		opts.noSubtests = true
-		return nil
-	}
-}
-
-// WithAllureLabels adds default Allure 2 labels. Scenario labels take precedence.
-func WithAllureLabels(labels ...AllureLabel) Option {
-	return func(opts *runOptions) error {
-		for _, label := range labels {
-			if label.Name != "" && label.Value != "" {
-				opts.labels = upsertAllureLabel(opts.labels, label.Name, label.Value)
-			}
-		}
-
 		return nil
 	}
 }

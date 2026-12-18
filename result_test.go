@@ -74,13 +74,13 @@ func TestConsoleHandler_HandleTest_Summary(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h := newSummaryHandler()
+			summary := &Summary{Success: true}
 
 			for _, execResult := range tt.testExecResults {
 				executor := func(*Test) (*Result, error) {
 					return execResult.result, execResult.err
 				}
-				err := h.HandleTest(nil, executor)
+				err := summary.handleTest(nil, executor)
 				if tt.wantErr {
 					testutils.Require(t).Error(err)
 
@@ -90,7 +90,7 @@ func TestConsoleHandler_HandleTest_Summary(t *testing.T) {
 				testutils.Require(t).NoError(err)
 			}
 
-			testutils.Require(t).Equal(tt.expectedSummary, h.Summary())
+			testutils.Require(t).Equal(tt.expectedSummary, summary)
 		})
 	}
 }

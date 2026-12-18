@@ -3,6 +3,7 @@ package mocks
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -143,9 +144,7 @@ func TestDelayRejectsInvalidDuration(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			loader := NewLoader(NewNop("backend"))
 			rawDef := map[string]any{"strategy": "delay"}
-			for key, value := range tc.fields {
-				rawDef[key] = value
-			}
+			maps.Copy(rawDef, tc.fields)
 			_, err := loader.loadDefinition("$", rawDef)
 			testutils.Require(t).Error(err)
 			testutils.Assert(t).Contains(err.Error(), "`duration`")

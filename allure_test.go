@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/lamoda/gonkey/v2/internal/allure2"
+	"github.com/lamoda/gonkey/v2/internal/testutils"
 )
 
 func TestRunReportsPreparedRequest(t *testing.T) {
@@ -82,4 +83,47 @@ func TestRunReportsPreparedRequest(t *testing.T) {
 		}
 	}
 	t.Fatal("reported request method not found")
+}
+
+func TestBuildAllureDefaultLabels(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		labels []AllureLabel
+		want   []AllureLabel
+	}{
+		{
+			name: "later values override earlier labels in place",
+			labels: []AllureLabel{
+				{Name: "package", Value: "cron"},
+				{Name: "layer", Value: "Integration"},
+				{Name: "package", Value: "api"},
+				{Name: "testClass", Value: "UsersHandler"},
+			},
+			want: []AllureLabel{
+				{Name: "package", Value: "api"},
+				{Name: "layer", Value: "Integration"},
+				{Name: "testClass", Value: "UsersHandler"},
+			},
+		},
+		{
+			name:   "empty values do not replace existing labels",
+			labels: []AllureLabel{{Name: "package", Value: "cron"}, {Name: "package"}},
+			want:   []AllureLabel{{Name: "package", Value: "cron"}},
+		},
+		{
+			name:   "empty names and values are ignored",
+			labels: []AllureLabel{{Name: "team"}, {Value: "Orders shipment"}, {Name: "package", Value: "api"}},
+			want:   []AllureLabel{{Name: "package", Value: "api"}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var opts runOptions
+			testutils.Require(t).NoError(WithAllureLabels(tt.labels...)(&opts))
+			testutils.Assert(t).Equal(tt.want, opts.labels)
+		})
+	}
 }

@@ -49,22 +49,6 @@ type Test struct {
 	Allure               *AllureMetadata
 }
 
-// StoragePreparer opens a check before the HTTP attempt.
-type StoragePreparer interface {
-	Prepare(options map[string]any) (StorageAttempt, error)
-}
-
-// StorageAttempt checks the result with resolved variables and releases per-attempt resources.
-type StorageAttempt interface {
-	Expect(options map[string]any) error
-	Close()
-}
-
-type PreparedStorageCheck struct {
-	Name    string
-	Options map[string]any
-}
-
 // RetryPolicy controls retries after a test check fails.
 type RetryPolicy struct {
 	Count     int           // Additional attempts after the initial request.
@@ -134,17 +118,4 @@ func cloneValue(value any) any {
 type Form struct {
 	Files  map[string]string `json:"files" yaml:"files"`
 	Fields map[string]string `json:"fields" yaml:"fields"`
-}
-
-type Summary struct {
-	Success bool
-	Failed  int
-	Skipped int
-	Broken  int
-	Total   int
-}
-
-type Fixture struct {
-	DbName string   `json:"dbName" yaml:"dbName"`
-	Files  []string `json:"files" yaml:"files"`
 }

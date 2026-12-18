@@ -30,7 +30,7 @@ return nil
 | --- | --- |
 | `runner.RunWithTesting`, `runner.RunWithMultiDb`, parameter structs | `gonkey.RunTests` with options |
 | `runner.New`, `Config`, handler and loader interfaces | `gonkey.Run` with a file or directory and options. Custom execution handlers and loaders have no direct replacement. |
-| `runner.VariableFunction`, `variables` | `gonkey.VariableFunction` and `WithVariableFunctions`. Substitution and response parsing are private. |
+| `runner.VariableFunction`, `variables` | `gonkey.VariableFunction` and `WithVariableFunctions`. The root handles scenario substitution and response parsing. |
 | `models.Test`, `Result`, `DatabaseCheck`, `AllureLabel` and other extension data | Use the corresponding `gonkey` types. Use `[]gonkey.Fixture` for `FixturesMultiDb`. Read `CheckError.Category` and `.Identifier` directly. |
 | `checker.CheckerInterface`, `checker.ContextChecker` | `gonkey.Checker`, `gonkey.ContextChecker`. Pass whole-scenario checks to `WithCheckers`. |
 | `output.OutputInterface`, `output/console_colored` | `gonkey.Output`, `WithOutput`, `&gonkey.ConsoleOutput{}` |
@@ -69,8 +69,10 @@ The old root delegated through a runner, loader, checker and output packages whi
 | `storage/kafka` | Isolates the Kafka client and the per-attempt producer and consumer lifecycle. |
 | `checker/addons/openapi2_compliance` | Optional Swagger schema validation and dependencies. |
 | `cmd/gonkey` | Flag parsing, driver selection, client setup and process exit codes. |
-| `examples/*`, `integration` | Executable usage examples and a separate real-service test module. |
-| `internal/allure2`, `internal/beans` | Separate Allure JSON and legacy XML serialization schemas. |
+| `examples/*`, `testdata/integration` | Executable usage examples and a separate real-service test module. |
+| `variables` | Shared variable resolution for scenarios and storage fixture loaders. |
+| `internal/fixtureengine` | Plans fixture dependencies and loads data using the storage adapters. |
+| `internal/allure2` | Allure JSON results, steps and attachments. The legacy XML writer lives in the root package. |
 | `internal/redisfixture` | One fixture grammar shared by Redis and Valkey without linking either driver. |
 | `internal/eventually`, `internal/jsonpath`, `internal/yamlcompat`, `internal/color` | Shared polling, JSON path, YAML compatibility and terminal formatting used across package boundaries. |
 | `internal/testutils` | Shared test assertions with no production dependencies on the test helpers. |

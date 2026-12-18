@@ -1,7 +1,15 @@
 package gonkey
 
 import (
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/lamoda/gonkey/v2/internal/testutils"
 )
@@ -171,4 +179,97 @@ func TestEmptyVariablesInMockAndFixtures(t *testing.T) {
 
 	mock := vars.Apply(scenario).MocksDefinition["customer"].(map[string]any)
 	testutils.Assert(t).Equal(`{"phone":"","email":"","literal":"null"}`, mock["body"])
+}
+
+func TestVariableFunctions(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		w.Header().Set("X-Literal", r.Header.Get("X-Literal"))
+		_, _ = io.Copy(w, r.Body)
+	}))
+	t.Cleanup(srv.Close)
+
+	testsDir := filepath.Join("testdata", "variable-functions")
+	runners := map[string]func(*testing.T, map[string]VariableFunction){
+		"RunTests": func(t *testing.T, functions map[string]VariableFunction) {
+			RunTests(t, srv.URL, testsDir, WithVariableFunctions(functions))
+		},
+		"Run": func(t *testing.T, functions map[string]VariableFunction) {
+			summary, err := Run(t.Context(), srv.URL, testsDir, WithVariableFunctions(functions))
+			if err != nil || !summary.Success {
+				t.Fatalf("%+v %v", summary, err)
+			}
+		},
+	}
+	for name, run := range runners {
+		t.Run(name, func(t *testing.T) {
+			calls := 0
+			run(t, map[string]VariableFunction{
+				"generateUUID4": func() (string, error) {
+					calls++
+
+					return uuid.NewV4().String(), nil
+				},
+			})
+			if calls != 3 {
+				t.Errorf("generator called %d times, want 3", calls)
+			}
+		})
+	}
+}
+
+func TestVariableFunctionError(t *testing.T) {
+	t.Parallel()
+
+	wantErr := errors.New("generation failed")
+	r := newRunner(&runnerConfig{
+		Variables: newVariables(),
+		VariableFunctions: map[string]VariableFunction{
+			"generateUUID4": func() (string, error) { return "", wantErr },
+		},
+	}, newYAMLLoader(filepath.Join("testdata", "variable-functions")), (&Summary{}).handleTest)
+
+	err := r.Run()
+	if !errors.Is(err, wantErr) || !strings.Contains(err.Error(), `test Generate a UUID error: variable "id": function "generateUUID4"`) {
+		t.Fatalf("expected generator error with test, variable, and function names, got %v", err)
+	}
+}
+
+func Test_PreviousResult(t *testing.T) {
+	srv := previousResultServer()
+	defer srv.Close()
+
+	RunTests(t, srv.URL, filepath.Join("testdata", "previous-result"))
+}
+
+func previousResultServer() *httptest.Server {
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		resp := []byte("bla")
+
+		type nestedInfo struct {
+			NestedField1 string `json:"nested_field_1"`
+			NestedField2 string `json:"nested_field_2"`
+		}
+
+		if r.URL.Path == "/some/path/json" {
+			w.Header().Set("Content-Type", "application/json")
+
+			resp, _ = json.Marshal(&struct {
+				Status      string     `json:"status"`
+				Other       string     `json:"other"`
+				UnusedField string     `json:"unused_field"`
+				NestedInfo  nestedInfo `json:"nested_info"`
+			}{
+				Status:      "status_val",
+				Other:       "some_info",
+				UnusedField: "useless_info",
+				NestedInfo: nestedInfo{
+					NestedField1: "nested_val1",
+					NestedField2: "nested_val2",
+				},
+			})
+		}
+
+		_, _ = w.Write(resp)
+	}))
 }

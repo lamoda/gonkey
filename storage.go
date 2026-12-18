@@ -2,9 +2,12 @@ package gonkey
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
+	"github.com/lamoda/gonkey/v2/fixtures/postgres"
 	"github.com/lamoda/gonkey/v2/variables"
 )
 
@@ -16,6 +19,27 @@ type Storage struct {
 	Preparer StoragePreparer
 	Fixtures FixtureLoader
 	Checker  Checker
+}
+
+// StoragePreparer opens a check before the HTTP attempt.
+type StoragePreparer interface {
+	Prepare(options map[string]any) (StorageAttempt, error)
+}
+
+// StorageAttempt checks the result with resolved variables and releases per-attempt resources.
+type StorageAttempt interface {
+	Expect(options map[string]any) error
+	Close()
+}
+
+type PreparedStorageCheck struct {
+	Name    string
+	Options map[string]any
+}
+
+type Fixture struct {
+	DbName string   `json:"dbName" yaml:"dbName"`
+	Files  []string `json:"files" yaml:"files"`
 }
 
 type storageRegistry struct {
@@ -105,4 +129,24 @@ func (r storageRegistry) lookup(name string) (Storage, string, error) {
 	}
 
 	return storage, name, nil
+}
+
+// SQLDialect selects the SQL fixture and query implementation.
+type SQLDialect int
+
+const (
+	Postgres SQLDialect = iota
+	MySQL
+)
+
+// FixtureLoader loads the requested fixtures as a single batch.
+type FixtureLoader interface{ Load(names []string) error }
+
+func newFixtureLoader(db *sql.DB, dialect SQLDialect, dir string, debug bool) FixtureLoader {
+	dir = strings.TrimRight(dir, "/")
+	if dialect == MySQL {
+		return newMySQLLoader(db, dir, debug)
+	}
+
+	return postgres.New(db, dir, debug)
 }

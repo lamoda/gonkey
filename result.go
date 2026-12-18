@@ -6,6 +6,20 @@ import (
 	"strings"
 )
 
+// Output receives each completed scenario after its checks.
+type Output interface {
+	Process(*Result) error
+}
+
+// Summary counts scenario outcomes. Only failed assertions make Success false.
+type Summary struct {
+	Success bool
+	Failed  int
+	Skipped int
+	Broken  int
+	Total   int
+}
+
 type DatabaseResult struct {
 	Query    string
 	Response []string
@@ -58,4 +72,23 @@ func (r *Result) allureStatus() (string, error) {
 	}
 
 	return "failed", errors.New(text.String())
+}
+
+func (s *Summary) handleTest(test *Test, execute testExecutor) error {
+	result, err := execute(test)
+	switch {
+	case errors.Is(err, errTestSkipped):
+		s.Skipped++
+	case errors.Is(err, errTestBroken):
+		s.Broken++
+	case err != nil:
+		return err
+	}
+	s.Total++
+	if result != nil && !result.Passed() {
+		s.Failed++
+	}
+	s.Success = s.Failed == 0
+
+	return nil
 }

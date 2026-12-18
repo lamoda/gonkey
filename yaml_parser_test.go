@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -190,5 +191,149 @@ func TestParseTestsWithRequestAndResponseFromFile(t *testing.T) {
 	}
 	if got := response["order"].([]any)[0].(map[string]any)["amount"]; got != float64(1000.01) {
 		t.Errorf("response amount = %v, want 1000.01", got)
+	}
+}
+
+func TestNewTestWithCases(t *testing.T) {
+	data := testDefinition{
+		RequestTmpl: `{"foo": "bar", "hello": {{ .hello }} }`,
+		ResponseTmpls: map[int]string{
+			200: `{"foo": "bar", "hello": {{ .hello }} }`,
+			400: `{"foo": "bar", "hello": {{ .hello }} }`,
+		},
+		ResponseHeaders: map[int]map[string]string{
+			200: {
+				"hello": "world",
+				"say":   "hello",
+			},
+			400: {
+				"hello": "world",
+				"foo":   "bar",
+			},
+		},
+		Cases: []caseData{
+			{
+				RequestArgs: map[string]any{
+					"hello": `"world"`,
+				},
+				ResponseArgs: map[int]map[string]any{
+					200: {
+						"hello": "world",
+					},
+					400: {
+						"hello": "world",
+					},
+				},
+			},
+			{
+				RequestArgs: map[string]any{
+					"hello": `"world2"`,
+				},
+				ResponseArgs: map[int]map[string]any{
+					200: {
+						"hello": "world2",
+					},
+					400: {
+						"hello": "world2",
+					},
+				},
+			},
+		},
+	}
+
+	tests, err := makeTestFromDefinition("cases/example.yaml", data)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tests) != 2 {
+		t.Errorf("wait len(tests) == 2, got len(tests) == %d", len(tests))
+	}
+
+	reqData := tests[0].Request
+
+	if !reflect.DeepEqual(reqData, `{"foo": "bar", "hello": "world" }`) {
+		t.Errorf("want request %s, got %s", `{"foo": "bar", "hello": "world" }`, reqData)
+	}
+
+	filename := tests[0].Filename
+	if !reflect.DeepEqual(filename, "cases/example.yaml") {
+		t.Errorf("want filename %s, got %s", "cases/example.yaml", filename)
+	}
+
+	reqData = tests[1].Request
+
+	if !reflect.DeepEqual(reqData, `{"foo": "bar", "hello": "world2" }`) {
+		t.Errorf("want request %s, got %s", `{"foo": "bar", "hello": "world2" }`, reqData)
+	}
+
+	filename = tests[1].Filename
+	if !reflect.DeepEqual(filename, "cases/example.yaml") {
+		t.Errorf("want filename %s, got %s", "cases/example.yaml", filename)
+	}
+}
+
+func TestRejectInvalidEventually(t *testing.T) {
+	for name, body := range map[string]string{
+		"missing check":   "  dbChecks: [{eventually: {timeout: 1s}}]",
+		"missing timeout": "  dbChecks: [{dbQuery: select, dbResponse: [], eventually: {}}]",
+		"null policy":     "  dbChecks: [{dbQuery: select, dbResponse: [], eventually: null}]",
+		"active retry":    "  retry: {count: 1}\n  dbChecks: [{dbQuery: select, dbResponse: [], eventually: {timeout: 1s}}]",
+		"nested retry":    "  retry: {count: 1}\n  mocks: {s: {strategy: sequence, sequence: [{strategy: nop, calls: 1, eventually: {timeout: 1s}}]}}",
+		"zero calls":      "  mocks: {s: {strategy: nop, calls: 0, eventually: {timeout: 1s}}}",
+		"case level":      "  cases: [{eventually: {timeout: 2s}}]",
+		"top level":       "  eventually: {timeout: 1s}",
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "case.yaml")
+			if err := os.WriteFile(path, []byte("- name: config\n"+body+"\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := newYAMLLoader(path).Load(); err == nil {
+				t.Fatal("accepted invalid configuration")
+			}
+		})
+	}
+}
+
+func TestJSONBodiesFromFiles(t *testing.T) {
+	loader := newYAMLLoader("testdata/json-files")
+	tests, err := loader.Load()
+	if err != nil {
+		t.Fatalf("load scenarios: %v", err)
+	}
+	if len(tests) != 1 {
+		t.Fatalf("expected one scenario, got %d", len(tests))
+	}
+
+	var request map[string]any
+	if err := json.Unmarshal([]byte(tests[0].Request), &request); err != nil {
+		t.Fatalf("parse request body: %v", err)
+	}
+	assertAmount(t, request, 1000.01)
+
+	responseBody, ok := tests[0].Responses[200]
+	if !ok {
+		t.Fatal("expected a response for HTTP 200")
+	}
+	var response map[string]any
+	if err := json.Unmarshal([]byte(responseBody), &response); err != nil {
+		t.Fatalf("parse response body: %v", err)
+	}
+	assertAmount(t, response, 1000.01)
+}
+
+func assertAmount(t *testing.T, body map[string]any, want float64) {
+	t.Helper()
+	order, ok := body["order"].([]any)
+	if !ok || len(order) != 1 {
+		t.Fatalf("expected one order, got %#v", body["order"])
+	}
+	item, ok := order[0].(map[string]any)
+	if !ok {
+		t.Fatalf("expected order to be an object, got %#v", order[0])
+	}
+	if got, ok := item["amount"].(float64); !ok || got != want {
+		t.Errorf("order amount = %v, want %v", item["amount"], want)
 	}
 }

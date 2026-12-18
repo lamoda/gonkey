@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -78,14 +79,14 @@ func (c *sqlChecker) Check(t *Test, result *Result) ([]error, error) {
 }
 
 func (c *sqlChecker) CheckContext(ctx context.Context, t *Test, result *Result) ([]error, error) {
-	var errors []error
+	var mismatches []error
 	for _, dbCheck := range t.AllDatabaseChecks() {
 		if dbCheck.Eventually != nil {
 			errs, err := checkDatabase(ctx, c, t, result, dbCheck)
 			if err != nil {
 				return nil, err
 			}
-			errors = append(errors, errs...)
+			mismatches = append(mismatches, errs...)
 
 			continue
 		}
@@ -94,10 +95,10 @@ func (c *sqlChecker) CheckContext(ctx context.Context, t *Test, result *Result) 
 		if err != nil {
 			return nil, err
 		}
-		errors = append(errors, errs...)
+		mismatches = append(mismatches, errs...)
 	}
 
-	return errors, nil
+	return mismatches, nil
 }
 
 func (c *sqlChecker) check(
@@ -183,12 +184,12 @@ func compareResponse(testName string, ignoreOrdering bool, query string, expecte
 		return nil, err
 	}
 
-	var errors []error
+	var mismatches []error
 	for _, err := range compare.Compare(expectedItems, actualItems, compare.Params{IgnoreArraysOrdering: ignoreOrdering}) {
-		errors = append(errors, newDatabaseErrorWithIdentifier(queryIndex, "%s", err.Error()))
+		mismatches = append(mismatches, newDatabaseErrorWithIdentifier(queryIndex, "%s", err.Error()))
 	}
 
-	return errors, nil
+	return mismatches, nil
 }
 
 func queryPostgresRows(ctx context.Context, dbQuery string, db *sql.DB) ([]string, error) {
@@ -218,4 +219,88 @@ func queryPostgresRows(ctx context.Context, dbQuery string, db *sql.DB) ([]strin
 	}
 
 	return dbResponse, nil
+}
+
+// NewKeyValueChecker reads dbQuery as a string key. A missing key yields no rows.
+// A present key yields one JSON object with a string field named value.
+func NewKeyValueChecker(get func(context.Context, string) (string, error), missing error) Checker {
+	return &sqlChecker{query: func(ctx context.Context, key string) ([]string, error) {
+		value, err := get(ctx, key)
+		if err != nil {
+			if errors.Is(err, missing) {
+				return nil, nil
+			}
+
+			return nil, err
+		}
+		row, err := json.Marshal(map[string]string{"value": value})
+		if err != nil {
+			return nil, err
+		}
+
+		return []string{string(row)}, nil
+	}}
+}
+
+func queryMySQLRows(ctx context.Context, query string, db *sql.DB) ([]string, error) {
+	rows, err := db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	columns, err := rows.ColumnTypes()
+	if err != nil {
+		return nil, err
+	}
+
+	values := make([]any, len(columns))
+	dest := make([]any, len(columns))
+	for i := range values {
+		dest[i] = &values[i]
+	}
+	row := make(map[string]any, len(columns))
+	var response []string
+	for rows.Next() {
+		if err := rows.Scan(dest...); err != nil {
+			return nil, err
+		}
+		for i, column := range columns {
+			row[column.Name()] = mysqlJSONValue(values[i], column.DatabaseTypeName())
+		}
+		data, err := json.Marshal(row)
+		if err != nil {
+			return nil, err
+		}
+		response = append(response, string(data))
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+func mysqlJSONValue(value any, dbType string) any {
+	var text string
+	switch v := value.(type) {
+	case []byte:
+		text = string(v)
+	case string:
+		text = v
+	default:
+		return value
+	}
+
+	// MySQL drivers can return text, numbers and JSON as bytes.
+	switch strings.TrimPrefix(dbType, "UNSIGNED ") {
+	case "JSON":
+		return json.RawMessage(text)
+	case "TINYINT", "SMALLINT", "MEDIUMINT", "INT", "BIGINT", "YEAR", "FLOAT", "DOUBLE", "DECIMAL":
+		return json.Number(text)
+	case "BINARY", "VARBINARY", "TINYBLOB", "BLOB", "MEDIUMBLOB", "LONGBLOB", "BIT", "GEOMETRY":
+		return value
+	default:
+		return text
+	}
 }

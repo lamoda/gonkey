@@ -1,8 +1,13 @@
 package gonkey
 
 import (
+	"errors"
+	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
+
+	"github.com/lamoda/gonkey/v2/internal/jsonpath"
 )
 
 type yamlLoader struct {
@@ -17,14 +22,7 @@ func newYAMLLoader(testsLocation string) *yamlLoader {
 }
 
 func (l *yamlLoader) Load() ([]*Test, error) {
-	return l.parseTestsWithCases(l.testsLocation)
-}
-
-func (l *yamlLoader) SetFileFilter(f string) {
-	l.fileFilter = f
-}
-
-func (l *yamlLoader) parseTestsWithCases(path string) ([]*Test, error) {
+	path := l.testsLocation
 	stat, err := os.Stat(path)
 	if err != nil {
 		return nil, err
@@ -77,4 +75,24 @@ func (l *yamlLoader) fitsFilter(fileName string) bool {
 
 func isYmlFile(name string) bool {
 	return strings.HasSuffix(name, ".yaml") || strings.HasSuffix(name, ".yml")
+}
+
+func loadJSONBody(testFile string, definition *jsonFileDefinition) (string, error) {
+	if definition.File == "" {
+		return "", errors.New("file must be specified")
+	}
+	file := definition.File
+	if !filepath.IsAbs(file) {
+		file = filepath.Join(filepath.Dir(testFile), file)
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return "", fmt.Errorf("failed to read %s: %w", file, err)
+	}
+	result, err := jsonpath.ApplyOverrides(data, definition.OverrideParams)
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", file, err)
+	}
+
+	return string(result), nil
 }

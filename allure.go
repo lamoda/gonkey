@@ -1,81 +1,94 @@
 package gonkey
 
 import (
-	"encoding/xml"
+	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
-	"time"
-	"uuid"
-
-	"github.com/lamoda/gonkey/v2/internal/beans"
 )
 
-type allureReport struct {
-	suite *beans.Suite
-	dir   string
+// AllureMetadata contains metadata for Allure 2 reports and TMS integration.
+type AllureMetadata struct {
+	Links      []AllureLink      `json:"links" yaml:"links"`
+	Labels     []AllureLabel     `json:"labels" yaml:"labels"`
+	Parameters []AllureParameter `json:"parameters" yaml:"parameters"`
 }
 
-func (o *allureReport) Process(result *Result) error {
-	t := result.Test
-	testCase := beans.NewTestCase(t.Name, time.Now())
-	o.suite.AddTest(testCase)
-	testCase.SetDescriptionOrDefaultValue(t.Description, "No description")
-	testCase.AddLabel("story", result.Path)
+type AllureLink struct {
+	Name string `json:"name" yaml:"name"`
+	URL  string `json:"url" yaml:"url"`
+	Type string `json:"type" yaml:"type"`
+}
 
-	o.attach(testCase,
-		"Request", fmt.Sprintf(`Query: %s \n Body: %s`, result.Query, result.RequestBody))
-	o.attach(testCase,
-		"Response", "Body: "+result.ResponseBody)
+type AllureLabel struct {
+	Name  string `json:"name" yaml:"name"`
+	Value string `json:"value" yaml:"value"`
+}
 
-	for _, summary := range result.AssertionSummaries {
-		o.attach(testCase, "Asynchronous assertion", summary)
+type AllureParameter struct {
+	Name  string `json:"name" yaml:"name"`
+	Value string `json:"value" yaml:"value"`
+}
+
+// WithAllureLabels adds default Allure 2 labels. Scenario labels take precedence.
+func WithAllureLabels(labels ...AllureLabel) Option {
+	return func(opts *runOptions) error {
+		for _, label := range labels {
+			if label.Name != "" && label.Value != "" {
+				opts.labels = upsertAllureLabel(opts.labels, label.Name, label.Value)
+			}
+		}
+
+		return nil
 	}
-	for i, dbresult := range result.DatabaseResult {
-		if dbresult.Query != "" {
-			o.attach(testCase,
-				fmt.Sprintf("Db Query #%d", i+1), "SQL string: "+dbresult.Query)
-			o.attach(testCase,
-				fmt.Sprintf("Db Response #%d", i+1), fmt.Sprintf(`Response: %s`, dbresult.Response))
+}
+
+func upsertAllureLabel(labels []AllureLabel, name, value string) []AllureLabel {
+	for i := range labels {
+		if labels[i].Name == name {
+			labels[i].Value = value
+
+			return labels
 		}
 	}
 
-	status, err := result.allureStatus()
-	testCase.End(status, err, time.Now())
-
-	return nil
+	return append(labels, AllureLabel{Name: name, Value: value})
 }
 
-func (a *allureReport) finalize() error {
-	a.suite.SetEnd(time.Now())
-	if !a.suite.HasTests() {
+// WithAllure writes reports to dir in v1 (XML) or v2 (JSON, default) format.
+func WithAllure(dir, format string) Option {
+	return func(o *runOptions) error {
+		if dir == "" {
+			return errors.New("Allure directory is required")
+		}
+		o.allureDir = dir
+		o.allureFormat = format
+
 		return nil
 	}
-
-	return writeSuite(a.dir, a.suite)
 }
 
-func (a *allureReport) attach(test *beans.TestCase, title, content string) {
-	name, _ := writeBuffer(a.dir, content, "txt")
-	test.AddAttachment(beans.NewAttachment(title, "text/plain", name, len(content)))
-}
-
-func writeBuffer(pathDir, buf, ext string) (string, error) {
-	fileName := uuid.New().String() + `-attachment.` + ext
-	err := os.WriteFile(filepath.Join(pathDir, fileName), []byte(buf), 0o644)
-
-	return fileName, err
-}
-
-func writeSuite(pathDir string, suite *beans.Suite) error {
-	b, err := xml.Marshal(suite)
-	if err != nil {
+func (o *runOptions) execute(r *scenarioRunner) error {
+	if o.allureDir == "" {
+		return r.Run()
+	}
+	if err := os.MkdirAll(o.allureDir, 0o755); err != nil {
 		return err
 	}
-	err = os.WriteFile(filepath.Join(pathDir, uuid.New().String()+`-testsuite.xml`), b, 0o644)
-	if err != nil {
-		return err
-	}
+	switch o.allureFormat {
+	case "v1", "xml":
+		report := newAllureXML(o.allureDir)
+		r.AddOutput(report)
+		err := r.Run()
+		finalErr := report.finalize()
+		if err != nil {
+			return err
+		}
 
-	return nil
+		return finalErr
+	case "v2", "json", "":
+		r.AddOutput(&allure2Output{reportLocation: o.allureDir, defaultLabels: o.labels})
+		return r.Run()
+	default:
+		return fmt.Errorf("unknown Allure format: %s (supported: v1, v2, xml, json)", o.allureFormat)
+	}
 }
