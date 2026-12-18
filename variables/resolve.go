@@ -39,6 +39,10 @@ func Generate(value string, functions map[string]Function) (string, error) {
 
 // Text renders YAML and returned JSON values for string templates.
 func Text(value any) string {
+	// Empty YAML variables render as empty strings, while Resolve keeps the raw nil.
+	if value == nil {
+		return ""
+	}
 	if s, ok := value.(string); ok {
 		return s
 	}

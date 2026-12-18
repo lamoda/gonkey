@@ -152,3 +152,23 @@ func checkApplied(t *testing.T, test *Test, combined bool) {
 		testutils.Assert(t).Equal("some_value - redefined_value", resp)
 	}
 }
+
+func TestEmptyVariablesInMockAndFixtures(t *testing.T) {
+	tests, err := parseTestDefinitionFile("testdata/empty-variables.yaml")
+	testutils.Require(t).NoError(err)
+	scenario := tests[0]
+	vars := newVariables()
+	vars.Load(scenario.CombinedVariables)
+	for _, name := range []string{"phone", "email"} {
+		testutils.Assert(t).Equal("", vars.Perform("{{ $"+name+" }}"))
+		raw, ok := scenario.TypedVariables[name]
+		testutils.Require(t).True(ok)
+		vars.SetValue(name, raw)
+		value, err := vars.Resolve("{{ $" + name + " }}")
+		testutils.Require(t).NoError(err)
+		testutils.Assert(t).Equal(nil, value)
+	}
+
+	mock := vars.Apply(scenario).MocksDefinition["customer"].(map[string]any)
+	testutils.Assert(t).Equal(`{"phone":"","email":"","literal":"null"}`, mock["body"])
+}

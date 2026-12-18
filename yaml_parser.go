@@ -48,7 +48,7 @@ func parseTestDefinitionFile(absPath string) ([]*Test, error) {
 			testDefinitions[i].typedVariables = d.Variables
 			for k, v := range d.Variables {
 				if v == nil {
-					testDefinitions[i].Variables[k] = "null"
+					testDefinitions[i].Variables[k] = ""
 				}
 			}
 		}
