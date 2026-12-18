@@ -32,7 +32,7 @@ test:
 	go test -race -v $(TEST_PACKAGES)
 
 test-integration:
-	sh integration/run.sh
+	sh testdata/integration/run.sh
 
 lint:
 	golangci-lint run -v $(TEST_PACKAGES) ./integration/...
