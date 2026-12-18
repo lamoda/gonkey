@@ -45,6 +45,9 @@ func (o *AllureReportOutput) Process(result *models.Result) error {
 		*bytes.NewBufferString(fmt.Sprintf(`Body: %s`, result.ResponseBody)),
 		"txt")
 
+	for _, summary := range result.AssertionSummaries {
+		o.allure.AddAttachment(*bytes.NewBufferString("Asynchronous assertion"), *bytes.NewBufferString(summary), "txt")
+	}
 	for i, dbresult := range result.DatabaseResult {
 		if dbresult.Query != "" {
 			o.allure.AddAttachment(

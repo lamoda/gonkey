@@ -52,9 +52,12 @@ type config struct {
 }
 
 type storages struct {
-	db         *sql.DB
-	aerospike  *aerospikeAdapter.Client
-	clickhouse clickhouse.Conn
+	db            *sql.DB
+	aerospike     *aerospikeAdapter.Client
+	clickhouse    clickhouse.Conn
+	redis         *redis.Client
+	valkey        valkey.Client
+	valkeyOptions valkey.ClientOption
 }
 
 const clickhouseType = "clickhouse"
@@ -101,6 +104,12 @@ func main() {
 	}
 
 	err = testsRunner.Run()
+	if storages.redis != nil {
+		_ = storages.redis.Close()
+	}
+	if storages.valkey != nil {
+		storages.valkey.Close()
+	}
 	if storages.clickhouse != nil {
 		_ = storages.clickhouse.Close()
 	}
@@ -124,7 +133,27 @@ func main() {
 }
 
 func initStorages(cfg config) storages {
-	if cfg.DbType == clickhouseType {
+	switch cfg.DbType {
+	case fixtures.RedisParam:
+		options, err := redis.ParseURL(cfg.RedisURL)
+		if err != nil {
+			log.Fatal("redis_url attribute is not a valid URL")
+		}
+		options.ContextTimeoutEnabled = true
+
+		return storages{redis: redis.NewClient(options)}
+	case fixtures.ValkeyParam:
+		options, err := valkey.ParseURL(cfg.ValkeyURL)
+		if err != nil {
+			log.Fatal("valkey_url attribute is not a valid URL")
+		}
+		client, err := valkey.NewClient(options)
+		if err != nil {
+			log.Fatal("Could not open Valkey: ", err)
+		}
+
+		return storages{valkey: client, valkeyOptions: options}
+	case clickhouseType:
 		options, err := clickhouse.ParseDSN(cfg.DbDsn)
 		if err != nil {
 			log.Fatal("Invalid ClickHouse DSN: ", err)
@@ -165,23 +194,15 @@ func initLoaders(ctx context.Context, storages storages, cfg config) fixtures.Lo
 			Debug:    cfg.Debug,
 			DbType:   fixtures.FetchDbType(cfg.DbType),
 		})
-	case cfg.DbType == fixtures.RedisParam:
-		redisOptions, err := redis.ParseURL(cfg.RedisURL)
-		if err != nil {
-			log.Panic("redis_url attribute is not a valid URL")
-		}
+	case storages.redis != nil:
 		fixturesLoader = redisLoader.New(redisLoader.LoaderOptions{
 			FixtureDir: cfg.FixturesLocation,
-			Redis:      redisOptions,
+			Redis:      storages.redis.Options(),
 		})
-	case cfg.DbType == fixtures.ValkeyParam:
-		valkeyOptions, err := valkey.ParseURL(cfg.ValkeyURL)
-		if err != nil {
-			log.Fatal("valkey_url attribute is not a valid URL")
-		}
+	case storages.valkey != nil:
 		fixturesLoader = valkeyLoader.New(valkeyLoader.LoaderOptions{
 			FixtureDir: cfg.FixturesLocation,
-			Valkey:     valkeyOptions,
+			Valkey:     storages.valkeyOptions,
 		})
 	default:
 		log.Fatal(errors.New("you should specify db_dsn to load fixtures"))
@@ -212,11 +233,19 @@ func validateConfig(cfg *config) {
 
 func addCheckers(ctx context.Context, r *runner.Runner, storages storages) {
 	r.AddCheckers(response_body.NewChecker())
+	if storages.redis != nil {
+		r.AddCheckers(redisLoader.NewChecker(storages.redis))
+	}
+	if storages.valkey != nil {
+		r.AddCheckers(valkeyLoader.NewChecker(storages.valkey))
+	}
 	if storages.clickhouse != nil {
 		r.AddCheckers(clickhouseStorage.NewChecker(ctx, storages.clickhouse))
 	}
 	if storages.db != nil {
 		r.AddCheckers(response_db.NewChecker(storages.db))
+	} else if storages.aerospike != nil {
+		r.AddCheckers(aerospikeAdapter.NewChecker(storages.aerospike))
 	}
 }
 
@@ -285,8 +314,8 @@ func getConfig() config {
 		"",
 		"Aerospike host for fixtures in form of 'host:port/namespace' (WARNING! Aerospike sets will be truncated)",
 	)
-	flag.StringVar(&cfg.RedisURL, "redis_url", "", "Redis server URL for fixture loading")
-	flag.StringVar(&cfg.ValkeyURL, "valkey_url", "", "Valkey server URL for fixture loading")
+	flag.StringVar(&cfg.RedisURL, "redis_url", "", "Redis server URL for fixtures and dbChecks")
+	flag.StringVar(&cfg.ValkeyURL, "valkey_url", "", "Valkey server URL for fixtures and dbChecks")
 	flag.StringVar(&cfg.FixturesLocation, "fixtures", "", "Path to fixtures directory")
 	flag.StringVar(&cfg.EnvFile, "env-file", "", "Path to env-file")
 	flag.BoolVar(&cfg.Allure, "allure", true, "Make Allure report")

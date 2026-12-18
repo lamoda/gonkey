@@ -3,11 +3,13 @@ package mocks
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
 
 	"github.com/lamoda/gonkey/v2/compare"
+	"github.com/lamoda/gonkey/v2/internal/eventually"
 )
 
 type Loader struct {
@@ -93,6 +95,7 @@ func (l *Loader) loadDefinition(path string, rawDef any) (*Definition, error) {
 		"requestConstraints",
 		"strategy",
 		"calls",
+		"eventually",
 		"variablesToSet",
 	}
 
@@ -122,6 +125,10 @@ func (l *Loader) loadDefinition(path string, rawDef any) (*Definition, error) {
 	}
 
 	definition := NewDefinition(path, requestConstraints, replyStrategy, callsConstraint)
+	definition.policy, err = mockPolicy(def)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
 	definition.variablesToSet = variablesToSet
 	return definition, nil
 }
@@ -185,7 +192,8 @@ func (l *Loader) loadStrategy(path, strategyName string, definition map[string]a
 		return l.loadFileStrategy(path, definition)
 	case "constant":
 		*ak = append(*ak, "body", "statusCode", "headers")
-		return l.loadConstantStrategy(definition, true)
+		_, hasStatus := toInt(definition["statusCode"])
+		return l.loadConstantStrategy(definition, !hasStatus)
 	case "delay":
 		*ak = append(*ak, "duration", "body", "statusCode", "headers")
 		return l.loadDelayStrategy(path, definition, false)
@@ -661,4 +669,56 @@ func validateMapKeys(m map[string]any, allowedKeys ...string) error {
 		}
 	}
 	return nil
+}
+
+func mockPolicy(def map[string]any) (*eventually.Policy, error) {
+	raw, ok := def["eventually"]
+	if !ok {
+		return nil, nil
+	}
+	calls, _ := toInt(def["calls"])
+	if calls <= 0 {
+		return nil, errors.New("eventually requires positive calls")
+	}
+	fields, _ := raw.(map[string]any)
+	return eventually.Parse(fields)
+}
+
+// ValidateEventually checks policies on a definition and its strategy children.
+func ValidateEventually(raw any, retry bool) error {
+	enabled, err := HasCallPolicy(raw)
+	if err != nil {
+		return err
+	}
+	if enabled && retry {
+		return errors.New("retry and eventually cannot be combined")
+	}
+	return nil
+}
+
+// HasCallPolicy validates a definition tree and reports whether it needs a running mock.
+func HasCallPolicy(raw any) (bool, error) {
+	def, _ := raw.(map[string]any)
+	policy, err := mockPolicy(def)
+	if err != nil {
+		return false, err
+	}
+	enabled := policy != nil
+	for _, key := range []string{"uris", "sequence", "methods"} {
+		var children []any
+		switch nested := def[key].(type) {
+		case map[string]any:
+			children = slices.Collect(maps.Values(nested))
+		case []any:
+			children = nested
+		}
+		for _, child := range children {
+			active, err := HasCallPolicy(child)
+			if err != nil {
+				return false, err
+			}
+			enabled = enabled || active
+		}
+	}
+	return enabled, nil
 }

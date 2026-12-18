@@ -11,7 +11,9 @@ import (
 	"text/template"
 	"time"
 
+	"github.com/lamoda/gonkey/v2/internal/eventually"
 	"github.com/lamoda/gonkey/v2/internal/yamlcompat"
+	"github.com/lamoda/gonkey/v2/mocks"
 	"github.com/lamoda/gonkey/v2/models"
 )
 
@@ -111,7 +113,7 @@ func substituteArgsToMap(tmpl map[string]string, args map[string]any) (map[strin
 func makeTestFromDefinition(filePath string, testDefinition TestDefinition) ([]*models.Test, error) {
 	var tests []*models.Test
 
-	retry, err := compileRetryPolicy(testDefinition.Retry)
+	retry, err := compilePolicies(testDefinition)
 	if err != nil {
 		return nil, fmt.Errorf("%s: test %q: %w", filePath, testDefinition.Name, err)
 	}
@@ -193,7 +195,8 @@ func makeTestFromDefinition(filePath string, testDefinition TestDefinition) ([]*
 	maps.Copy(combinedVariables, testDefinition.Variables)
 
 	// produce as many tests as cases defined
-	for caseIdx, testCase := range testDefinition.Cases {
+	for caseIdx := range testDefinition.Cases {
+		testCase := &testDefinition.Cases[caseIdx]
 		test := base
 
 		if testCase.Description != "" {
@@ -293,7 +296,7 @@ func makeTestFromDefinition(filePath string, testDefinition TestDefinition) ([]*
 			}
 		}
 
-		test.DatabaseChecks, err = compileDatabaseChecks(testDefinition.DatabaseChecks, &testCase)
+		test.DatabaseChecks, err = compileDatabaseChecks(testDefinition.DatabaseChecks, testCase)
 		if err != nil {
 			return nil, err
 		}
@@ -330,7 +333,8 @@ func compilePreparedChecks(testDefinition TestDefinition) ([]models.PreparedStor
 	if testDefinition.LegacyKafka != nil {
 		return nil, errors.New("move top-level kafka to dbChecks with dbName and options")
 	}
-	for _, check := range testDefinition.DatabaseChecks {
+	for i := range testDefinition.DatabaseChecks {
+		check := &testDefinition.DatabaseChecks[i]
 		if check.Options == nil {
 			continue
 		}
@@ -346,7 +350,8 @@ func compilePreparedChecks(testDefinition TestDefinition) ([]models.PreparedStor
 
 func compileDatabaseChecks(definitions []DatabaseCheck, testCase *CaseData) ([]models.DatabaseCheck, error) {
 	checks := make([]models.DatabaseCheck, 0, len(definitions))
-	for _, definition := range definitions {
+	for i := range definitions {
+		definition := &definitions[i]
 		if definition.Options != nil {
 			continue
 		}
@@ -354,6 +359,17 @@ func compileDatabaseChecks(definitions []DatabaseCheck, testCase *CaseData) ([]m
 			Name:     definition.DbName,
 			Query:    definition.DbQueryTmpl,
 			Response: definition.DbResponseTmpl,
+		}
+		if definition.Eventually.Kind != 0 {
+			var fields map[string]any
+			if err := definition.Eventually.Load(&fields); err != nil {
+				return nil, fmt.Errorf("eventually: %w", err)
+			}
+			p, err := eventually.Parse(fields)
+			if err != nil {
+				return nil, err
+			}
+			check.Eventually = p
 		}
 		if testCase != nil {
 			var err error
@@ -365,6 +381,9 @@ func compileDatabaseChecks(definitions []DatabaseCheck, testCase *CaseData) ([]m
 			if err != nil {
 				return nil, err
 			}
+		}
+		if check.Eventually != nil && strings.TrimSpace(check.Query) == "" {
+			return nil, fmt.Errorf("dbChecks[%d]: eventually requires a non-empty dbQuery", i)
 		}
 		checks = append(checks, check)
 	}
@@ -386,4 +405,42 @@ func substituteDatabaseResponse(templates []string, args map[string]any) ([]stri
 	}
 
 	return rows, nil
+}
+
+func compilePolicies(testDefinition TestDefinition) (models.RetryPolicy, error) {
+	if err := validateEventually(testDefinition); err != nil {
+		return models.RetryPolicy{}, err
+	}
+
+	return compileRetryPolicy(testDefinition.Retry)
+}
+
+func validateEventually(testDefinition TestDefinition) error {
+	for i := range testDefinition.Cases {
+		if testDefinition.Cases[i].Eventually.Kind != 0 {
+			return fmt.Errorf("cases[%d]: eventually belongs on a dbCheck or mock definition", i)
+		}
+	}
+	if testDefinition.Eventually.Kind != 0 {
+		return errors.New("eventually belongs on a dbCheck or mock definition")
+	}
+	for i := range testDefinition.DatabaseChecks {
+		d := &testDefinition.DatabaseChecks[i]
+		if d.Eventually.Kind == 0 {
+			continue
+		}
+		if testDefinition.Retry.Count > 0 {
+			return fmt.Errorf("dbChecks[%d]: retry and eventually cannot be combined", i)
+		}
+		if d.Options != nil || strings.TrimSpace(d.DbQueryTmpl) == "" || d.DbResponseTmpl == nil {
+			return fmt.Errorf("dbChecks[%d]: eventually requires dbQuery and dbResponse", i)
+		}
+	}
+	for name, raw := range testDefinition.MocksDefinition {
+		if err := mocks.ValidateEventually(raw, testDefinition.Retry.Count > 0); err != nil {
+			return fmt.Errorf("mock %q: %w", name, err)
+		}
+	}
+
+	return nil
 }

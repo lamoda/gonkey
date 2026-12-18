@@ -1,6 +1,7 @@
 package response_db
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 
@@ -39,6 +40,10 @@ func NewMultiDbCheckerWithConfig(dbMap map[string]DBConfig) checker.CheckerInter
 }
 
 func (c *ResponseMultiDbChecker) Check(t *models.Test, result *models.Result) ([]error, error) {
+	return c.CheckContext(context.Background(), t, result)
+}
+
+func (c *ResponseMultiDbChecker) CheckContext(ctx context.Context, t *models.Test, result *models.Result) ([]error, error) {
 	var errors []error
 
 	for _, dbCheck := range t.DatabaseChecks {
@@ -47,8 +52,7 @@ func (c *ResponseMultiDbChecker) Check(t *models.Test, result *models.Result) ([
 			return nil, fmt.Errorf("DB name %s not mapped for test \"%s\"", dbCheck.Name, t.Name)
 		}
 
-		queryIndex := len(result.DatabaseResult)
-		errs, err := dbChecker.check(t.Name, t.ComparisonParams.IgnoreDbOrdering, dbCheck, result, queryIndex)
+		errs, err := checker.CheckDatabase(ctx, dbChecker, t, result, dbCheck)
 		if err != nil {
 			return nil, err
 		}

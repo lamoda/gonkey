@@ -1,6 +1,7 @@
 package response_db
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -15,7 +16,7 @@ import (
 )
 
 type ResponseDbChecker struct {
-	query func(string) ([]string, error)
+	query func(context.Context, string) ([]string, error)
 }
 
 func NewChecker(dbConnect *sql.DB) checker.CheckerInterface {
@@ -33,22 +34,78 @@ func newSQLChecker(db *sql.DB, dbType fixtures.DbType) *ResponseDbChecker {
 		queryRows = queryMySQLRows
 	}
 
-	return &ResponseDbChecker{query: func(query string) ([]string, error) {
-		return queryRows(query, db)
+	return &ResponseDbChecker{query: func(ctx context.Context, query string) ([]string, error) {
+		return queryRows(ctx, query, db)
 	}}
 }
 
 // NewCheckerWithQuery creates a checker that uses query to execute dbQuery
 // and return one JSON string per row.
 func NewCheckerWithQuery(query func(string) ([]string, error)) checker.CheckerInterface {
-	return &ResponseDbChecker{query: query}
+	return &ResponseDbChecker{query: func(_ context.Context, q string) ([]string, error) { return query(q) }}
+}
+
+// NewCheckerWithContextQuery runs queries with the assertion deadline while preserving
+// the adapter context's values, cancellation and earlier deadline.
+func NewCheckerWithContextQuery(base context.Context, query func(context.Context, string) ([]string, error)) checker.CheckerInterface {
+	return &ResponseDbChecker{query: func(ctx context.Context, q string) ([]string, error) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if ctx.Done() == nil {
+			return query(base, q)
+		}
+		var queryCtx context.Context
+		var cancel context.CancelFunc
+		if deadline, ok := ctx.Deadline(); ok {
+			queryCtx, cancel = context.WithDeadline(base, deadline)
+		} else {
+			queryCtx, cancel = context.WithCancel(base)
+		}
+		done := make(chan struct{})
+		stop := context.AfterFunc(ctx, func() { cancel(); close(done) })
+		defer func() {
+			if !stop() {
+				<-done
+			}
+			cancel()
+		}()
+
+		return query(queryCtx, q)
+	}}
+}
+
+// CheckRows applies the standard comparison and polling rules to a storage
+// query returning one JSON string per row.
+func CheckRows(
+	ctx context.Context,
+	t *models.Test,
+	result *models.Result,
+	query func(context.Context, string) ([]string, error),
+) ([]error, error) {
+	c := ResponseDbChecker{query: query}
+
+	return c.CheckContext(ctx, t, result)
 }
 
 func (c *ResponseDbChecker) Check(t *models.Test, result *models.Result) ([]error, error) {
+	return c.CheckContext(context.Background(), t, result)
+}
+
+func (c *ResponseDbChecker) CheckContext(ctx context.Context, t *models.Test, result *models.Result) ([]error, error) {
 	var errors []error
 	for _, dbCheck := range t.AllDatabaseChecks() {
+		if dbCheck.Eventually != nil {
+			errs, err := checker.CheckDatabase(ctx, c, t, result, dbCheck)
+			if err != nil {
+				return nil, err
+			}
+			errors = append(errors, errs...)
+
+			continue
+		}
 		queryIndex := len(result.DatabaseResult)
-		errs, err := c.check(t.Name, t.ComparisonParams.IgnoreDbOrdering, dbCheck, result, queryIndex)
+		errs, err := c.check(ctx, t.Name, t.ComparisonParams.IgnoreDbOrdering, dbCheck, result, queryIndex)
 		if err != nil {
 			return nil, err
 		}
@@ -59,7 +116,7 @@ func (c *ResponseDbChecker) Check(t *models.Test, result *models.Result) ([]erro
 }
 
 func (c *ResponseDbChecker) check(
-	testName string,
+	ctx context.Context, testName string,
 	ignoreOrdering bool,
 	t models.DatabaseCheck,
 	result *models.Result,
@@ -77,7 +134,7 @@ func (c *ResponseDbChecker) check(
 		return nil, fmt.Errorf("expected DB response not found for test \"%s\"", testName)
 	}
 
-	actualDbResponse, err := c.query(t.Query)
+	actualDbResponse, err := c.query(ctx, t.Query)
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +206,7 @@ func CompareResponse(testName string, ignoreOrdering bool, query string, expecte
 	return errors, nil
 }
 
-func queryPostgresRows(dbQuery string, db *sql.DB) ([]string, error) {
+func queryPostgresRows(ctx context.Context, dbQuery string, db *sql.DB) ([]string, error) {
 	var dbResponse []string
 	var jsonString string
 
@@ -157,7 +214,7 @@ func queryPostgresRows(dbQuery string, db *sql.DB) ([]string, error) {
 		dbQuery = dbQuery[:idx]
 	}
 
-	rows, err := db.Query(fmt.Sprintf("SELECT row_to_json(rows) FROM (%s) rows;", dbQuery))
+	rows, err := db.QueryContext(ctx, fmt.Sprintf("SELECT row_to_json(rows) FROM (%s) rows;", dbQuery))
 	if err != nil {
 		return nil, err
 	}
