@@ -1,0 +1,5 @@
+inherits: [customer]
+tables:
+  engine_order:
+    - owner: "{{$customerId}}"
+      token: $customer.token

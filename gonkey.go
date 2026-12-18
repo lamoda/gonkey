@@ -56,7 +56,7 @@ func RunTests(t *testing.T, baseURL, testsPath string, options ...Option) {
 		opts.config.Preparers[name] = storage.Preparer
 	}
 	opts.config.Preparers[""] = opts.config.Preparers[opts.storages.defaultName]
-	opts.testing.LoadFixtures = opts.storages.loadFixtures
+	opts.testing.LoadFixtures = opts.storages.loadWithVariables
 
 	testrunner.RunWithTesting(t, opts.config, opts.testing, opts.storages)
 }

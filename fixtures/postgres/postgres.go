@@ -2,17 +2,14 @@ package postgres
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
-	"maps"
-	"os"
-	"regexp"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
-	"github.com/lamoda/gonkey/v2/internal/yamlcompat"
+	"github.com/lamoda/gonkey/v2/internal/fixtureengine"
+	"github.com/lamoda/gonkey/v2/variables"
 )
 
 type LoaderPostgres struct {
@@ -22,22 +19,6 @@ type LoaderPostgres struct {
 	resetWithDelete bool
 }
 
-type row map[string]any
-
-type table []row
-
-type rowsDict map[string]row
-
-type fixture struct {
-	Inherits  []string
-	Tables    yamlcompat.MapSlice
-	Templates yamlcompat.MapSlice
-}
-
-type loadedTable struct {
-	name tableName
-	rows table
-}
 type tableName struct {
 	name   string
 	schema string
@@ -58,15 +39,12 @@ func newTableName(source string) tableName {
 	return lt
 }
 
-func (t *tableName) getFullName() string {
-	return fmt.Sprintf("%q.%q", t.schema, t.name)
+func (t tableName) getFullName() string {
+	return quoteIdentifier(t.schema) + "." + quoteIdentifier(t.name)
 }
 
-type loadContext struct {
-	files          []string
-	tables         []loadedTable
-	refsDefinition rowsDict
-	refsInserted   rowsDict
+func quoteIdentifier(s string) string {
+	return `"` + strings.ReplaceAll(s, `"`, `""`) + `"`
 }
 
 // Option configures optional LoaderPostgres behaviour.
@@ -88,162 +66,47 @@ func WithDeleteReset() Option {
 }
 
 func (f *LoaderPostgres) Load(names []string) error {
-	ctx := loadContext{
-		refsDefinition: make(rowsDict),
-		refsInserted:   make(rowsDict),
-	}
-	// gather data from files
-	for _, name := range names {
-		err := f.loadFile(name, &ctx)
-		if err != nil {
-			return fmt.Errorf("unable to load fixture %s: %s", name, err.Error())
-		}
-	}
-
-	return f.loadTables(&ctx)
+	return f.LoadWithVariables(names, variables.New())
 }
 
-func (f *LoaderPostgres) loadFile(name string, ctx *loadContext) error {
-	candidates := []string{
-		f.location + "/" + name,
-		f.location + "/" + name + ".yml",
-		f.location + "/" + name + ".yaml",
-	}
-	var err error
-	var file string
-	for _, candidate := range candidates {
-		if _, err = os.Stat(candidate); err == nil {
-			file = candidate
-
-			break
-		}
-	}
+func (f *LoaderPostgres) LoadWithVariables(names []string, vars *variables.Variables) error {
+	plan, err := fixtureengine.Prepare(f.location, names, vars)
 	if err != nil {
 		return err
 	}
-	// skip previously loaded files
-	if inArray(file, ctx.files) {
-		return nil
+	if len(plan.Tables) == 0 {
+		return plan.Run(nil)
 	}
-	if f.debug {
-		fmt.Println("Loading", file)
-	}
-	data, err := os.ReadFile(file)
-	if err != nil {
-		return err
-	}
-	ctx.files = append(ctx.files, file)
-
-	return f.loadYml(data, ctx)
-}
-
-func (f *LoaderPostgres) loadYml(data []byte, ctx *loadContext) error {
-	// read yml into struct
-	var loadedFixture fixture
-	if err := yamlcompat.Unmarshal(data, &loadedFixture); err != nil {
-		return err
-	}
-
-	// load inherits
-	for _, inheritFile := range loadedFixture.Inherits {
-		if err := f.loadFile(inheritFile, ctx); err != nil {
-			return err
-		}
-	}
-
-	// loadedFixture.templates preserves declaration order.
-	for _, template := range loadedFixture.Templates {
-		name := template.Key.(string)
-		if _, ok := ctx.refsDefinition[name]; ok {
-			return fmt.Errorf("unable to load template %s: duplicating ref name", name)
-		}
-		fields, ok := yamlcompat.Normalize(template.Value).(map[string]any)
-		if !ok {
-			return fmt.Errorf("expected map as template %s", name)
-		}
-		row := make(row, len(fields))
-		maps.Copy(row, fields)
-		if base, ok := row["$extend"]; ok {
-			base := base.(string)
-			baseRow, err := f.resolveReference(ctx.refsDefinition, base)
-			if err != nil {
-				return err
-			}
-			maps.Copy(baseRow, row)
-			row = baseRow
-		}
-		ctx.refsDefinition[name] = row
-		if f.debug {
-			rowJSON, _ := json.Marshal(row)
-			fmt.Printf("Populating ref %s as %s from template\n", name, string(rowJSON))
-		}
-	}
-
-	// loadedFixture.tables preserves declaration order.
-	for _, sourceTable := range loadedFixture.Tables {
-		sourceRows, ok := sourceTable.Value.([]any)
-		if !ok {
-			return errors.New("expected array at root level")
-		}
-		rows := make(table, len(sourceRows))
-		for i := range sourceRows {
-			sourceFields, ok := yamlcompat.Normalize(sourceRows[i]).(map[string]any)
-			if !ok {
-				return errors.New("expected map as table row")
-			}
-			fields := make(row, len(sourceFields))
-			maps.Copy(fields, sourceFields)
-			rows[i] = fields
-		}
-		lt := loadedTable{
-			name: newTableName(sourceTable.Key.(string)),
-			rows: rows,
-		}
-		ctx.tables = append(ctx.tables, lt)
-	}
-
-	return nil
-}
-
-func (f *LoaderPostgres) loadTables(ctx *loadContext) error {
-	if len(ctx.tables) == 0 {
-		return nil
-	}
-
 	tx, err := f.begin()
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-
-	// truncate first
-	if err := f.truncateTables(tx, ctx.tables...); err != nil {
+	if err := f.truncateTables(tx, plan.Tables...); err != nil {
 		return err
 	}
-
-	// then load data
-	for _, lt := range ctx.tables {
-		if len(lt.rows) == 0 {
-			continue
-		}
-		if err := f.loadTable(ctx, tx, lt.name, lt.rows); err != nil {
-			return fmt.Errorf("failed to load table '%s' because:\n%w", lt.name.getFullName(), err)
-		}
+	if err := plan.Run(func(name string, rows []fixtureengine.Record) ([]fixtureengine.Row, error) {
+		return f.insert(tx, newTableName(name), rows)
+	}); err != nil {
+		return err
 	}
-	// alter the sequences so they contain max id + 1
 	if err := f.fixSequences(tx); err != nil {
 		return err
 	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	plan.Publish(vars)
 
-	return tx.Commit()
+	return nil
 }
 
 // truncateTables truncates table.
-func (f *LoaderPostgres) truncateTables(tx Transaction, tables ...loadedTable) error {
+func (f *LoaderPostgres) truncateTables(tx Transaction, tables ...string) error {
 	set := make(map[string]struct{})
 	tablesToTruncate := make([]string, 0, len(tables))
 	for _, t := range tables {
-		tableName := t.name.getFullName()
+		tableName := newTableName(t).getFullName()
 		if _, ok := set[tableName]; ok {
 			// already truncated
 			continue
@@ -291,79 +154,64 @@ func (f *LoaderPostgres) deleteTables(tx Transaction, tables []string) error {
 	return tx.Exec("SET LOCAL session_replication_role = DEFAULT")
 }
 
-func (f *LoaderPostgres) loadTable(ctx *loadContext, tx Transaction, t tableName, rows table) error {
-	// $extend keyword allows to import values from a named row
-	for i, row := range rows {
-		if _, ok := row["$extend"]; !ok {
-			continue
+type parameterQuery interface {
+	QueryArgs(string, ...any) (Rows, error)
+}
+
+func (f *LoaderPostgres) insert(tx Transaction, t tableName, rows []fixtureengine.Record) ([]fixtureengine.Row, error) {
+	if len(rows) > 1 && onlyDefaults(rows) {
+		var out []fixtureengine.Row
+		for _, r := range rows {
+			result, err := f.insert(tx, t, []fixtureengine.Record{r})
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, result...)
 		}
-		base := row["$extend"].(string)
-		baseRow, err := f.resolveReference(ctx.refsDefinition, base)
-		if err != nil {
-			return err
-		}
-		maps.Copy(baseRow, row)
-		rows[i] = baseRow
+
+		return out, nil
 	}
-	// build SQL
-	query, err := f.buildInsertQuery(ctx, t, rows)
+	binder, bind := tx.(parameterQuery)
+	var args []any
+	query, err := buildInsertQuery(t, rows, bind, &args)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if f.debug {
+	if f.debug && bind {
 		fmt.Println("Issuing SQL:", query)
 	}
-	// issuing query
-	insertedRows, err := tx.Query(query)
+	var result Rows
+	if bind {
+		result, err = binder.QueryArgs(query, args...)
+	} else {
+		result, err = tx.Query(query)
+	}
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer func() { _ = insertedRows.Close() }()
-	// reading results
-	// here I assume that returning rows go in the same
-	// order as values were passed to INSERT statement
-	for _, row := range rows {
-		if !insertedRows.Next() {
-			break
-		}
-		if name, ok := row["$name"]; ok {
-			name := name.(string)
-			if _, ok := ctx.refsDefinition[name]; ok {
-				return fmt.Errorf("duplicating ref name %s", name)
+	defer func() { _ = result.Close() }()
+	var out []fixtureengine.Row
+	for result.Next() {
+		var values fixtureengine.Row
+		if i := len(out); i < len(rows) && rows[i].Name != "" {
+			var data string
+			if err := result.Scan(&data); err != nil {
+				return nil, err
 			}
-			// read values
-			var rowJSON string
-			if err := insertedRows.Scan(&rowJSON); err != nil {
-				return err
-			}
-			// decode json
-			values := make(map[string]any)
-			if err := json.Unmarshal([]byte(rowJSON), &values); err != nil {
-				return err
-			}
-			// add to references
-			ctx.refsDefinition[name] = row
-			if f.debug {
-				rowJSON, _ := json.Marshal(row)
-				fmt.Printf("Populating ref %s as %s from row definition\n", name, string(rowJSON))
-			}
-			ctx.refsInserted[name] = values
-			if f.debug {
-				valuesJSON, _ := json.Marshal(values)
-				fmt.Printf("Populating ref %s as %s from inserted values\n", name, string(valuesJSON))
+			decoder := json.NewDecoder(strings.NewReader(data))
+			decoder.UseNumber()
+			if err := decoder.Decode(&values); err != nil {
+				return nil, err
 			}
 		}
+		out = append(out, values)
 	}
 
-	// iterate through any remaining rows and check for an error
-	for insertedRows.Next() {
-		continue
-	}
-	if err := insertedRows.Err(); err != nil {
-		return fmt.Errorf("failed to execute query. DB returned error:\n%w", err)
-	}
+	return out, result.Err()
+}
 
-	return err
+func onlyDefaults(rows []fixtureengine.Record) bool {
+	return !slices.ContainsFunc(rows, func(r fixtureengine.Record) bool { return len(r.Values) > 0 })
 }
 
 func (f *LoaderPostgres) fixSequences(tx Transaction) error {
@@ -399,15 +247,12 @@ END$$
 
 // buildInsertQuery builds SQL query for data insertion
 // based on values read from yaml.
-func (f *LoaderPostgres) buildInsertQuery(ctx *loadContext, t tableName, rows table) (string, error) {
+func buildInsertQuery(t tableName, rows []fixtureengine.Record, bind bool, args *[]any) (string, error) {
 	// first pass, collecting all the fields
 	var fields []string
 	fieldPresence := make(map[string]bool)
 	for _, row := range rows {
-		for name := range row {
-			if name != "" && name[0] == '$' {
-				continue
-			}
+		for name := range row.Values {
 			if _, ok := fieldPresence[name]; !ok {
 				fieldPresence[name] = true
 				fields = append(fields, name)
@@ -415,28 +260,35 @@ func (f *LoaderPostgres) buildInsertQuery(ctx *loadContext, t tableName, rows ta
 		}
 	}
 	sort.Strings(fields)
+
+	if len(fields) == 0 {
+		return fmt.Sprintf("INSERT INTO %s AS row DEFAULT VALUES RETURNING row_to_json(row)", t.getFullName()), nil
+	}
 	// second pass, collecting values
 	dbValues := make([]string, len(rows))
 	for i, row := range rows {
 		dbValuesRow := make([]string, len(fields))
 		for k, name := range fields {
-			value, present := row[name]
+			value, present := row.Values[name]
 			if !present {
 				dbValuesRow[k] = "default" // default is a PostgreSQL keyword
 
 				continue
 			}
-			// resolve references
-			if stringValue, ok := value.(string); ok {
-				if stringValue != "" && stringValue[0] == '$' {
-					var err error
-					dbValuesRow[k], err = f.resolveExpression(stringValue, ctx)
-					if err != nil {
-						return "", err
-					}
 
-					continue
+			if eval, ok := value.(fixtureengine.Eval); ok {
+				dbValuesRow[k] = "(" + string(eval) + ")"
+				continue
+			}
+			if bind {
+				var arg any
+				if value != nil {
+					arg = variables.Text(value)
 				}
+				*args = append(*args, arg)
+				dbValuesRow[k] = "$" + strconv.Itoa(len(*args))
+
+				continue
 			}
 			dbValue, err := toDbValue(value)
 			if err != nil {
@@ -448,78 +300,12 @@ func (f *LoaderPostgres) buildInsertQuery(ctx *loadContext, t tableName, rows ta
 	}
 	// quote fields
 	for i, field := range fields {
-		fields[i] = "\"" + field + "\""
+		fields[i] = quoteIdentifier(field)
 	}
 
 	query := "INSERT INTO %s AS row (%s) VALUES %s RETURNING row_to_json(row)"
 
 	return fmt.Sprintf(query, t.getFullName(), strings.Join(fields, ", "), strings.Join(dbValues, ", ")), nil
-}
-
-// resolveExpression converts expressions starting with dollar sign into a value
-// supporting expressions:
-// - $eval()               - executes an SQL expression, e.g. $eval(CURRENT_DATE)
-// - $recordName.fieldName - using value of previously inserted named record.
-func (f *LoaderPostgres) resolveExpression(expr string, ctx *loadContext) (string, error) {
-	if expr[:5] == "$eval" {
-		re := regexp.MustCompile(`^\$eval\((.+)\)$`)
-		if matches := re.FindStringSubmatch(expr); matches != nil {
-			return "(" + matches[1] + ")", nil
-		}
-
-		return "", fmt.Errorf("icorrect $eval() usage: %s", expr)
-	}
-
-	value, err := f.resolveFieldReference(ctx.refsInserted, expr)
-	if err != nil {
-		return "", nil
-	}
-
-	return toDbValue(value)
-}
-
-// resolveReference finds previously stored reference by its name.
-func (f *LoaderPostgres) resolveReference(refs rowsDict, refName string) (row, error) {
-	target, ok := refs[refName]
-	if !ok {
-		return nil, fmt.Errorf("undefined reference %s", refName)
-	}
-	// make a copy of referencing data to prevent spoiling the source
-	// by the way removing $-records from base row
-	targetCopy := make(row, len(target))
-	for k, v := range target {
-		if k == "" || k[0] != '$' {
-			targetCopy[k] = v
-		}
-	}
-
-	return targetCopy, nil
-}
-
-// resolveFieldReference finds previously stored reference by name
-// and return value of its field.
-func (f *LoaderPostgres) resolveFieldReference(refs rowsDict, ref string) (any, error) {
-	parts := strings.SplitN(ref, ".", 2)
-	if len(parts) < 2 || len(parts[0]) < 2 || len(parts[1]) < 1 {
-		return nil, fmt.Errorf("invalid reference %s, correct form is $refName.field", ref)
-	}
-	// remove leading $
-	refName := parts[0][1:]
-	target, ok := refs[refName]
-	if !ok {
-		return nil, fmt.Errorf("undefined reference %s", refName)
-	}
-	value, ok := target[parts[1]]
-	if !ok {
-		return nil, fmt.Errorf("undefined reference field %s", parts[1])
-	}
-
-	return value, nil
-}
-
-// inArray checks whether the needle is present in haystack slice.
-func inArray(needle string, haystack []string) bool {
-	return slices.Contains(haystack, needle)
 }
 
 // toDbValue prepares value to be passed in SQL query

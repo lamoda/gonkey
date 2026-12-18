@@ -52,3 +52,7 @@ func (tx sqlTransaction) Exec(query string) error {
 func (tx sqlTransaction) Query(query string) (Rows, error) {
 	return tx.Tx.Query(query) //nolint:rowserrcheck // loadTable checks Rows.Err after iteration.
 }
+
+func (tx sqlTransaction) QueryArgs(query string, args ...any) (Rows, error) {
+	return tx.Tx.Query(query, args...) //nolint:rowserrcheck // insert checks Rows.Err.
+}

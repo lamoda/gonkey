@@ -783,6 +783,64 @@ env-файл удобно использовать для локальных з�
 
 ## Фикстуры
 
+### Fixture Engine для PostgreSQL
+
+Для `database/sql` и pgx переменную можно объявить один раз и использовать в фикстурах, HTTP и проверках. В примере PostgreSQL генерирует числовой `customers.id`. Для YAML фикстур в редакторе подключите [fixture.schema.json](fixture.schema.json).
+
+```yaml
+# test.yaml
+- name: Customer orders
+  method: GET
+  variables:
+    token: $uuid()
+    customerName: John
+    active: true
+  fixtures: [customer, orders]
+  path: /customers/{{$customerId}}
+  response:
+    200: '{"id": {{$customerId}}, "token": "{{$token}}"}'
+  dbChecks:
+    - dbQuery: SELECT customer_id FROM orders WHERE customer_id = {{$customerId}}
+      dbResponse:
+        - '{"customer_id": {{$customerId}}}'
+```
+
+```yaml
+# fixtures/customer.yaml
+tables:
+  customers:
+    - $name: customer
+      token: "{{$token}}"
+      name: "{{$customerName}}"
+      active: "{{$active}}"
+exports:
+  customerId: $customer.id
+```
+
+```yaml
+# fixtures/orders.yaml
+inherits: [customer]
+tables:
+  orders:
+    - customer_id: "{{$customerId}}"
+      description: "Order for {{$customerName}}"
+```
+
+- Одиночная подстановка сохраняет тип YAML, включая null. Для числовой строки используйте кавычки в `variables`. В составной строке значения преобразуются в текст. Подстановки работают во вложенных объектах и списках JSON. Для массивов PostgreSQL используйте строковый литерал массива.
+- Встроенный `$uuid()` вызывается один раз на переменную теста или кейса. Зарегистрированные функции имеют приоритет. Генератор прямо в фикстуре вызывается для каждого поля.
+- Зависимости выполняются первыми, по одному разу за загрузку. Цикл вызывает ошибку. Таблицы очищаются совместно до вставки. Ссылка `$customer.id` читает результат предыдущей пакетной вставки в этой загрузке. Именованные записи остаются внутри фикстур. Через `RETURNING` доступен любой сохранённый столбец, включая ключ с произвольным именем.
+- В конце файла `exports` передаёт выбранные поля следующим фикстурам. После коммита их получает только текущий тест. Перезаписывать существующие переменные нельзя. Как и раньше, объявления и переменные из ответов и моков доступны последующим запросам в том же файле. Каждый файл начинает с переменных конфигурации.
+- Вставка использует параметры. SQL выполняется только через явный `$eval(...)` в поле записи. Используйте статические выражения. Существующий `dbQuery` работает как текстовый шаблон, подставляйте в него только доверенные значения.
+- Контракт `fixtures.Loader.Load` сохранён. Загрузчик может реализовать `LoadWithVariables([]string, *variables.Variables) error`. Другие встроенные хранилища сохраняют прежний синтаксис. Реестр по-прежнему группирует файлы по хранилищам.
+
+Примеры ошибок подготовки фикстур приведены ниже.
+
+```text
+fixture customer.yaml: table customers: record 1, field token: variable "token" is not defined
+fixture customer.yaml: cannot export "customerId": variable already exists in test context
+fixture customer.yaml: cannot export "customerId": field "id" is not available in record "customer"
+```
+
 Чтобы наполнить базу перед тестом, используются файлы с фикстурами.
 
 Пример файла:

@@ -7,6 +7,7 @@ import (
 	"github.com/lamoda/gonkey/v2/checker"
 	"github.com/lamoda/gonkey/v2/fixtures"
 	"github.com/lamoda/gonkey/v2/models"
+	"github.com/lamoda/gonkey/v2/variables"
 )
 
 // Storage provides fixture loading, database checks, or both.
@@ -51,6 +52,9 @@ func (r storageRegistry) Check(test *models.Test, result *models.Result) ([]erro
 }
 
 func (r storageRegistry) loadFixtures(test *models.Test) error {
+	return r.loadWithVariables(test, nil)
+}
+func (r storageRegistry) loadWithVariables(test *models.Test, vars *variables.Variables) error {
 	requests := test.FixturesListMultiDb
 	if len(test.FixtureFiles) > 0 {
 		requests = append(models.FixturesMultiDb{{Files: test.FixtureFiles}}, requests...)
@@ -77,7 +81,7 @@ func (r storageRegistry) loadFixtures(test *models.Test) error {
 	}
 
 	for _, batch := range batches {
-		if err := r.byName[batch.DbName].Fixtures.Load(batch.Files); err != nil {
+		if err := fixtures.LoadWithVariables(r.byName[batch.DbName].Fixtures, batch.Files, vars); err != nil {
 			return fmt.Errorf("cannot load fixtures on storage %q in test %q: %w", batch.DbName, test.Name, err)
 		}
 	}

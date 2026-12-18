@@ -38,7 +38,10 @@ func (tx transaction) Exec(query string) error {
 }
 
 func (tx transaction) Query(query string) (postgres.Rows, error) {
-	rows, err := tx.tx.Query(tx.ctx, query, pgx.QueryExecModeExec)
+	return tx.QueryArgs(query)
+}
+func (tx transaction) QueryArgs(query string, args ...any) (postgres.Rows, error) {
+	rows, err := tx.tx.Query(tx.ctx, query, append([]any{pgx.QueryExecModeExec}, args...)...)
 	if err != nil {
 		return nil, err
 	}

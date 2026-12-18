@@ -7,6 +7,7 @@ import (
 )
 
 type Variable struct {
+	raw          any
 	name         string
 	value        string
 	defaultValue string
@@ -19,6 +20,7 @@ func NewVariable(name, value string) *Variable {
 	rx := regexp.MustCompile(fmt.Sprintf(`{{\s*\$%s\s*}}`, name))
 
 	return &Variable{
+		raw:          value,
 		name:         name,
 		value:        value,
 		defaultValue: value,

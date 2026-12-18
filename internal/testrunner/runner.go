@@ -7,9 +7,9 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
-	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/lamoda/gonkey/v2/checker"
@@ -23,7 +23,7 @@ import (
 )
 
 // VariableFunction generates a string value for a test variable.
-type VariableFunction func() (string, error)
+type VariableFunction = variables.Function
 
 type Config struct {
 	Preparers             map[string]models.StoragePreparer
@@ -49,6 +49,7 @@ type Runner struct {
 	checkers             []checker.CheckerInterface
 	client               *http.Client
 	loadFixtures         func(*models.Test) error
+	loadWithVariables    func(*models.Test, *variables.Variables) error
 
 	config *Config
 }
@@ -60,7 +61,7 @@ func New(config *Config, loader testloader.LoaderInterface, handler Handler) *Ru
 		testExecutionHandler: handler,
 		client:               newClient(config.HTTPProxyURL),
 	}
-	r.loadFixtures = r.loadLegacyFixtures
+	r.loadWithVariables = r.loadLegacyFixtures
 
 	return r
 }
@@ -79,6 +80,14 @@ func (r *Runner) Run() error {
 		return err
 	}
 
+	// A file can chain requests through declarations, mock captures and
+	// variables_to_set. Independent files start from the configured seed.
+	seed := variables.New()
+	if r.config.Variables != nil {
+		seed.Merge(r.config.Variables)
+	}
+	chains := map[string]*variables.Variables{}
+	var mu sync.Mutex
 	hasFocused := checkHasFocused(tests)
 	for _, loadedTest := range tests {
 		test := *loadedTest
@@ -100,7 +109,23 @@ func (r *Runner) Run() error {
 			case "skipped":
 				return nil, ErrTestSkipped
 			}
-			testResult, err := r.executeTest(test)
+			mu.Lock()
+			chain := chains[test.Filename]
+			if chain == nil || test.Filename == "" {
+				chain = variables.New()
+				chain.Merge(seed)
+				chains[test.Filename] = chain
+			}
+			local := variables.New()
+			local.Merge(chain)
+			mu.Unlock()
+			testResult, err := r.executeTest(test, local)
+			mu.Lock()
+			chain.Merge(local)
+			if r.config.Variables != nil {
+				r.config.Variables.Merge(local)
+			}
+			mu.Unlock()
 			if err != nil {
 				return nil, err
 			}
@@ -127,17 +152,31 @@ var (
 	ErrTestBroken  = errors.New("test was broken")
 )
 
-func (r *Runner) executeTest(v *models.Test) (*models.Result, error) {
+func (r *Runner) executeTest(v *models.Test, vars *variables.Variables) (*models.Result, error) {
 	testVariables, err := r.resolveTestVariables(v.CombinedVariables)
 	if err != nil {
 		return nil, err
 	}
-	r.config.Variables.Load(testVariables)
-	v = r.config.Variables.Apply(v)
-
-	if err := r.loadFixtures(v); err != nil {
+	// Existing scenarios share declarations and response captures. Fixture
+	// exports only enter the local copy used to prepare this request.
+	vars.Load(testVariables)
+	local := variables.New()
+	local.Functions = r.config.VariableFunctions
+	local.Merge(vars)
+	for name, value := range v.TypedVariables {
+		if _, str := value.(string); !str {
+			local.SetValue(name, value)
+		}
+	}
+	if r.loadFixtures != nil {
+		err = r.loadFixtures(v)
+	} else {
+		err = r.loadWithVariables(v, local)
+	}
+	if err != nil {
 		return nil, err
 	}
+	v = local.Apply(v)
 
 	// reset mocks
 	if r.config.Mocks != nil {
@@ -168,19 +207,19 @@ func (r *Runner) executeTest(v *models.Test) (*models.Result, error) {
 	}
 
 	if v.Retry.Count <= 0 {
-		return r.executeAttempt(v, testVariables, r.config.Variables)
+		return r.executeAttempt(v, testVariables, vars)
 	}
 
 	for retriesLeft := v.Retry.Count; ; retriesLeft-- {
 		attemptVariables := variables.New()
-		attemptVariables.Merge(r.config.Variables)
+		attemptVariables.Merge(vars)
 
 		result, err := r.executeAttempt(v, testVariables, attemptVariables)
 		if err != nil {
 			return nil, err
 		}
 		if result.Passed() || retriesLeft == 0 {
-			r.config.Variables.Merge(attemptVariables)
+			vars.Merge(attemptVariables)
 			return result, nil
 		}
 
@@ -286,15 +325,15 @@ func (r *Runner) executeAttempt(v *models.Test, testVariables map[string]string,
 	return &result, nil
 }
 
-func (r *Runner) loadLegacyFixtures(v *models.Test) error {
+func (r *Runner) loadLegacyFixtures(v *models.Test, vars *variables.Variables) error {
 	if r.config.FixturesLoader != nil && v.FixtureFiles != nil {
-		if err := r.config.FixturesLoader.Load(v.FixtureFiles); err != nil {
+		if err := fixtures.LoadWithVariables(r.config.FixturesLoader, v.FixtureFiles, vars); err != nil {
 			return fmt.Errorf("unable to load fixtures [%s], error:\n%w", strings.Join(v.FixtureFiles, ", "), err)
 		}
 	}
 
 	if r.config.FixturesLoaderMultiDb != nil && v.FixturesListMultiDb != nil {
-		if err := r.config.FixturesLoaderMultiDb.Load(v.FixturesListMultiDb); err != nil {
+		if err := fixtures.LoadWithVariables(r.config.FixturesLoaderMultiDb, v.FixturesListMultiDb, vars); err != nil {
 			return fmt.Errorf("unable to load fixtures with db, error:\n%w", err)
 		}
 	}
@@ -302,30 +341,12 @@ func (r *Runner) loadLegacyFixtures(v *models.Test) error {
 	return nil
 }
 
-var variableFunctionCall = regexp.MustCompile(`^\$(\w+)\(\)$`)
-
 func (r *Runner) resolveTestVariables(values map[string]string) (map[string]string, error) {
-	if len(r.config.VariableFunctions) == 0 {
-		return values, nil
-	}
-
 	resolved := maps.Clone(values)
 	for name, value := range values {
-		call := variableFunctionCall.FindStringSubmatch(value)
-		if call == nil {
-			continue
-		}
-		functionName := call[1]
-		function, registered := r.config.VariableFunctions[functionName]
-		if !registered {
-			continue
-		}
-		if function == nil {
-			return nil, fmt.Errorf("variable %q: function %q is nil", name, functionName)
-		}
-		generated, err := function()
+		generated, err := variables.Generate(value, r.config.VariableFunctions)
 		if err != nil {
-			return nil, fmt.Errorf("variable %q: function %q: %w", name, functionName, err)
+			return nil, fmt.Errorf("variable %q: %w", name, err)
 		}
 		resolved[name] = generated
 	}
