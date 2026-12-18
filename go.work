@@ -3,7 +3,7 @@ go 1.27
 use (
 	.
 	./cmd/gonkey
-	./integration
+	./testdata/integration
 	./storage/aerospike
 	./storage/clickhouse
 	./storage/kafka

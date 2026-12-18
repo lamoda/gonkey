@@ -14,7 +14,7 @@ Capabilities:
 - stores the results as an [Allure](http://allure.qatools.ru/) report with TMS integration support (TestIT, Allure TestOps)
 - there is a [JSON-schema](#json-schema) to add autocomletion and validation for gonkey YAML files
 
-To test changes against real storage services, run [`make test-integration`](integration).
+To test changes against real storage services, run [`make test-integration`](testdata/integration).
 
 ## Table of contents
 
@@ -1017,7 +1017,7 @@ gonkey.RunTests(t, server.URL, "./cases",
 )
 ```
 
-Use the same PostgreSQL fixture files and SQL checks (`dbQuery`, `dbResponse`, and `dbChecks`). By default the loader clears fixture tables with `TRUNCATE ... CASCADE` before inserting data, so use a test database. See the [pgx integration test](integration#postgresql-with-pgx).
+Use the same PostgreSQL fixture files and SQL checks (`dbQuery`, `dbResponse`, and `dbChecks`). By default the loader clears fixture tables with `TRUNCATE ... CASCADE` before inserting data, so use a test database. See the [pgx integration test](testdata/integration#postgresql-with-pgx).
 
 ### ClickHouse
 
@@ -1042,7 +1042,7 @@ database. An empty row list clears the table and omitted fields use ClickHouse d
 
 Use `dbQuery` with `dbResponse`, or list checks under `dbChecks`. Each result row is a
 JSON object whose keys are the selected column names or aliases. Use `ORDER BY` when
-the expected response depends on row order. See the [integration scenario](integration/cases/clickhouse/users.yaml).
+the expected response depends on row order. See the [integration scenario](testdata/integration/cases/clickhouse/users.yaml).
 
 ### Aerospike
 

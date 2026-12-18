@@ -12,7 +12,7 @@ Gonkey протестирует ваши сервисы, используя их
 - запись результата тестов в виде отчета [Allure](http://allure.qatools.ru/) с поддержкой интеграции с TMS (TestIT, Allure TestOps)
 - имеется [JSON-schema](#json-schema) для автодополнения и валидации YAML-файлов Gonkey
 
-Для проверки изменений на реальных хранилищах запустите [`make test-integration`](integration).
+Для проверки изменений на реальных хранилищах запустите [`make test-integration`](testdata/integration).
 
 ## Содержание
 
@@ -1013,7 +1013,7 @@ gonkey.RunTests(t, server.URL, "./cases",
 )
 ```
 
-Используйте обычные PostgreSQL-фикстуры и SQL-проверки (`dbQuery`, `dbResponse` и `dbChecks`). По умолчанию перед вставкой загрузчик очищает таблицы из фикстур командой `TRUNCATE ... CASCADE`. Запускайте сценарии на тестовой БД. См. [интеграционный тест с pgx](integration#postgresql-with-pgx).
+Используйте обычные PostgreSQL-фикстуры и SQL-проверки (`dbQuery`, `dbResponse` и `dbChecks`). По умолчанию перед вставкой загрузчик очищает таблицы из фикстур командой `TRUNCATE ... CASCADE`. Запускайте сценарии на тестовой БД. См. [интеграционный тест с pgx](testdata/integration#postgresql-with-pgx).
 
 ### ClickHouse
 
@@ -1039,7 +1039,7 @@ gonkey.RunTests(t, server.URL, "cases",
 
 Для проверки используйте `dbQuery` и `dbResponse` или список `dbChecks`. Каждая строка
 результата представлена JSON-объектом с именами колонок или их псевдонимами в ключах.
-Если важен порядок строк, задайте `ORDER BY`. См. [интеграционный сценарий](integration/cases/clickhouse/users.yaml).
+Если важен порядок строк, задайте `ORDER BY`. См. [интеграционный сценарий](testdata/integration/cases/clickhouse/users.yaml).
 
 ### Aerospike
 

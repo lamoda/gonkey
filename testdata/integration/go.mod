@@ -78,20 +78,20 @@ require (
 	golang.org/x/text v0.45.0 // indirect
 )
 
-replace github.com/lamoda/gonkey/v2 => ..
+replace github.com/lamoda/gonkey/v2 => ./../..
 
-replace github.com/lamoda/gonkey/v2/checker/addons/openapi2_compliance => ../checker/addons/openapi2_compliance
+replace github.com/lamoda/gonkey/v2/checker/addons/openapi2_compliance => ./../../checker/addons/openapi2_compliance
 
-replace github.com/lamoda/gonkey/v2/storage/aerospike => ../storage/aerospike
+replace github.com/lamoda/gonkey/v2/storage/aerospike => ./../../storage/aerospike
 
-replace github.com/lamoda/gonkey/v2/storage/clickhouse => ../storage/clickhouse
+replace github.com/lamoda/gonkey/v2/storage/clickhouse => ./../../storage/clickhouse
 
-replace github.com/lamoda/gonkey/v2/storage/mongo => ../storage/mongo
+replace github.com/lamoda/gonkey/v2/storage/mongo => ./../../storage/mongo
 
-replace github.com/lamoda/gonkey/v2/storage/pgx => ../storage/pgx
+replace github.com/lamoda/gonkey/v2/storage/pgx => ./../../storage/pgx
 
-replace github.com/lamoda/gonkey/v2/storage/valkey => ../storage/valkey
+replace github.com/lamoda/gonkey/v2/storage/valkey => ./../../storage/valkey
 
-replace github.com/lamoda/gonkey/v2/storage/redis => ../storage/redis
+replace github.com/lamoda/gonkey/v2/storage/redis => ./../../storage/redis
 
-replace github.com/lamoda/gonkey/v2/storage/kafka => ../storage/kafka
+replace github.com/lamoda/gonkey/v2/storage/kafka => ./../../storage/kafka
