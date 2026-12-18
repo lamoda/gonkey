@@ -176,7 +176,8 @@
         },
         "variables":{
           "type":"object",
-          "description": "map of strings that substituted in placeholders. example of placeholder: {{ $my_variable }}"
+          "description": "Test variables for {{$name}} placeholders in requests, checks and PostgreSQL fixtures. $uuid() generates one UUID per variable.",
+          "additionalProperties": {"type": ["string", "boolean", "number", "null"]}
         },
         "request":{
           "type":"string",

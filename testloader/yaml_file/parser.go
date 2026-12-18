@@ -13,6 +13,7 @@ import (
 
 	"github.com/lamoda/gonkey/v2/internal/yamlcompat"
 	"github.com/lamoda/gonkey/v2/models"
+	"github.com/lamoda/gonkey/v2/variables"
 )
 
 const (
@@ -33,6 +34,23 @@ func parseTestDefinitionFile(absPath string) ([]*models.Test, error) {
 	// reading the test source file
 	if err := yamlcompat.UnmarshalTestDefinitions(data, &testDefinitions); err != nil {
 		return nil, fmt.Errorf("failed to unmarshall %s:\n%w", absPath, err)
+	}
+	// Keep the legacy string decoding (including leading zeros) for HTTP.
+	var typed []struct {
+		Variables map[string]any `yaml:"variables"`
+	}
+	if bytes.Contains(data, []byte("variables")) {
+		if err := yamlcompat.UnmarshalTestDefinitions(data, &typed); err != nil {
+			return nil, err
+		}
+		for i, d := range typed {
+			testDefinitions[i].typedVariables = d.Variables
+			for k, v := range d.Variables {
+				if v == nil {
+					testDefinitions[i].Variables[k] = "null"
+				}
+			}
+		}
 	}
 	for i := range testDefinitions {
 		normalizeTestDefinition(&testDefinitions[i])
@@ -162,6 +180,7 @@ func makeTestFromDefinition(filePath string, testDefinition TestDefinition) ([]*
 		AfterRequestScriptTimeout: testDefinition.AfterRequestScriptParams.Timeout,
 		Variables:                 testDefinition.Variables,
 		CombinedVariables:         testDefinition.Variables,
+		TypedVariables:            testDefinition.typedVariables,
 		VariablesToSet:            testDefinition.VariablesToSet,
 		DefaultDatabaseCheck: models.DatabaseCheck{
 			Query:    testDefinition.DbQueryTmpl,
@@ -191,6 +210,8 @@ func makeTestFromDefinition(filePath string, testDefinition TestDefinition) ([]*
 	responseHeadersTmpl := testDefinition.ResponseHeaders
 	combinedVariables := make(map[string]string, len(testDefinition.Variables))
 	maps.Copy(combinedVariables, testDefinition.Variables)
+	typed := make(map[string]any)
+	maps.Copy(typed, testDefinition.typedVariables)
 
 	// produce as many tests as cases defined
 	for caseIdx, testCase := range testDefinition.Cases {
@@ -280,9 +301,11 @@ func makeTestFromDefinition(filePath string, testDefinition TestDefinition) ([]*
 		}
 
 		for key, value := range testCase.Variables {
-			combinedVariables[key] = value.(string)
+			combinedVariables[key] = variables.Text(value)
+			typed[key] = value
 		}
 		test.CombinedVariables = maps.Clone(combinedVariables)
+		test.TypedVariables = maps.Clone(typed)
 
 		if testCase.DbResponse != nil {
 			test.DefaultDatabaseCheck.Response = testCase.DbResponse

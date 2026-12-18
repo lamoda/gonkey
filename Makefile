@@ -25,7 +25,7 @@ build: @build
 	echo "VERSION=$(VERSION)" > .artifact
 
 test:
-	go test -v ./... ./storage/aerospike/... ./storage/clickhouse/... ./storage/kafka/... ./storage/redis/... ./storage/valkey/...
+	go test -race -v ./... ./storage/aerospike/... ./storage/clickhouse/... ./storage/kafka/... ./storage/redis/... ./storage/valkey/...
 
 test-integration:
 	sh integration/run.sh

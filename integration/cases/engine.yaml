@@ -1,0 +1,31 @@
+- name: use generated key
+  method: GET
+  variables:
+    token: $uuid()
+    active: true
+    optional: null
+    amount: 9007199254740993
+    note: "$eval(1+2)"
+  fixtures: [customer, orders]
+  path: /{{$customerId}}/{{$token}}
+  response:
+    200: "/{{$customerId}}/{{$token}}"
+  dbChecks:
+    - dbQuery: |
+        SELECT customer_key::text AS key, token, note, payload
+        FROM engine_customer c JOIN engine_order o USING (token)
+        WHERE c.customer_key=o.owner AND o.owner={{$customerId}}
+      dbResponse:
+        - '{"key":"{{$customerId}}","token":"{{$token}}","note":"$eval(1+2)","payload":{"active":true,"amount":9007199254740993,"optional":null}}'
+- name: fresh exports
+  method: GET
+  variables:
+    token: $uuid()
+    active: false
+    optional: null
+    amount: 1
+    note: John
+  fixtures: [orders]
+  path: /{{$customerId}}/{{$token}}
+  response:
+    200: "/{{$customerId}}/{{$token}}"

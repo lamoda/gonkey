@@ -7,6 +7,7 @@ import (
 	"github.com/lamoda/gonkey/v2/fixtures/mysql"
 	"github.com/lamoda/gonkey/v2/fixtures/postgres"
 	"github.com/lamoda/gonkey/v2/models"
+	"github.com/lamoda/gonkey/v2/variables"
 )
 
 type DbType int
@@ -91,4 +92,15 @@ func FetchDbType(dbType string) DbType {
 	default:
 		panic("unknown db type param")
 	}
+}
+
+// LoadWithVariables optionally passes the test context to a fixture loader.
+func LoadWithVariables[T any](loader interface{ Load(T) error }, names T, vars *variables.Variables) error {
+	if l, ok := loader.(interface {
+		LoadWithVariables(T, *variables.Variables) error
+	}); ok && vars != nil {
+		return l.LoadWithVariables(names, vars)
+	}
+
+	return loader.Load(names)
 }

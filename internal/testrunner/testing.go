@@ -25,7 +25,7 @@ type TestingOptions struct {
 	Output       output.OutputInterface
 	Checkers     []checker.CheckerInterface
 	AllureLabels []models.AllureLabel
-	LoadFixtures func(*models.Test) error
+	LoadFixtures func(*models.Test, *variables.Variables) error
 }
 
 func RunWithTesting(t *testing.T, config Config, opts TestingOptions, dbChecker checker.CheckerInterface) {
@@ -49,7 +49,7 @@ func RunWithTesting(t *testing.T, config Config, opts TestingOptions, dbChecker 
 	handler := testingHandler{t: t, noSubtests: opts.NoSubtests}
 	runner := New(&config, loader, handler.HandleTest)
 	if opts.LoadFixtures != nil {
-		runner.loadFixtures = opts.LoadFixtures
+		runner.loadWithVariables = opts.LoadFixtures
 	}
 
 	if opts.Output == nil {

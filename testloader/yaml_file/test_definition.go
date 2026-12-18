@@ -6,6 +6,7 @@ import (
 )
 
 type TestDefinition struct {
+	typedVariables           map[string]any
 	LegacyKafka              map[string]any            `json:"kafka" yaml:"kafka"`
 	Name                     string                    `json:"name" yaml:"name"`
 	Description              string                    `json:"description" yaml:"description"`

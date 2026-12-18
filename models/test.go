@@ -39,6 +39,7 @@ type Test struct {
 
 	Variables         map[string]string
 	CombinedVariables map[string]string
+	TypedVariables    map[string]any
 	VariablesToSet    map[int]map[string]string
 
 	DefaultDatabaseCheck DatabaseCheck // Top-level dbQuery and dbResponse.

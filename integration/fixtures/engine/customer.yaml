@@ -1,0 +1,15 @@
+templates:
+  base:
+    token: "{{$token}}"
+    payload:
+      active: "{{$active}}"
+      amount: "{{$amount}}"
+      optional: "{{$optional}}"
+    note: "{{$note}}"
+tables:
+  engine_customer:
+    - $name: customer
+      $extend: base
+      created: $eval(CURRENT_DATE)
+exports:
+  customerId: $customer.customer_key

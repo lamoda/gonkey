@@ -8,6 +8,7 @@ import (
 )
 
 type Variables struct {
+	Functions map[string]Function
 	variables variables
 }
 
@@ -101,27 +102,10 @@ func (vs *Variables) applyDatabaseCheck(check *models.DatabaseCheck) {
 	check.Response = vs.performDbResponses(check.Response)
 }
 
-func usedVariables(str string) (res []string) {
-	matches := variableRx.FindAllStringSubmatch(str, -1)
-	for _, match := range matches {
-		res = append(res, match[1])
-	}
-
-	return res
-}
-
-// perform replaces all variables in str to their values
-// and returns result string.
+// Unknown tokens may be supplied later by response and mock captures.
 func (vs *Variables) perform(str string) string {
-	varNames := usedVariables(str)
-
-	for _, k := range varNames {
-		if v := vs.get(k); v != nil {
-			str = v.Perform(str)
-		}
-	}
-
-	return str
+	rendered, _, _ := vs.interpolate(str)
+	return rendered
 }
 
 func (vs *Variables) performInterface(value any) {

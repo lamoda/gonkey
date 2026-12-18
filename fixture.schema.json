@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Gonkey PostgreSQL fixture",
+  "type": "object",
+  "properties": {
+    "inherits": {"type": "array", "items": {"type": "string"}},
+    "templates": {"type": "object", "additionalProperties": {"$ref": "#/definitions/row"}},
+    "tables": {
+      "type": "object",
+      "additionalProperties": {"type": "array", "items": {"$ref": "#/definitions/row"}}
+    },
+    "exports": {
+      "type": "object",
+      "description": "Publish named row fields to the current test after insertion.",
+      "propertyNames": {"pattern": "^[a-zA-Z0-9_]+$"},
+      "additionalProperties": {"type": "string", "pattern": "^\\$[^.]+\\..+$"}
+    }
+  },
+  "definitions": {
+    "row": {
+      "type": "object",
+      "properties": {
+        "$name": {"type": "string", "minLength": 1},
+        "$extend": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

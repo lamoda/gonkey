@@ -785,6 +785,64 @@ with form:
 
 ## Fixtures
 
+### Fixture Engine for PostgreSQL
+
+With either `database/sql` or pgx, declare a variable once and reuse it in fixture fields, HTTP and checks. Here PostgreSQL generates a numeric `customers.id`. Associate [fixture.schema.json](fixture.schema.json) with fixture YAML in your editor.
+
+```yaml
+# test.yaml
+- name: Customer orders
+  method: GET
+  variables:
+    token: $uuid()
+    customerName: John
+    active: true
+  fixtures: [customer, orders]
+  path: /customers/{{$customerId}}
+  response:
+    200: '{"id": {{$customerId}}, "token": "{{$token}}"}'
+  dbChecks:
+    - dbQuery: SELECT customer_id FROM orders WHERE customer_id = {{$customerId}}
+      dbResponse:
+        - '{"customer_id": {{$customerId}}}'
+```
+
+```yaml
+# fixtures/customer.yaml
+tables:
+  customers:
+    - $name: customer
+      token: "{{$token}}"
+      name: "{{$customerName}}"
+      active: "{{$active}}"
+exports:
+  customerId: $customer.id
+```
+
+```yaml
+# fixtures/orders.yaml
+inherits: [customer]
+tables:
+  orders:
+    - customer_id: "{{$customerId}}"
+      description: "Order for {{$customerName}}"
+```
+
+- A whole placeholder preserves the YAML scalar type, including null. Quote numeric strings in `variables`. Mixed strings interpolate as text. Nested JSON objects and lists are traversed. Use PostgreSQL array literals for native arrays.
+- The built-in `$uuid()` runs once per variable per test or case. Registered functions take precedence. A generator written directly in a fixture runs per field.
+- Dependencies load first, once per load. Cycles fail. Tables are cleared together before insertion. A reference like `$customer.id` reads a previously inserted batch in this load. Named records stay private. `RETURNING` can supply any stored column, including generated keys with other names.
+- Each file publishes explicit `exports` to later files. After commit the runner applies them to this test only. Existing names cannot be overwritten. Legacy declarations and response/mock captures can still feed subsequent requests in the same file. Independent files start with the configured variables.
+- Fixture inserts bind data parameters. Only explicit `$eval(...)` in a column runs SQL. Keep SQL expressions static. Legacy `dbQuery` is a text template, so only interpolate trusted values there.
+- `fixtures.Loader.Load` remains valid. Loaders may implement `LoadWithVariables([]string, *variables.Variables) error`. Other built-in storage loaders retain their previous syntax. The storage registry still groups files by storage.
+
+Typical preparation errors follow.
+
+```text
+fixture customer.yaml: table customers: record 1, field token: variable "token" is not defined
+fixture customer.yaml: cannot export "customerId": variable already exists in test context
+fixture customer.yaml: cannot export "customerId": field "id" is not available in record "customer"
+```
+
 To seed the DB before the test, gonkey uses fixture files.
 
 - You can use schema in PostreSQL: schema.table_name
