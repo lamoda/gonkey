@@ -4,8 +4,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/lamoda/gonkey/v2/models"
 )
 
 type recordedFixtureLoads struct {
@@ -29,9 +27,9 @@ func TestStorageFixturesCombineDefaultAndNamedFiles(t *testing.T) {
 		},
 	}
 
-	test := &models.Test{
+	test := &Test{
 		FixtureFiles: []string{"base"},
-		FixturesListMultiDb: models.FixturesMultiDb{
+		FixturesListMultiDb: []Fixture{
 			{DbName: "cache", Files: []string{"cache-data"}},
 			{DbName: "main", Files: []string{"extra"}},
 		},
@@ -64,14 +62,25 @@ func TestStorageRejectsUnsupportedDatabaseChecks(t *testing.T) {
 		{"cache", `storage "cache" does not support database checks`},
 	} {
 		t.Run(tc.want, func(t *testing.T) {
-			test := &models.Test{
+			test := &Test{
 				Name:           "example",
-				DatabaseChecks: []models.DatabaseCheck{{Name: tc.name, Query: "query"}},
+				DatabaseChecks: []DatabaseCheck{{Name: tc.name, Query: "query"}},
 			}
-			if _, err := registry.Check(test, &models.Result{}); err == nil || !strings.Contains(err.Error(), tc.want) ||
+			if _, err := registry.Check(test, &Result{}); err == nil || !strings.Contains(err.Error(), tc.want) ||
 				!strings.Contains(err.Error(), test.Name) {
 				t.Fatalf("error = %v, want %q and the case name", err, tc.want)
 			}
 		})
 	}
+}
+
+type fixtureCounter int
+
+func (n *fixtureCounter) Load([]string) error {
+	*n++
+	return nil
+}
+
+func countingStorage(n *int) storageRegistry {
+	return storageRegistry{defaultName: "main", byName: map[string]Storage{"main": {Fixtures: (*fixtureCounter)(n)}}}
 }

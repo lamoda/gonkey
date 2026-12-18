@@ -17,8 +17,6 @@ import (
 
 	"github.com/lamoda/gonkey/v2"
 	openapiCompliance "github.com/lamoda/gonkey/v2/checker/addons/openapi2_compliance"
-	"github.com/lamoda/gonkey/v2/fixtures"
-	"github.com/lamoda/gonkey/v2/runner"
 	aerospikeStorage "github.com/lamoda/gonkey/v2/storage/aerospike"
 	pgxStorage "github.com/lamoda/gonkey/v2/storage/pgx"
 )
@@ -42,7 +40,7 @@ func TestPostgresDatabaseChecker(t *testing.T) {
 	defer server.Close()
 
 	gonkey.RunTests(t, server.URL, "cases/postgres",
-		gonkey.WithSQL("postgres", db, fixtures.Postgres, "fixtures/sql"),
+		gonkey.WithSQL("postgres", db, gonkey.Postgres, "fixtures/sql"),
 		gonkey.WithDefaultStorage("postgres"),
 	)
 }
@@ -53,7 +51,7 @@ func TestMySQLDatabaseChecker(t *testing.T) {
 	defer server.Close()
 
 	gonkey.RunTests(t, server.URL, "cases/mysql",
-		gonkey.WithSQL("mysql", db, fixtures.Mysql, "fixtures/sql"),
+		gonkey.WithSQL("mysql", db, gonkey.MySQL, "fixtures/sql"),
 		gonkey.WithDefaultStorage("mysql"),
 	)
 }
@@ -64,15 +62,7 @@ func TestMultiDatabaseFixtures(t *testing.T) {
 	server := newServer()
 	defer server.Close()
 
-	runner.RunWithMultiDb(t, &runner.RunWithMultiDbParams{
-		Server:      server,
-		TestsDir:    "cases/multidb",
-		FixturesDir: "fixtures/sql",
-		DbMap: map[string]*runner.DbMapInstance{
-			"postgres": {DB: postgres, DbType: fixtures.Postgres},
-			"mysql":    {DB: mysql, DbType: fixtures.Mysql},
-		},
-	})
+	gonkey.RunTests(t, server.URL, "cases/multidb", gonkey.WithSQL("postgres", postgres, gonkey.Postgres, "fixtures/sql"), gonkey.WithSQL("mysql", mysql, gonkey.MySQL, "fixtures/sql"))
 }
 
 func openPostgres(t *testing.T) *sql.DB {
@@ -107,6 +97,7 @@ func openSQL(t *testing.T, driver, dsn, ddl string) *sql.DB {
 	if _, err := db.ExecContext(ctx, ddl); err != nil {
 		t.Fatalf("create %s fixture tables: %v", driver, err)
 	}
+
 	return db
 }
 
@@ -116,6 +107,7 @@ func storageEnv(t *testing.T, name string) string {
 	if value == "" {
 		t.Fatalf("%s is required; run make test-integration to start the test services", name)
 	}
+
 	return value
 }
 

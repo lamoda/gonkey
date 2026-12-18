@@ -8,7 +8,6 @@ import (
 	valkeyClient "github.com/valkey-io/valkey-go"
 
 	"github.com/lamoda/gonkey/v2"
-	"github.com/lamoda/gonkey/v2/fixtures"
 	redisStorage "github.com/lamoda/gonkey/v2/storage/redis"
 	valkeyStorage "github.com/lamoda/gonkey/v2/storage/valkey"
 )
@@ -33,7 +32,7 @@ func TestKeyValueFixtures(t *testing.T) {
 	})
 }
 
-func checkKeyValueFixtures(t *testing.T, options *redisClient.Options, loader fixtures.Loader) {
+func checkKeyValueFixtures(t *testing.T, options *redisClient.Options, loader gonkey.FixtureLoader) {
 	t.Helper()
 
 	client := func(db int) *redisClient.Client {
@@ -44,6 +43,7 @@ func checkKeyValueFixtures(t *testing.T, options *redisClient.Options, loader fi
 		if err := client.Set(t.Context(), "stale", "old", 0).Err(); err != nil {
 			t.Fatal(err)
 		}
+
 		return client
 	}
 	db0, db1, db2 := client(0), client(1), client(2)

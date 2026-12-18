@@ -89,6 +89,11 @@ linters:
         - 'SA*'
   exclusions:
     rules:
+      # Integration runs with GOWORK=off against this checkout, including the optional modules.
+      - path: '^integration/go\.mod$'
+        source: '^replace github\.com/lamoda/gonkey/v2(/[^ ]+)? => \.\.(/[^ ]+)?$'
+        linters:
+          - gomoddirectives
       - path: '_test\.go$'
         linters:
           - errcheck
@@ -107,7 +112,6 @@ linters:
     paths:
       - ^examples/
       - ^mocks/
-      - ^output/allure_report/
 formatters:
   enable:
     - gci
@@ -121,4 +125,3 @@ formatters:
     paths:
       - ^examples/
       - ^mocks/
-      - ^output/allure_report/

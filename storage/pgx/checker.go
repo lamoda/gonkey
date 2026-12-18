@@ -7,8 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/lamoda/gonkey/v2/checker"
-	"github.com/lamoda/gonkey/v2/checker/response_db"
+	"github.com/lamoda/gonkey/v2"
 )
 
 // Querier runs pgx queries. Both *pgx.Conn and *pgxpool.Pool implement it.
@@ -17,8 +16,8 @@ type Querier interface {
 }
 
 // NewChecker checks PostgreSQL query results through db using ctx for database operations.
-func NewChecker(ctx context.Context, db Querier) checker.CheckerInterface {
-	return response_db.NewCheckerWithContextQuery(ctx, func(ctx context.Context, query string) ([]string, error) {
+func NewChecker(ctx context.Context, db Querier) gonkey.Checker {
+	return gonkey.NewQueryChecker(ctx, func(ctx context.Context, query string) ([]string, error) {
 		query = strings.TrimSuffix(strings.TrimSpace(query), ";")
 		sql := fmt.Sprintf("SELECT row_to_json(rows) FROM (\n%s\n) rows", query)
 		rows, err := db.Query(ctx, sql, pgx.QueryExecModeExec)

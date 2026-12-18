@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/lamoda/gonkey/v2/fixtures"
+	"github.com/lamoda/gonkey/v2"
 	"github.com/lamoda/gonkey/v2/internal/yamlcompat"
 )
 
@@ -36,7 +36,7 @@ type tableFixture struct {
 }
 
 // NewLoader loads ClickHouse fixtures and truncates each listed table before inserting rows.
-func NewLoader(ctx context.Context, db Execer, location string, debug bool) fixtures.Loader {
+func NewLoader(ctx context.Context, db Execer, location string, debug bool) gonkey.FixtureLoader {
 	return &loader{ctx: ctx, db: db, location: location, debug: debug}
 }
 

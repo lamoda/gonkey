@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/lamoda/gonkey/v2"
-	"github.com/lamoda/gonkey/v2/fixtures"
 )
 
 func TestEventuallyPostgres(t *testing.T) {
@@ -36,7 +35,7 @@ func TestEventuallyPostgres(t *testing.T) {
 	}))
 	defer workers.Wait()
 	defer server.Close()
-	gonkey.RunTests(t, server.URL, "cases/eventually", gonkey.WithSQL("postgres", db, fixtures.Postgres, ""))
+	gonkey.RunTests(t, server.URL, "cases/eventually", gonkey.WithSQL("postgres", db, gonkey.Postgres, ""))
 	if calls.Load() != 1 {
 		t.Fatalf("received %d requests", calls.Load())
 	}

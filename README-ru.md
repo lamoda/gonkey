@@ -117,67 +117,36 @@ CLI находится в отдельном Go-модуле. Установит
 
 ## Использование gonkey как библиотеки
 
-Чтобы интегрировать функциональные тесты в нативные тесты Go и запускать их вместе, используйте gonkey как библиотеку.
-
-Создайте файл для будущего теста, например, `func_test.go`.
-
-Подключите gonkey как зависимость к вашему проекту в этом файле.
+Для запуска YAML-сценариев из Go-теста достаточно корневого пакета. Передайте URL вашего сервиса и путь к файлу или каталогу.
 
 ```go
+package api_test
+
 import (
+    "testing"
+
     "github.com/lamoda/gonkey/v2"
-    "github.com/lamoda/gonkey/v2/mocks"
-)
-```
-
-Создайте функцию с тестом.
-
-```go
-package test
-
-import (
-  "testing"
-
-  _ "github.com/lib/pq" // драйвер PostgreSQL (нужен при использовании PostgreSQL)
-  "github.com/lamoda/gonkey/v2"
-  "github.com/lamoda/gonkey/v2/fixtures"
-  "github.com/lamoda/gonkey/v2/mocks"
-  "github.com/lamoda/gonkey/v2/models"
 )
 
-func TestFuncCases(t *testing.T) {
-  // проинициализируйте моки, если нужно (подробнее - ниже)
-  // m := mocks.NewNop(...)
-
-  // проинициализируйте базу для загрузки фикстур, если нужно (подробнее - ниже)
-  // db := ...
-
-  // Для Aerospike создайте загрузчик из необязательного модуля storage/aerospike
-  // и зарегистрируйте его через gonkey.WithStorage (подробнее ниже).
-
-  // создайте экземпляр сервера вашего приложения
-  srv := server.NewServer()
-  defer srv.Close()
-
-  // Опционально: настройка Allure через переменные окружения
-  // os.Setenv("GONKEY_ALLURE_DIR", "./allure-results")      // директория для отчетов
-  // os.Setenv("GONKEY_ALLURE_FORMAT", "v2")                 // формат: v2 (JSON, по умолчанию) или v1 (XML)
-
-  // запустите выполнение тестов из директории cases с записью в отчет Allure
-  gonkey.RunTests(t, srv.URL, "cases",
-      gonkey.WithMocks(m),
-      gonkey.WithSQL("main", db, fixtures.Postgres, "fixtures"),
-      gonkey.WithDefaultStorage("main"),
-      gonkey.WithAllureLabels(
-          models.AllureLabel{Name: "package", Value: "api"},
-          models.AllureLabel{Name: "testClass", Value: "UserHandler"},
-      ),
-  )
+func TestAPI(t *testing.T) {
+    gonkey.RunTests(t, "http://localhost:8080", "cases")
 }
 ```
 
+Для запуска вне Go-тестов используйте `gonkey.Run(ctx, baseURL, "cases")`. Проверяйте ошибку запуска, затем `summary.Success`. См. [изменения API и миграцию](MIGRATION.md).
+
+```go
+gonkey.RunTests(t, srv.URL, "cases",
+    gonkey.WithMocks(m),
+    gonkey.WithSQL("main", db, gonkey.Postgres, "fixtures"),
+    gonkey.WithDefaultStorage("main"),
+    gonkey.WithAllure("./allure-results", "v2"),
+    gonkey.WithAllureLabels(gonkey.AllureLabel{Name: "package", Value: "api"}),
+)
+```
+
 Начиная с версии 1.18.3, добавлена поддержка внешних модулей для загрузки тестовых данных из фикстур, если gonkey используется как библиотека.
-Чтобы начать использовать внешний загрузчик, вы должны импортировать модуль, содержащий реализацию интерфейса fixtures.Loader.
+Чтобы начать использовать внешний загрузчик, вы должны импортировать модуль, содержащий реализацию интерфейса gonkey.FixtureLoader.
 
 Пример для загрузки данных в Redis
 
@@ -190,20 +159,17 @@ import (
   "testing"
 
   redisLoader "github.com/lamoda/gonkey/v2/storage/redis"
-  // redisLoader "custom_module/gonkey-redis" // внешняя библиотека, содержащая реализацию интерфейса fixtures.Loader
+  // redisLoader "custom_module/gonkey-redis" // внешняя библиотека, содержащая реализацию интерфейса gonkey.FixtureLoader
   redisClient "github.com/redis/go-redis/v9"
   "github.com/lamoda/gonkey/v2"
 )
 
 func TestFuncCases(t *testing.T) {
   serveMux := http.NewServeMux()
-  
   serveMux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
     _, _ = w.Write([]byte("ok"))
   })
-  
   srv := httptest.NewServer(serveMux)
-  
   clientOptions, err := redisClient.ParseURL("redis://user:password@localhost:6789/1?dial_timeout=1&db=1&read_timeout=6s&max_retries=2")
   if err != nil {
       panic(err)
@@ -227,8 +193,8 @@ func TestFuncCases(t *testing.T) {
 
 ```go
 gonkey.RunTests(t, srv.URL, "cases",
-    gonkey.WithSQL("main", postgresDB, fixtures.Postgres, "fixtures"),
-    gonkey.WithSQL("billing", mysqlDB, fixtures.Mysql, "fixtures"),
+    gonkey.WithSQL("main", postgresDB, gonkey.Postgres, "fixtures"),
+    gonkey.WithSQL("billing", mysqlDB, gonkey.MySQL, "fixtures"),
     gonkey.WithDefaultStorage("main"),
 )
 ```
@@ -437,8 +403,8 @@ responseHeaders:
 ```go
 gonkey.RunTests(t, srv.URL, "cases",
     gonkey.WithAllureLabels(
-        models.AllureLabel{Name: "package", Value: "api"},
-        models.AllureLabel{Name: "testClass", Value: "UserHandler"},
+        gonkey.AllureLabel{Name: "package", Value: "api"},
+        gonkey.AllureLabel{Name: "testClass", Value: "UserHandler"},
     ),
 )
 ```
@@ -1299,7 +1265,7 @@ databases:
 
 ### MongoDB
 
-Загрузчик фикстур MongoDB доступен в отдельном необязательном модуле `github.com/lamoda/gonkey/v2/storage/mongo`. Подключите его командой `go get github.com/lamoda/gonkey/v2/storage/mongo`, создайте MongoDB v2 client и передайте загрузчик через `FixtureLoader`:
+Загрузчик фикстур MongoDB доступен в отдельном необязательном модуле `github.com/lamoda/gonkey/v2/storage/mongo`. Подключите его командой `go get github.com/lamoda/gonkey/v2/storage/mongo`, создайте MongoDB v2 client и передайте загрузчик через `gonkey.Storage.Fixtures`:
 
 ```go
 import (

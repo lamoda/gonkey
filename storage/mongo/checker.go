@@ -6,9 +6,7 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
-	"github.com/lamoda/gonkey/v2/checker"
-	"github.com/lamoda/gonkey/v2/checker/response_db"
-	"github.com/lamoda/gonkey/v2/models"
+	"github.com/lamoda/gonkey/v2"
 )
 
 // Checker verifies MongoDB documents. dbQuery is an Extended JSON object with
@@ -18,16 +16,16 @@ type Checker struct {
 	client *Client
 }
 
-func NewChecker(client *Client) checker.CheckerInterface {
+func NewChecker(client *Client) gonkey.Checker {
 	return &Checker{client: client}
 }
 
-func (c *Checker) Check(t *models.Test, result *models.Result) ([]error, error) {
+func (c *Checker) Check(t *gonkey.Test, result *gonkey.Result) ([]error, error) {
 	return c.CheckContext(context.Background(), t, result)
 }
 
-func (c *Checker) CheckContext(ctx context.Context, t *models.Test, result *models.Result) ([]error, error) {
-	return response_db.CheckRows(ctx, t, result, func(ctx context.Context, raw string) ([]string, error) {
+func (c *Checker) CheckContext(ctx context.Context, t *gonkey.Test, result *gonkey.Result) ([]error, error) {
+	return gonkey.CheckRows(ctx, t, result, func(ctx context.Context, raw string) ([]string, error) {
 		var query struct {
 			Database   string `bson:"database"`
 			Collection string `bson:"collection"`

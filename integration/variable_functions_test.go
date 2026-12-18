@@ -15,8 +15,8 @@ import (
 func TestVariableFunctions(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		if requestID := r.Header.Get("X-Request-Id"); requestID != "" {
-			w.Header().Set("X-Request-Id", requestID)
+		if requestID := r.Header.Get("X-Request-ID"); requestID != "" {
+			w.Header().Set("X-Request-ID", requestID)
 		}
 		_, _ = io.Copy(w, r.Body)
 	}))

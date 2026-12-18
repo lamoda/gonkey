@@ -8,10 +8,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/lamoda/gonkey/v2"
-	"github.com/lamoda/gonkey/v2/storage/kafka"
 	"github.com/twmb/franz-go/pkg/kadm"
 	"github.com/twmb/franz-go/pkg/kgo"
+
+	"github.com/lamoda/gonkey/v2"
+	"github.com/lamoda/gonkey/v2/storage/kafka"
 )
 
 func TestKafkaPublishAndExpect(t *testing.T) {
@@ -53,17 +54,17 @@ func TestKafkaPublishAndExpect(t *testing.T) {
 		defer cancel()
 		fetched := client.PollRecords(ctx, 1)
 		if err := fetched.Err(); err != nil {
-			http.Error(w, err.Error(), 500)
+			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
 		records := fetched.Records()
 		if len(records) != 1 || string(records[0].Key) != "order-42" || string(records[0].Value) != `{"state":"pending"}` {
-			http.Error(w, "unexpected Kafka input", 400)
+			http.Error(w, "unexpected Kafka input", http.StatusBadRequest)
 			return
 		}
 		reply := &kgo.Record{Topic: output, Key: records[0].Key, Value: []byte(`{"state":"processed"}`)}
 		if err := client.ProduceSync(ctx, reply).FirstErr(); err != nil {
-			http.Error(w, err.Error(), 500)
+			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)

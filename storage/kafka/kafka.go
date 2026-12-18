@@ -13,7 +13,7 @@ import (
 	"github.com/twmb/franz-go/pkg/kmsg"
 	"go.yaml.in/yaml/v4"
 
-	"github.com/lamoda/gonkey/v2/models"
+	"github.com/lamoda/gonkey/v2"
 )
 
 func kafkaContext(timeout time.Duration) (context.Context, context.CancelFunc) {
@@ -54,7 +54,7 @@ func decodeOptions(options map[string]any) (scenario, error) {
 	return s, err
 }
 
-func (a *Adapter) Prepare(options map[string]any) (models.StorageAttempt, error) {
+func (a *Adapter) Prepare(options map[string]any) (gonkey.StorageAttempt, error) {
 	scenario, err := decodeOptions(options)
 	if err != nil {
 		return nil, err

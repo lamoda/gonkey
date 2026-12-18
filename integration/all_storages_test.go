@@ -14,7 +14,6 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/lamoda/gonkey/v2"
-	"github.com/lamoda/gonkey/v2/fixtures"
 	aerospikeStorage "github.com/lamoda/gonkey/v2/storage/aerospike"
 	mongoStorage "github.com/lamoda/gonkey/v2/storage/mongo"
 	pgxStorage "github.com/lamoda/gonkey/v2/storage/pgx"
@@ -59,16 +58,19 @@ func TestAllStorageFixtures(t *testing.T) {
 		"postgres": func(ctx context.Context) (any, error) {
 			var name string
 			err := postgres.QueryRowContext(ctx, "SELECT name FROM users WHERE id = 314").Scan(&name)
+
 			return name, err
 		},
 		"pgx": func(ctx context.Context) (any, error) {
 			var name string
 			err := pgx.QueryRow(ctx, "SELECT name FROM pgx_users WHERE id = 314").Scan(&name)
+
 			return name, err
 		},
 		"mysql": func(ctx context.Context) (any, error) {
 			var note string
 			err := mysql.QueryRowContext(ctx, "SELECT note FROM my_table WHERE my_field = ?", key).Scan(&note)
+
 			return note, err
 		},
 		"mongo": func(ctx context.Context) (any, error) {
@@ -76,6 +78,7 @@ func TestAllStorageFixtures(t *testing.T) {
 				Name string `bson:"name"`
 			}
 			err := mongo.Database("app").Collection("users").FindOne(ctx, bson.M{"_id": 314}).Decode(&user)
+
 			return user.Name, err
 		},
 		"aerospike": func(_ context.Context) (any, error) {
@@ -83,6 +86,7 @@ func TestAllStorageFixtures(t *testing.T) {
 			if err != nil {
 				return nil, err
 			}
+
 			return record.Bins["name"], nil
 		},
 		"redis": func(ctx context.Context) (any, error) {
@@ -116,8 +120,8 @@ func TestAllStorageFixtures(t *testing.T) {
 
 	gonkey.RunTests(t, server.URL, "cases/all-storages",
 		gonkey.WithDefaultStorage("postgres"),
-		gonkey.WithSQL("postgres", postgres, fixtures.Postgres, fixtureDir),
-		gonkey.WithSQL("mysql", mysql, fixtures.Mysql, fixtureDir),
+		gonkey.WithSQL("postgres", postgres, gonkey.Postgres, fixtureDir),
+		gonkey.WithSQL("mysql", mysql, gonkey.MySQL, fixtureDir),
 		gonkey.WithStorage("pgx", gonkey.Storage{
 			Fixtures: pgxStorage.NewLoader(ctx, pgx, fixtureDir, false),
 			Checker:  pgxStorage.NewChecker(ctx, pgx),

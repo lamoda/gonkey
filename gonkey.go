@@ -2,63 +2,105 @@
 package gonkey
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"testing"
 
-	"github.com/lamoda/gonkey/v2/checker"
-	"github.com/lamoda/gonkey/v2/checker/response_db"
-	"github.com/lamoda/gonkey/v2/fixtures"
-	"github.com/lamoda/gonkey/v2/internal/testrunner"
 	"github.com/lamoda/gonkey/v2/mocks"
-	"github.com/lamoda/gonkey/v2/models"
-	"github.com/lamoda/gonkey/v2/output"
 )
 
-// VariableFunction generates a string value for a test variable.
-type VariableFunction = testrunner.VariableFunction
-
-// Option configures RunTests.
+// Option configures Run and RunTests.
 type Option func(*runOptions) error
 
 type runOptions struct {
-	config   testrunner.Config
-	testing  testrunner.TestingOptions
-	storages storageRegistry
+	config                  runnerConfig
+	testsDir                string
+	noSubtests              bool
+	checkers                []Checker
+	output                  Output
+	labels                  []AllureLabel
+	allureDir, allureFormat string
+	storages                storageRegistry
 }
 
 // RunTests loads YAML scenarios from testsPath and executes them against baseURL.
 func RunTests(t *testing.T, baseURL, testsPath string, options ...Option) {
 	t.Helper()
 
+	opts, err := configure(t.Context(), baseURL, testsPath, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts.runWithTesting(t)
+}
+
+// Run executes scenarios without testing.T. Assertion failures are counted in
+// Summary. Configuration and execution errors stop the run and return an error.
+func Run(ctx context.Context, baseURL, testsPath string, options ...Option) (*Summary, error) {
+	opts, err := configure(ctx, baseURL, testsPath, options)
+	if err != nil {
+		return nil, err
+	}
+	h := newSummaryHandler()
+	r := opts.runner(h.HandleTest)
+	if err := opts.execute(r); err != nil {
+		return nil, err
+	}
+
+	return h.Summary(), nil
+}
+
+func configure(ctx context.Context, baseURL, testsPath string, options []Option) (*runOptions, error) {
 	opts := runOptions{
-		config:   testrunner.Config{Host: baseURL},
-		testing:  testrunner.TestingOptions{TestsDir: testsPath},
+		config:   runnerConfig{Host: baseURL, Context: ctx, Variables: newVariables()},
+		testsDir: testsPath,
 		storages: storageRegistry{byName: make(map[string]Storage)},
 	}
 
 	for _, option := range options {
 		if err := option(&opts); err != nil {
-			t.Fatal(err)
+			return nil, err
 		}
 	}
 
 	if name := opts.storages.defaultName; name != "" {
 		if _, ok := opts.storages.byName[name]; !ok {
-			t.Fatalf("default storage %q is not registered", name)
+			return nil, fmt.Errorf("default storage %q is not registered", name)
 		}
 	}
 
-	opts.config.Preparers = make(map[string]models.StoragePreparer)
-	for name, storage := range opts.storages.byName {
-		opts.config.Preparers[name] = storage.Preparer
+	if proxy := os.Getenv("HTTP_PROXY"); proxy != "" {
+		u, err := url.Parse(proxy)
+		if err != nil {
+			return nil, err
+		}
+		opts.config.HTTPProxyURL = u
 	}
-	opts.config.Preparers[""] = opts.config.Preparers[opts.storages.defaultName]
-	opts.testing.LoadFixtures = opts.storages.loadWithVariables
 
-	testrunner.RunWithTesting(t, opts.config, opts.testing, opts.storages)
+	if services := opts.config.Mocks; services != nil {
+		opts.config.MocksLoader = mocks.NewLoader(services)
+		registerMocksEnvironment(services)
+	}
+
+	return &opts, nil
+}
+
+func (opts *runOptions) runner(handler testHandler) *scenarioRunner {
+	loader := newYAMLLoader(opts.testsDir)
+	loader.SetFileFilter(os.Getenv("GONKEY_FILE_FILTER"))
+	r := newRunner(&opts.config, loader, handler)
+	r.storages = opts.storages
+	r.AddCheckers(bodyChecker{}, headerChecker{}, opts.storages)
+	r.AddCheckers(opts.checkers...)
+	if opts.output != nil {
+		r.AddOutput(opts.output)
+	}
+
+	return r
 }
 
 // WithStorage registers fixture loading and check capabilities under name.
@@ -96,24 +138,19 @@ func WithDefaultStorage(name string) Option {
 }
 
 // WithSQL registers a PostgreSQL or MySQL checker and, when fixturesDir is set, a fixture loader.
-func WithSQL(name string, db *sql.DB, dbType fixtures.DbType, fixturesDir string) Option {
+func WithSQL(name string, db *sql.DB, dbType SQLDialect, fixturesDir string) Option {
 	return func(opts *runOptions) error {
 		if db == nil {
 			return fmt.Errorf("SQL storage %q requires a database connection", name)
 		}
 
-		if dbType != fixtures.Postgres && dbType != fixtures.Mysql {
+		if dbType != Postgres && dbType != MySQL {
 			return fmt.Errorf("SQL storage %q has unsupported database type %d", name, dbType)
 		}
 
-		storage := Storage{Checker: response_db.NewCheckerWithDBType(db, dbType)}
+		storage := Storage{Checker: newSQLChecker(db, dbType)}
 		if fixturesDir != "" {
-			storage.Fixtures = fixtures.NewLoader(&fixtures.Config{
-				DB:       db,
-				DbType:   dbType,
-				Location: fixturesDir,
-				Debug:    os.Getenv("GONKEY_DEBUG") != "",
-			})
+			storage.Fixtures = newFixtureLoader(db, dbType, fixturesDir, os.Getenv("GONKEY_DEBUG") != "")
 		}
 
 		return WithStorage(name, storage)(opts)
@@ -129,17 +166,17 @@ func WithMocks(services *mocks.Mocks) Option {
 }
 
 // WithCheckers appends checkers that receive the whole test after built-in checks.
-func WithCheckers(checkers ...checker.CheckerInterface) Option {
+func WithCheckers(checkers ...Checker) Option {
 	return func(opts *runOptions) error {
-		opts.testing.Checkers = append(opts.testing.Checkers, checkers...)
+		opts.checkers = append(opts.checkers, checkers...)
 		return nil
 	}
 }
 
 // WithOutput replaces the default testing output.
-func WithOutput(out output.OutputInterface) Option {
+func WithOutput(out Output) Option {
 	return func(opts *runOptions) error {
-		opts.testing.Output = out
+		opts.output = out
 		return nil
 	}
 }
@@ -155,17 +192,17 @@ func WithVariableFunctions(functions map[string]VariableFunction) Option {
 // WithoutSubtests runs cases directly on t, for example inside testing/synctest.Test.
 func WithoutSubtests() Option {
 	return func(opts *runOptions) error {
-		opts.testing.NoSubtests = true
+		opts.noSubtests = true
 		return nil
 	}
 }
 
 // WithAllureLabels adds default Allure 2 labels. Scenario labels take precedence.
-func WithAllureLabels(labels ...models.AllureLabel) Option {
+func WithAllureLabels(labels ...AllureLabel) Option {
 	return func(opts *runOptions) error {
 		for _, label := range labels {
 			if label.Name != "" && label.Value != "" {
-				opts.testing.AllureLabels = testrunner.UpsertAllureLabel(opts.testing.AllureLabels, label.Name, label.Value)
+				opts.labels = upsertAllureLabel(opts.labels, label.Name, label.Value)
 			}
 		}
 

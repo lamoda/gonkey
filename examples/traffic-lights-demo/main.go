@@ -40,7 +40,7 @@ func initServer() {
 		lights.mutex.RLock()
 		defer lights.mutex.RUnlock()
 
-		resp, err := json.Marshal(lights)
+		resp, err := json.Marshal(&lights)
 		if err != nil {
 			log.Fatal(err)
 		}

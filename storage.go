@@ -5,20 +5,17 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/lamoda/gonkey/v2/checker"
-	"github.com/lamoda/gonkey/v2/fixtures"
-	"github.com/lamoda/gonkey/v2/models"
 	"github.com/lamoda/gonkey/v2/variables"
 )
 
 // Storage provides fixture loading, database checks, or both.
 // A storage checker receives one routed database check at a time. Gonkey
 // repeats checks with an eventually policy only on returned mismatches.
-// Implement checker.ContextChecker to interrupt blocking reads at the deadline.
+// Implement ContextChecker to interrupt blocking reads at the deadline.
 type Storage struct {
-	Preparer models.StoragePreparer
-	Fixtures fixtures.Loader
-	Checker  checker.CheckerInterface
+	Preparer StoragePreparer
+	Fixtures FixtureLoader
+	Checker  Checker
 }
 
 type storageRegistry struct {
@@ -26,11 +23,11 @@ type storageRegistry struct {
 	defaultName string
 }
 
-func (r storageRegistry) Check(test *models.Test, result *models.Result) ([]error, error) {
+func (r storageRegistry) Check(test *Test, result *Result) ([]error, error) {
 	return r.CheckContext(context.Background(), test, result)
 }
 
-func (r storageRegistry) CheckContext(ctx context.Context, test *models.Test, result *models.Result) ([]error, error) {
+func (r storageRegistry) CheckContext(ctx context.Context, test *Test, result *Result) ([]error, error) {
 	var mismatches []error
 	for _, check := range test.AllDatabaseChecks() {
 		storage, name, err := r.lookup(check.Name)
@@ -45,7 +42,7 @@ func (r storageRegistry) CheckContext(ctx context.Context, test *models.Test, re
 		if check.Eventually != nil {
 			check.Name = name
 		}
-		errs, err := checker.CheckDatabase(ctx, storage.Checker, test, result, check)
+		errs, err := checkDatabase(ctx, storage.Checker, test, result, check)
 		if err != nil {
 			return nil, fmt.Errorf("database check on storage %q in test %q: %w", name, test.Name, err)
 		}
@@ -56,17 +53,17 @@ func (r storageRegistry) CheckContext(ctx context.Context, test *models.Test, re
 	return mismatches, nil
 }
 
-func (r storageRegistry) loadFixtures(test *models.Test) error {
+func (r storageRegistry) loadFixtures(test *Test) error {
 	return r.loadWithVariables(test, nil)
 }
-func (r storageRegistry) loadWithVariables(test *models.Test, vars *variables.Variables) error {
+func (r storageRegistry) loadWithVariables(test *Test, vars *variables.Variables) error {
 	requests := test.FixturesListMultiDb
 	if len(test.FixtureFiles) > 0 {
-		requests = append(models.FixturesMultiDb{{Files: test.FixtureFiles}}, requests...)
+		requests = append([]Fixture{{Files: test.FixtureFiles}}, requests...)
 	}
 
 	// Load each storage once. Some loaders clear their data before loading files.
-	batches := make(models.FixturesMultiDb, 0, len(requests))
+	batches := make([]Fixture, 0, len(requests))
 	batchIndices := make(map[string]int, len(requests))
 	for _, request := range requests {
 		storage, name, err := r.lookup(request.DbName)
@@ -80,13 +77,13 @@ func (r storageRegistry) loadWithVariables(test *models.Test, vars *variables.Va
 		if !ok {
 			index = len(batches)
 			batchIndices[name] = index
-			batches = append(batches, models.Fixture{DbName: name})
+			batches = append(batches, Fixture{DbName: name})
 		}
 		batches[index].Files = append(batches[index].Files, request.Files...)
 	}
 
 	for _, batch := range batches {
-		if err := fixtures.LoadWithVariables(r.byName[batch.DbName].Fixtures, batch.Files, vars); err != nil {
+		if err := variables.LoadWithVariables(r.byName[batch.DbName].Fixtures, batch.Files, vars); err != nil {
 			return fmt.Errorf("cannot load fixtures on storage %q in test %q: %w", batch.DbName, test.Name, err)
 		}
 	}

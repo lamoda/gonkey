@@ -1,12 +1,12 @@
-package mocks
+package mocks_test
 
 import (
 	"errors"
 	"testing"
 
+	"github.com/lamoda/gonkey/v2"
 	"github.com/lamoda/gonkey/v2/internal/testutils"
-
-	"github.com/lamoda/gonkey/v2/models"
+	"github.com/lamoda/gonkey/v2/mocks"
 )
 
 func TestError_Unwrap(t *testing.T) {
@@ -16,21 +16,21 @@ func TestError_Unwrap(t *testing.T) {
 		name           string
 		innerErr       error
 		serviceName    string
-		wantCategory   models.ErrorCategory
+		wantCategory   gonkey.ErrorCategory
 		wantIdentifier string
 	}{
 		{
-			name:           "unwrap CheckError with service name",
-			innerErr:       models.NewMockErrorWithService("test-service", "test error"),
+			name:           "unwrap gonkey.CheckError with service name",
+			innerErr:       &gonkey.CheckError{Category: gonkey.ErrorCategoryMock, Identifier: "test-service", Message: "test error"},
 			serviceName:    "test-service",
-			wantCategory:   models.ErrorCategoryMock,
+			wantCategory:   gonkey.ErrorCategoryMock,
 			wantIdentifier: "test-service",
 		},
 		{
-			name:           "unwrap CheckError without service name",
-			innerErr:       models.NewMockError("test error without service"),
+			name:           "unwrap gonkey.CheckError without service name",
+			innerErr:       &gonkey.CheckError{Category: gonkey.ErrorCategoryMock, Message: "test error without service"},
 			serviceName:    "wrapper-service",
-			wantCategory:   models.ErrorCategoryMock,
+			wantCategory:   gonkey.ErrorCategoryMock,
 			wantIdentifier: "",
 		},
 	}
@@ -39,16 +39,13 @@ func TestError_Unwrap(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			wrappedErr := &Error{
-				error:       tt.innerErr,
-				ServiceName: tt.serviceName,
-			}
+			wrappedErr := mocks.WrapError(tt.innerErr, tt.serviceName)
 
-			var checkErr *models.CheckError
-			testutils.Require(t).True(errors.As(wrappedErr, &checkErr), "errors.As should extract CheckError from mocks.Error")
+			var checkErr *gonkey.CheckError
+			testutils.Require(t).True(errors.As(wrappedErr, &checkErr), "errors.As should extract gonkey.CheckError from mocks.Error")
 
-			testutils.Assert(t).Equal(tt.wantCategory, checkErr.GetCategory())
-			testutils.Assert(t).Equal(tt.wantIdentifier, checkErr.GetIdentifier())
+			testutils.Assert(t).Equal(tt.wantCategory, checkErr.Category)
+			testutils.Assert(t).Equal(tt.wantIdentifier, checkErr.Identifier)
 		})
 	}
 }
@@ -59,19 +56,19 @@ func TestRequestConstraintError_Unwrap(t *testing.T) {
 	tests := []struct {
 		name           string
 		innerErr       error
-		wantCategory   models.ErrorCategory
+		wantCategory   gonkey.ErrorCategory
 		wantIdentifier string
 	}{
 		{
-			name:           "unwrap CheckError with service name",
-			innerErr:       models.NewMockErrorWithService("test-service", "constraint failed"),
-			wantCategory:   models.ErrorCategoryMock,
+			name:           "unwrap gonkey.CheckError with service name",
+			innerErr:       &gonkey.CheckError{Category: gonkey.ErrorCategoryMock, Identifier: "test-service", Message: "constraint failed"},
+			wantCategory:   gonkey.ErrorCategoryMock,
 			wantIdentifier: "test-service",
 		},
 		{
-			name:           "unwrap CheckError without service name",
-			innerErr:       models.NewMockError("constraint failed"),
-			wantCategory:   models.ErrorCategoryMock,
+			name:           "unwrap gonkey.CheckError without service name",
+			innerErr:       &gonkey.CheckError{Category: gonkey.ErrorCategoryMock, Message: "constraint failed"},
+			wantCategory:   gonkey.ErrorCategoryMock,
 			wantIdentifier: "",
 		},
 	}
@@ -80,15 +77,13 @@ func TestRequestConstraintError_Unwrap(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			wrappedErr := &RequestConstraintError{
-				error: tt.innerErr,
-			}
+			wrappedErr := mocks.WrapConstraint(tt.innerErr)
 
-			var checkErr *models.CheckError
-			testutils.Require(t).True(errors.As(wrappedErr, &checkErr), "errors.As should extract CheckError from RequestConstraintError")
+			var checkErr *gonkey.CheckError
+			testutils.Require(t).True(errors.As(wrappedErr, &checkErr), "errors.As should extract gonkey.CheckError from RequestConstraintError")
 
-			testutils.Assert(t).Equal(tt.wantCategory, checkErr.GetCategory())
-			testutils.Assert(t).Equal(tt.wantIdentifier, checkErr.GetIdentifier())
+			testutils.Assert(t).Equal(tt.wantCategory, checkErr.Category)
+			testutils.Assert(t).Equal(tt.wantIdentifier, checkErr.Identifier)
 		})
 	}
 }
@@ -96,20 +91,15 @@ func TestRequestConstraintError_Unwrap(t *testing.T) {
 func TestError_UnwrapChain(t *testing.T) {
 	t.Parallel()
 
-	checkErr := models.NewMockErrorWithService("my-service", "deep error")
+	var checkErr error = &gonkey.CheckError{Category: gonkey.ErrorCategoryMock, Identifier: "my-service", Message: "deep error"}
 
-	mocksErr := &Error{
-		error:       checkErr,
-		ServiceName: "my-service",
-	}
+	mocksErr := mocks.WrapError(checkErr, "my-service")
 
-	constraintErr := &RequestConstraintError{
-		error: mocksErr,
-	}
+	constraintErr := mocks.WrapConstraint(mocksErr)
 
-	var extractedErr *models.CheckError
-	testutils.Require(t).True(errors.As(constraintErr, &extractedErr), "errors.As should extract CheckError from deeply wrapped error")
+	var extractedErr *gonkey.CheckError
+	testutils.Require(t).True(errors.As(constraintErr, &extractedErr), "errors.As should extract gonkey.CheckError from deeply wrapped error")
 
-	testutils.Assert(t).Equal(models.ErrorCategoryMock, extractedErr.GetCategory())
-	testutils.Assert(t).Equal("my-service", extractedErr.GetIdentifier())
+	testutils.Assert(t).Equal(gonkey.ErrorCategoryMock, extractedErr.Category)
+	testutils.Assert(t).Equal("my-service", extractedErr.Identifier)
 }

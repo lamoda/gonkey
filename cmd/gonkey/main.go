@@ -5,33 +5,26 @@ import (
 	"database/sql"
 	"errors"
 	"flag"
+	"fmt"
 	"log"
-	"net/url"
 	"os"
 	"strconv"
 	"strings"
 
 	"github.com/ClickHouse/clickhouse-go/v2"
 	"github.com/aerospike/aerospike-client-go/v5"
+	_ "github.com/go-sql-driver/mysql"
 	"github.com/joho/godotenv"
 	_ "github.com/lib/pq"
 	"github.com/redis/go-redis/v9"
 	"github.com/valkey-io/valkey-go"
 
-	"github.com/lamoda/gonkey/v2/checker/response_body"
-	"github.com/lamoda/gonkey/v2/checker/response_db"
-	"github.com/lamoda/gonkey/v2/fixtures"
-	"github.com/lamoda/gonkey/v2/models"
-	"github.com/lamoda/gonkey/v2/output/allure_report"
-	"github.com/lamoda/gonkey/v2/output/console_colored"
-	"github.com/lamoda/gonkey/v2/runner"
+	"github.com/lamoda/gonkey/v2"
 	aerospikeAdapter "github.com/lamoda/gonkey/v2/storage/aerospike"
 	clickhouseStorage "github.com/lamoda/gonkey/v2/storage/clickhouse"
 	"github.com/lamoda/gonkey/v2/storage/kafka"
 	redisLoader "github.com/lamoda/gonkey/v2/storage/redis"
 	valkeyLoader "github.com/lamoda/gonkey/v2/storage/valkey"
-	"github.com/lamoda/gonkey/v2/testloader/yaml_file"
-	"github.com/lamoda/gonkey/v2/variables"
 )
 
 type config struct {
@@ -60,6 +53,7 @@ type storages struct {
 	valkeyOptions valkey.ClientOption
 }
 
+const mysqlType = "mysql"
 const clickhouseType = "clickhouse"
 
 func main() {
@@ -69,41 +63,13 @@ func main() {
 	storages := initStorages(cfg)
 	ctx := context.Background()
 
-	testHandler := runner.NewConsoleHandler()
-	fixturesLoader := initLoaders(ctx, storages, cfg)
-
-	proxyURL, err := proxyURLFromEnv()
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	testsRunner := initRunner(cfg, fixturesLoader, testHandler, proxyURL)
-
-	consoleOutput := console_colored.NewOutput(cfg.Verbose)
-	testsRunner.AddOutput(consoleOutput)
-
-	addCheckers(ctx, testsRunner, storages)
-
-	// Setup Allure reporting based on format
-	var allureOutputV1 *allure_report.AllureReportOutput
-	var allureOutputV2 *allure_report.Allure2Output
-
+	consoleOutput := &gonkey.ConsoleOutput{Verbose: cfg.Verbose}
+	options := storageOptions(ctx, storages, cfg)
+	options = append(options, gonkey.WithOutput(consoleOutput))
 	if cfg.Allure {
-		switch cfg.AllureFormat {
-		case "v1", "xml":
-			// Legacy XML format (Allure 1.x)
-			allureOutputV1 = allure_report.NewOutput("Gonkey", "./allure-results")
-			testsRunner.AddOutput(allureOutputV1)
-		case "v2", "json", "":
-			// Modern JSON format (Allure 2.x) - default
-			allureOutputV2 = allure_report.NewAllure2Output("./allure-results")
-			testsRunner.AddOutput(allureOutputV2)
-		default:
-			log.Fatalf("unknown allure format: %s (supported: v1, v2, xml, json)", cfg.AllureFormat)
-		}
+		options = append(options, gonkey.WithAllure("./allure-results", cfg.AllureFormat))
 	}
-
-	err = testsRunner.Run()
+	summary, err := gonkey.Run(ctx, cfg.Host, cfg.TestsLocation, options...)
 	if storages.redis != nil {
 		_ = storages.redis.Close()
 	}
@@ -117,16 +83,8 @@ func main() {
 		log.Fatal(err)
 	}
 
-	// Finalize Allure reports
-	if allureOutputV1 != nil {
-		allureOutputV1.Finalize()
-	}
-	if allureOutputV2 != nil {
-		allureOutputV2.Finalize()
-	}
-
-	summary := testHandler.Summary()
-	consoleOutput.ShowSummary(summary)
+	fmt.Printf("\nsuccess %d, failed %d, skipped %d, broken %d, total %d\n",
+		summary.Total-summary.Broken-summary.Failed-summary.Skipped, summary.Failed, summary.Skipped, summary.Broken, summary.Total)
 	if !summary.Success {
 		os.Exit(1)
 	}
@@ -134,7 +92,7 @@ func main() {
 
 func initStorages(cfg config) storages {
 	switch cfg.DbType {
-	case fixtures.RedisParam:
+	case "redis":
 		options, err := redis.ParseURL(cfg.RedisURL)
 		if err != nil {
 			log.Fatal("redis_url attribute is not a valid URL")
@@ -142,7 +100,7 @@ func initStorages(cfg config) storages {
 		options.ContextTimeoutEnabled = true
 
 		return storages{redis: redis.NewClient(options)}
-	case fixtures.ValkeyParam:
+	case "valkey":
 		options, err := valkey.ParseURL(cfg.ValkeyURL)
 		if err != nil {
 			log.Fatal("valkey_url attribute is not a valid URL")
@@ -172,12 +130,12 @@ func initStorages(cfg config) storages {
 	}
 }
 
-func initLoaders(ctx context.Context, storages storages, cfg config) fixtures.Loader {
+func initLoaders(ctx context.Context, storages storages, cfg config) gonkey.FixtureLoader {
 	if cfg.FixturesLocation == "" {
 		return nil
 	}
 
-	var fixturesLoader fixtures.Loader
+	var fixturesLoader gonkey.FixtureLoader
 	switch {
 	case storages.clickhouse != nil:
 		fixturesLoader = clickhouseStorage.NewLoader(ctx, storages.clickhouse, cfg.FixturesLocation, cfg.Debug)
@@ -187,13 +145,6 @@ func initLoaders(ctx context.Context, storages storages, cfg config) fixtures.Lo
 			cfg.FixturesLocation,
 			cfg.Debug,
 		)
-	case storages.db != nil:
-		fixturesLoader = fixtures.NewLoader(&fixtures.Config{
-			DB:       storages.db,
-			Location: cfg.FixturesLocation,
-			Debug:    cfg.Debug,
-			DbType:   fixtures.FetchDbType(cfg.DbType),
-		})
 	case storages.redis != nil:
 		fixturesLoader = redisLoader.New(redisLoader.LoaderOptions{
 			FixtureDir: cfg.FixturesLocation,
@@ -231,46 +182,37 @@ func validateConfig(cfg *config) {
 	}
 }
 
-func addCheckers(ctx context.Context, r *runner.Runner, storages storages) {
-	r.AddCheckers(response_body.NewChecker())
-	if storages.redis != nil {
-		r.AddCheckers(redisLoader.NewChecker(storages.redis))
-	}
-	if storages.valkey != nil {
-		r.AddCheckers(valkeyLoader.NewChecker(storages.valkey))
-	}
-	if storages.clickhouse != nil {
-		r.AddCheckers(clickhouseStorage.NewChecker(ctx, storages.clickhouse))
-	}
-	if storages.db != nil {
-		r.AddCheckers(response_db.NewChecker(storages.db))
-	} else if storages.aerospike != nil {
-		r.AddCheckers(aerospikeAdapter.NewChecker(storages.aerospike))
-	}
-}
-
-func initRunner(
-	cfg config,
-	fixturesLoader fixtures.Loader,
-	handler *runner.ConsoleHandler,
-	proxyURL *url.URL,
-) *runner.Runner {
-	var adapters map[string]models.StoragePreparer
+func storageOptions(ctx context.Context, clients storages, cfg config) []gonkey.Option {
+	var options []gonkey.Option
 	if cfg.KafkaBrokers != "" {
-		adapters = map[string]models.StoragePreparer{"kafka": kafka.New(strings.Split(cfg.KafkaBrokers, ",")...)}
+		options = append(options, gonkey.WithStorage("kafka", gonkey.Storage{Preparer: kafka.New(strings.Split(cfg.KafkaBrokers, ",")...)}))
+	}
+	if clients.db != nil {
+		dialect := gonkey.Postgres
+		if cfg.DbType == mysqlType {
+			dialect = gonkey.MySQL
+		}
+		if cfg.Debug {
+			os.Setenv("GONKEY_DEBUG", "1")
+		}
+
+		return append(options, gonkey.WithSQL("main", clients.db, dialect, cfg.FixturesLocation), gonkey.WithDefaultStorage("main"))
+	}
+	storage := gonkey.Storage{Fixtures: initLoaders(ctx, clients, cfg)}
+	switch {
+	case clients.redis != nil:
+		storage.Checker = redisLoader.NewChecker(clients.redis)
+	case clients.valkey != nil:
+		storage.Checker = valkeyLoader.NewChecker(clients.valkey)
+	case clients.clickhouse != nil:
+		storage.Checker = clickhouseStorage.NewChecker(ctx, clients.clickhouse)
+	case clients.aerospike != nil:
+		storage.Checker = aerospikeAdapter.NewChecker(clients.aerospike)
+	default:
+		return options
 	}
 
-	return runner.New(
-		&runner.Config{
-			Preparers:      adapters,
-			Host:           cfg.Host,
-			FixturesLoader: fixturesLoader,
-			Variables:      variables.New(),
-			HTTPProxyURL:   proxyURL,
-		},
-		yaml_file.NewLoader(cfg.TestsLocation),
-		handler.HandleTest,
-	)
+	return append(options, gonkey.WithStorage("main", storage), gonkey.WithDefaultStorage("main"))
 }
 
 func initAerospike(cfg config) *aerospikeAdapter.Client {
@@ -290,7 +232,11 @@ func initAerospike(cfg config) *aerospikeAdapter.Client {
 func initDB(cfg config) *sql.DB {
 	if cfg.DbDsn != "" {
 		var err error
-		db, err := sql.Open("postgres", cfg.DbDsn)
+		driver := "postgres"
+		if cfg.DbType == mysqlType {
+			driver = mysqlType
+		}
+		db, err := sql.Open(driver, cfg.DbDsn)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -325,7 +271,7 @@ func getConfig() config {
 	flag.StringVar(
 		&cfg.DbType,
 		"db-type",
-		fixtures.PostgresParam,
+		"postgres",
 		"Type of database (options: postgres, mysql, clickhouse, aerospike, redis, valkey)",
 	)
 
@@ -355,17 +301,4 @@ func parseAerospikeHost(dsn string) (address string, port int, namespace string)
 	}
 
 	return
-}
-
-func proxyURLFromEnv() (*url.URL, error) {
-	if os.Getenv("HTTP_PROXY") != "" {
-		httpURL, err := url.Parse(os.Getenv("HTTP_PROXY"))
-		if err != nil {
-			return nil, err
-		}
-
-		return httpURL, nil
-	}
-
-	return nil, nil
 }

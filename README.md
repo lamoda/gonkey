@@ -119,67 +119,36 @@ You can't use mocks in this mode.
 
 ## Using gonkey as a library
 
-To integrate functional and native Go tests and run them together, use gonkey as a library.
-
-Create a test file, for example `func_test.go`.
-
-Import gonkey as a dependency to your project in this file.
+Import the root package in a Go test and pass the service URL and a YAML file or directory.
 
 ```go
+package api_test
+
 import (
+    "testing"
+
     "github.com/lamoda/gonkey/v2"
-    "github.com/lamoda/gonkey/v2/mocks"
-)
-```
-
-Create a test function.
-
-```go
-package test
-
-import (
-  "testing"
-
-  _ "github.com/lib/pq" // PostgreSQL driver (required when using PostgreSQL)
-  "github.com/lamoda/gonkey/v2"
-  "github.com/lamoda/gonkey/v2/fixtures"
-  "github.com/lamoda/gonkey/v2/mocks"
-  "github.com/lamoda/gonkey/v2/models"
 )
 
-func TestFuncCases(t *testing.T) {
-  // init the mocks if needed (details below)
-  // m := mocks.NewNop(...)
-
-  // init the DB to load the fixtures if needed (details below)
-  // db := ...
-
-  // For optional Aerospike support, create a storage/aerospike fixture loader
-  // and register it with gonkey.WithStorage (details below).
-
-  // create a server instance of your app
-  srv := server.NewServer()
-  defer srv.Close()
-
-  // Optional: configure Allure via environment variables
-  // os.Setenv("GONKEY_ALLURE_DIR", "./allure-results")      // directory for reports
-  // os.Setenv("GONKEY_ALLURE_FORMAT", "v2")                 // format: v2 (JSON, default) or v1 (XML)
-
-  // run test cases from your dir with Allure report generation
-  gonkey.RunTests(t, srv.URL, "cases",
-      gonkey.WithMocks(m),
-      gonkey.WithSQL("main", db, fixtures.Postgres, "fixtures"),
-      gonkey.WithDefaultStorage("main"),
-      gonkey.WithAllureLabels(
-          models.AllureLabel{Name: "package", Value: "api"},
-          models.AllureLabel{Name: "testClass", Value: "UserHandler"},
-      ),
-  )
+func TestAPI(t *testing.T) {
+    gonkey.RunTests(t, "http://localhost:8080", "cases")
 }
 ```
 
+Outside Go tests, use `gonkey.Run(ctx, baseURL, "cases")`. Check the returned error before reading `summary.Success`. See the [API changes and migration guide](MIGRATION.md).
+
+```go
+gonkey.RunTests(t, srv.URL, "cases",
+    gonkey.WithMocks(m),
+    gonkey.WithSQL("main", db, gonkey.Postgres, "fixtures"),
+    gonkey.WithDefaultStorage("main"),
+    gonkey.WithAllure("./allure-results", "v2"),
+    gonkey.WithAllureLabels(gonkey.AllureLabel{Name: "package", Value: "api"}),
+)
+```
+
 Starts from version 1.18.3, externally written fixture loader may be used for loading test data, if gonkey used as a library.
-To start using the custom loader, you need to import the custom module, that contains implementation of fixtures.Loader interface.
+To start using the custom loader, you need to import the custom module, that contains implementation of gonkey.FixtureLoader interface.
 
 Example with a redis fixtures loader:
 
@@ -192,25 +161,22 @@ import (
   "testing"
 
   redisLoader "github.com/lamoda/gonkey/v2/storage/redis"
-  // redisLoader "custom_module/gonkey-redis" // custom implementation of a fixtures.Loader interface
+  // redisLoader "custom_module/gonkey-redis" // custom implementation of a gonkey.FixtureLoader interface
   redisClient "github.com/redis/go-redis/v9"
   "github.com/lamoda/gonkey/v2"
 )
 
 func TestFuncCases(t *testing.T) {
   serveMux := http.NewServeMux()
-  
   serveMux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
     _, _ = w.Write([]byte("ok"))
   })
-  
   srv := httptest.NewServer(serveMux)
 
   clientOptions, err := redisClient.ParseURL("redis://user:password@localhost:6789/1?dial_timeout=1&db=1&read_timeout=6s&max_retries=2")
   if err != nil {
     panic(err)
   }
-  
   redisFixtureLoader := redisLoader.New(redisLoader.LoaderOptions{
     FixtureDir: "./fixtures",
     Redis:      clientOptions,
@@ -229,8 +195,8 @@ The tests can be now ran with `go test`, for example: `go test ./...`.
 
 ```go
 gonkey.RunTests(t, srv.URL, "cases",
-    gonkey.WithSQL("main", postgresDB, fixtures.Postgres, "fixtures"),
-    gonkey.WithSQL("billing", mysqlDB, fixtures.Mysql, "fixtures"),
+    gonkey.WithSQL("main", postgresDB, gonkey.Postgres, "fixtures"),
+    gonkey.WithSQL("billing", mysqlDB, gonkey.MySQL, "fixtures"),
     gonkey.WithDefaultStorage("main"),
 )
 ```
@@ -439,8 +405,8 @@ When using gonkey as a library, you can set default `package` and `testClass` la
 ```go
 gonkey.RunTests(t, srv.URL, "cases",
     gonkey.WithAllureLabels(
-        models.AllureLabel{Name: "package", Value: "api"},
-        models.AllureLabel{Name: "testClass", Value: "UserHandler"},
+        gonkey.AllureLabel{Name: "package", Value: "api"},
+        gonkey.AllureLabel{Name: "testClass", Value: "UserHandler"},
     ),
 )
 ```
@@ -1160,7 +1126,7 @@ Redis and Valkey use the same fixture format. For Redis, use the optional module
 `github.com/lamoda/gonkey/v2/storage/redis` with `redis.Options` from `go-redis`.
 For Valkey, use `github.com/lamoda/gonkey/v2/storage/valkey` with
 `LoaderOptions.Valkey` set to a `valkey.ClientOption` from `valkey-go`.
-Pass either loader as `FixtureLoader` when using Gonkey as a library.
+Pass either loader as `gonkey.Storage.Fixtures` when using Gonkey as a library.
 
 List of supported data structures:
 
@@ -1299,7 +1265,7 @@ databases:
 
 ### MongoDB
 
-MongoDB fixture support is provided by the optional module `github.com/lamoda/gonkey/v2/storage/mongo`. Add it with `go get github.com/lamoda/gonkey/v2/storage/mongo`, create a MongoDB v2 client, then pass the loader through `FixtureLoader`:
+MongoDB fixture support is provided by the optional module `github.com/lamoda/gonkey/v2/storage/mongo`. Add it with `go get github.com/lamoda/gonkey/v2/storage/mongo`, create a MongoDB v2 client, then set `gonkey.Storage.Fixtures` to the loader:
 
 ```go
 import (
@@ -2141,7 +2107,7 @@ counts again at scenario completion. Calls arriving later fall outside the asser
 
 Active `retry` repeats the HTTP request and cannot be combined with `eventually`.
 Fixtures, scripts and variable generation run once. Top-level `dbQuery` remains synchronous.
-Custom storage checkers may implement `checker.ContextChecker` to interrupt a query at the
+Custom storage checkers may implement `gonkey.ContextChecker` to interrupt a query at the
 deadline. A blocking adapter without context support can overrun the timeout.
 
 Each entry in `cases` inherits the configured assertions. Mock waits run before
@@ -2171,8 +2137,8 @@ Register the client using `gonkey.WithStorage("cache", gonkey.Storage{Checker: r
 or the equivalent Valkey constructor. In the CLI, select `-db-type redis` with
 `-redis_url` or `-db-type valkey` with `-valkey_url`.
 
-When constructing a `models.DatabaseCheck` in Go, set `Eventually` to
-`&models.EventuallyPolicy{Timeout: 5*time.Second, Interval: 100*time.Millisecond}`.
+When constructing a `gonkey.DatabaseCheck` in Go, set `Eventually` to
+`&gonkey.EventuallyPolicy{Timeout: 5*time.Second, Interval: 100*time.Millisecond}`.
 A custom checker's `Check` or `CheckContext` receives one routed check per attempt.
 Return mismatches in the first result (`[]error`) and execution failures in the second
 (`error`). Append the observed rows to `result.DatabaseResult` for reporting. The

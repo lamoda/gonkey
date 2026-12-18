@@ -9,7 +9,6 @@ import (
 	"uuid"
 
 	"github.com/lamoda/gonkey/v2"
-	"github.com/lamoda/gonkey/v2/fixtures"
 	"github.com/lamoda/gonkey/v2/fixtures/postgres"
 	pgxStorage "github.com/lamoda/gonkey/v2/storage/pgx"
 	"github.com/lamoda/gonkey/v2/variables"
@@ -35,7 +34,7 @@ func TestFixtureEngine(t *testing.T) {
 	defer srv.Close()
 	const dir = "fixtures/engine"
 	t.Run("sql", func(t *testing.T) {
-		gonkey.RunTests(t, srv.URL, "cases/engine.yaml", gonkey.WithSQL("pg", db, fixtures.Postgres, dir), gonkey.WithDefaultStorage("pg"))
+		gonkey.RunTests(t, srv.URL, "cases/engine.yaml", gonkey.WithSQL("pg", db, gonkey.Postgres, dir), gonkey.WithDefaultStorage("pg"))
 		checkFixtureRollback(t, db, postgres.New(db, dir, false))
 	})
 	t.Run("pgx", func(t *testing.T) {
@@ -50,7 +49,7 @@ func TestFixtureEngine(t *testing.T) {
 	})
 }
 
-func checkFixtureRollback(t *testing.T, db *sql.DB, loader fixtures.Loader) {
+func checkFixtureRollback(t *testing.T, db *sql.DB, loader gonkey.FixtureLoader) {
 	t.Helper()
 	for _, tc := range []struct {
 		name, file         string
@@ -81,7 +80,7 @@ func checkFixtureRollback(t *testing.T, db *sql.DB, loader fixtures.Loader) {
 				vars.Set("customerId", "original")
 			}
 			before := vars.Len()
-			err := fixtures.LoadWithVariables(loader, []string{tc.file}, vars)
+			err := variables.LoadWithVariables(loader, []string{tc.file}, vars)
 			if err == nil {
 				t.Fatal("expected fixture load to fail")
 			}

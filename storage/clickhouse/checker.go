@@ -8,8 +8,7 @@ import (
 
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 
-	"github.com/lamoda/gonkey/v2/checker"
-	"github.com/lamoda/gonkey/v2/checker/response_db"
+	"github.com/lamoda/gonkey/v2"
 )
 
 // Querier runs ClickHouse queries. clickhouse.Conn implements it.
@@ -18,8 +17,8 @@ type Querier interface {
 }
 
 // NewChecker checks ClickHouse query results using the standard Gonkey database comparison.
-func NewChecker(ctx context.Context, db Querier) checker.CheckerInterface {
-	return response_db.NewCheckerWithContextQuery(ctx, func(ctx context.Context, query string) ([]string, error) {
+func NewChecker(ctx context.Context, db Querier) gonkey.Checker {
+	return gonkey.NewQueryChecker(ctx, func(ctx context.Context, query string) ([]string, error) {
 		rows, err := db.Query(ctx, query)
 		if err != nil {
 			return nil, err

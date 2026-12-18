@@ -24,14 +24,18 @@ build: @build
 @stub:
 	echo "VERSION=$(VERSION)" > .artifact
 
+TEST_PACKAGES = ./... ./cmd/gonkey/... ./checker/addons/openapi2_compliance/... \
+                ./storage/aerospike/... ./storage/clickhouse/... ./storage/kafka/... \
+                ./storage/mongo/... ./storage/pgx/... ./storage/redis/... ./storage/valkey/...
+
 test:
-	go test -race -v ./... ./storage/aerospike/... ./storage/clickhouse/... ./storage/kafka/... ./storage/redis/... ./storage/valkey/...
+	go test -race -v $(TEST_PACKAGES)
 
 test-integration:
 	sh integration/run.sh
 
 lint:
-	golangci-lint run -v ./... ./cmd/gonkey/... ./storage/aerospike/... ./storage/clickhouse/... ./storage/kafka/... ./storage/mongo/... ./storage/pgx/... ./storage/redis/... ./storage/valkey/...
+	golangci-lint run -v $(TEST_PACKAGES) ./integration/...
 
 fmt:
-	$(GOLANGCI_LINT) fmt -v ./... ./cmd/gonkey/... ./storage/aerospike/... ./storage/clickhouse/... ./storage/kafka/... ./storage/mongo/... ./storage/pgx/... ./storage/redis/... ./storage/valkey/...
+	$(GOLANGCI_LINT) fmt -v $(TEST_PACKAGES) ./integration/...
