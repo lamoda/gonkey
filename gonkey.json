@@ -11,8 +11,48 @@
     }
   ],
   "$defs": {
+    "positiveDuration": {
+      "type": "string",
+      "pattern": "^\\+?(?:([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(ns|us|µs|μs|ms|s|m|h))+$",
+      "allOf": [{"pattern": "[1-9]"}]
+    },
+    "eventually": {
+      "type": "object",
+      "required": ["timeout"],
+      "additionalProperties": false,
+      "properties": {
+        "timeout": {"$ref": "#/$defs/positiveDuration"},
+        "interval": {
+          "description": "Positive Go duration up to timeout, default min(100ms, timeout)",
+          "allOf": [{"$ref": "#/$defs/positiveDuration"}]
+        }
+      }
+    },
+    "synchronousMock": {
+      "type": "object",
+      "not": {"required": ["eventually"]},
+      "properties": {
+        "sequence": {"items": {"$ref": "#/$defs/synchronousMock"}},
+        "methods": {"additionalProperties": {"$ref": "#/$defs/synchronousMock"}},
+        "uris": {
+          "items": {"$ref": "#/$defs/synchronousMock"},
+          "additionalProperties": {"$ref": "#/$defs/synchronousMock"}
+        }
+      }
+    },
     "gonkeyTest": {
       "type": "object",
+      "not": {"required": ["eventually"]},
+      "if": {
+        "required": ["retry"],
+        "properties": {"retry": {"required": ["count"], "properties": {"count": {"minimum": 1}}}}
+      },
+      "then": {
+        "properties": {
+          "dbChecks": {"items": {"not": {"required": ["eventually"]}}},
+          "mocks": {"additionalProperties": {"$ref": "#/$defs/synchronousMock"}}
+        }
+      },
       "properties": {
         "name":{
           "type": "string",
@@ -166,7 +206,14 @@
           "description": "a list of db checks, containing any amount of needed queries, executed after test case",
           "items": {
             "type":"object",
+            "if": {"required": ["eventually"]},
+            "then": {
+              "required": ["dbQuery", "dbResponse"],
+              "properties": {"dbQuery": {"pattern": "\\S"}},
+              "not": {"required": ["options"]}
+            },
             "properties":{
+              "eventually": {"$ref": "#/$defs/eventually"},
               "dbName": {"$ref": "#/$defs/dbName"},
               "options": {"type":"object","description":"Storage adapter options for preparation before HTTP and verification after HTTP"},
               "dbQuery": {"$ref": "#/$defs/dbQuery"},
@@ -192,6 +239,7 @@
           "description": "a list of cases, containing parameters to substitute into variables",
           "items": {
             "type":"object",
+            "not": {"required": ["eventually"]},
             "properties":{
               "requestArgs": {"$ref": "#/$defs/requestArgs"},
               "responseArgs": {"$ref": "#/$defs/responseArgs"},
@@ -241,7 +289,7 @@
     },
     "dbQuery":{
       "type": "string",
-      "description": "a string that contains an SQL query"
+      "description": "Read-only storage query, or a string key for Redis and Valkey"
     },
     "dbResponse":{
       "type": "array",
@@ -331,6 +379,10 @@
               "title": "Uses various response strategies, depending on the request method."
             },
             {
+              "const": "basedOnRequest",
+              "title": "Select a definition by request constraints."
+            },
+            {
               "const": "sequence",
               "title": "With this strategy for each consequent request you will get a reply defined by a consequent nested strategy."
             },
@@ -352,6 +404,7 @@
             }
           ]
         },
+        "eventually": {"$ref": "#/$defs/eventually"},
         "calls": {
           "type": "integer",
           "description": "how many times each mock or mock resource must be called"
@@ -365,6 +418,7 @@
         }
       },
       "allOf": [
+        {"if": {"required": ["eventually"]}, "then": {"required": ["calls"], "properties": {"calls": {"minimum": 1}}}},
         {
           "if": {
             "properties": { "strategy": { "enum": ["delay", "randomDelay", "chunkedDribbleDelay"] } }
@@ -439,7 +493,7 @@
                 "$ref": "#/$defs/headers"
               }
             },
-            "required": ["body"]
+            "anyOf": [{"required": ["body"]}, {"required": ["statusCode"]}]
           }
         },
         {
@@ -493,6 +547,10 @@
             },
             "required": ["methods"]
           }
+        },
+        {
+          "if": {"properties": {"strategy": {"const": "basedOnRequest"}}},
+          "then": {"properties": {"uris": {"type": "array", "items": {"$ref": "#/$defs/mock"}}}, "required": ["uris"]}
         },
         {
           "if": {

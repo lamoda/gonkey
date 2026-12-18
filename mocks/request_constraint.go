@@ -15,7 +15,6 @@ import (
 
 	"github.com/lamoda/gonkey/v2/compare"
 	"github.com/lamoda/gonkey/v2/internal/jsonpath"
-	"github.com/lamoda/gonkey/v2/xmlparsing"
 )
 
 type verifier interface {
@@ -34,7 +33,7 @@ type bodyMatchesXMLConstraint struct {
 }
 
 func newBodyMatchesXMLConstraint(expected string, params compare.Params) (verifier, error) {
-	expectedBody, err := xmlparsing.Parse(expected)
+	expectedBody, err := compare.ParseXML(expected)
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +56,7 @@ func (c *bodyMatchesXMLConstraint) Verify(r *http.Request) []error {
 		return []error{errors.New("request is empty")}
 	}
 
-	actual, err := xmlparsing.Parse(string(body))
+	actual, err := compare.ParseXML(string(body))
 	if err != nil {
 		return []error{err}
 	}

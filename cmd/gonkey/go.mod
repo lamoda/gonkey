@@ -5,6 +5,7 @@ go 1.27
 require (
 	github.com/ClickHouse/clickhouse-go/v2 v2.52.0
 	github.com/aerospike/aerospike-client-go/v5 v5.11.0
+	github.com/go-sql-driver/mysql v1.11.0
 	github.com/joho/godotenv v1.5.1
 	github.com/lamoda/gonkey/v2 v2.0.0
 	github.com/lamoda/gonkey/v2/storage/aerospike v1.0.0
@@ -18,6 +19,7 @@ require (
 )
 
 require (
+	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/ClickHouse/ch-go v0.76.0 // indirect
 	github.com/andybalholm/brotli v1.3.0 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect

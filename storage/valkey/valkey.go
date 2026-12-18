@@ -8,7 +8,7 @@ import (
 
 	"github.com/valkey-io/valkey-go"
 
-	"github.com/lamoda/gonkey/v2/storage/valkey/parser"
+	"github.com/lamoda/gonkey/v2/internal/redisfixture"
 )
 
 type Loader struct {
@@ -29,8 +29,8 @@ func New(opts LoaderOptions) *Loader {
 }
 
 func (l *Loader) Load(names []string) error {
-	fileParser := parser.New(l.locations)
-	fixtures, err := fileParser.ParseFiles(parser.NewContext(), names)
+	fileParser := redisfixture.New(l.locations)
+	fixtures, err := fileParser.ParseFiles(redisfixture.NewContext(), names)
 	if err != nil {
 		return err
 	}
@@ -73,7 +73,7 @@ func (l *Loader) Load(names []string) error {
 	return nil
 }
 
-func loadDatabase(ctx context.Context, client valkey.Client, db parser.Database) error {
+func loadDatabase(ctx context.Context, client valkey.Client, db redisfixture.Database) error {
 	b := client.B()
 	var commands []valkey.Completed
 
@@ -146,7 +146,7 @@ func loadDatabase(ctx context.Context, client valkey.Client, db parser.Database)
 	return nil
 }
 
-func encodeValue(v parser.Value) string {
+func encodeValue(v redisfixture.Value) string {
 	if value, ok := v.Value.(float64); ok {
 		return strconv.FormatFloat(value, 'f', -1, 64)
 	}

@@ -5,7 +5,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/lamoda/gonkey/v2/fixtures"
+	"github.com/lamoda/gonkey/v2"
 	"github.com/lamoda/gonkey/v2/fixtures/postgres"
 )
 
@@ -15,7 +15,7 @@ type Beginner interface {
 }
 
 // NewLoader loads PostgreSQL fixtures through db using ctx for database operations.
-func NewLoader(ctx context.Context, db Beginner, location string, debug bool, opts ...postgres.Option) fixtures.Loader {
+func NewLoader(ctx context.Context, db Beginner, location string, debug bool, opts ...postgres.Option) gonkey.FixtureLoader {
 	return postgres.NewWithTransaction(func() (postgres.Transaction, error) {
 		tx, err := db.Begin(ctx)
 		if err != nil {

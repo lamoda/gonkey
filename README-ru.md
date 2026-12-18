@@ -12,7 +12,7 @@ Gonkey протестирует ваши сервисы, используя их
 - запись результата тестов в виде отчета [Allure](http://allure.qatools.ru/) с поддержкой интеграции с TMS (TestIT, Allure TestOps)
 - имеется [JSON-schema](#json-schema) для автодополнения и валидации YAML-файлов Gonkey
 
-Для проверки изменений на реальных хранилищах запустите [`make test-integration`](integration).
+Для проверки изменений на реальных хранилищах запустите [`make test-integration`](testdata/integration).
 
 ## Содержание
 
@@ -76,6 +76,7 @@ Gonkey протестирует ваши сервисы, используя их
         - [chunkedDribbleDelay](#chunkeddribbledelay)
       - [Глобальные задержки моков (mockSettings)](#глобальные-задержки-моков-mocksettings)
       - [Подсчет количества вызовов](#подсчет-количества-вызовов)
+  - [Асинхронные проверки](#асинхронные-проверки)
   - [Повторные попытки](#повторные-попытки)
   - [Использование shell скриптов](#использование-shell-скриптов)
     - [Описание скрипта](#описание-скрипта)
@@ -116,67 +117,36 @@ CLI находится в отдельном Go-модуле. Установит
 
 ## Использование gonkey как библиотеки
 
-Чтобы интегрировать функциональные тесты в нативные тесты Go и запускать их вместе, используйте gonkey как библиотеку.
-
-Создайте файл для будущего теста, например, `func_test.go`.
-
-Подключите gonkey как зависимость к вашему проекту в этом файле.
+Для запуска YAML-сценариев из Go-теста достаточно корневого пакета. Передайте URL вашего сервиса и путь к файлу или каталогу.
 
 ```go
+package api_test
+
 import (
+    "testing"
+
     "github.com/lamoda/gonkey/v2"
-    "github.com/lamoda/gonkey/v2/mocks"
-)
-```
-
-Создайте функцию с тестом.
-
-```go
-package test
-
-import (
-  "testing"
-
-  _ "github.com/lib/pq" // драйвер PostgreSQL (нужен при использовании PostgreSQL)
-  "github.com/lamoda/gonkey/v2"
-  "github.com/lamoda/gonkey/v2/fixtures"
-  "github.com/lamoda/gonkey/v2/mocks"
-  "github.com/lamoda/gonkey/v2/models"
 )
 
-func TestFuncCases(t *testing.T) {
-  // проинициализируйте моки, если нужно (подробнее - ниже)
-  // m := mocks.NewNop(...)
-
-  // проинициализируйте базу для загрузки фикстур, если нужно (подробнее - ниже)
-  // db := ...
-
-  // Для Aerospike создайте загрузчик из необязательного модуля storage/aerospike
-  // и зарегистрируйте его через gonkey.WithStorage (подробнее ниже).
-
-  // создайте экземпляр сервера вашего приложения
-  srv := server.NewServer()
-  defer srv.Close()
-
-  // Опционально: настройка Allure через переменные окружения
-  // os.Setenv("GONKEY_ALLURE_DIR", "./allure-results")      // директория для отчетов
-  // os.Setenv("GONKEY_ALLURE_FORMAT", "v2")                 // формат: v2 (JSON, по умолчанию) или v1 (XML)
-
-  // запустите выполнение тестов из директории cases с записью в отчет Allure
-  gonkey.RunTests(t, srv.URL, "cases",
-      gonkey.WithMocks(m),
-      gonkey.WithSQL("main", db, fixtures.Postgres, "fixtures"),
-      gonkey.WithDefaultStorage("main"),
-      gonkey.WithAllureLabels(
-          models.AllureLabel{Name: "package", Value: "api"},
-          models.AllureLabel{Name: "testClass", Value: "UserHandler"},
-      ),
-  )
+func TestAPI(t *testing.T) {
+    gonkey.RunTests(t, "http://localhost:8080", "cases")
 }
 ```
 
+Для запуска вне Go-тестов используйте `gonkey.Run(ctx, baseURL, "cases")`. Проверяйте ошибку запуска, затем `summary.Success`. См. [изменения API и миграцию](MIGRATION.md).
+
+```go
+gonkey.RunTests(t, srv.URL, "cases",
+    gonkey.WithMocks(m),
+    gonkey.WithSQL("main", db, gonkey.Postgres, "fixtures"),
+    gonkey.WithDefaultStorage("main"),
+    gonkey.WithAllure("./allure-results", "v2"),
+    gonkey.WithAllureLabels(gonkey.AllureLabel{Name: "package", Value: "api"}),
+)
+```
+
 Начиная с версии 1.18.3, добавлена поддержка внешних модулей для загрузки тестовых данных из фикстур, если gonkey используется как библиотека.
-Чтобы начать использовать внешний загрузчик, вы должны импортировать модуль, содержащий реализацию интерфейса fixtures.Loader.
+Чтобы начать использовать внешний загрузчик, вы должны импортировать модуль, содержащий реализацию интерфейса gonkey.FixtureLoader.
 
 Пример для загрузки данных в Redis
 
@@ -189,20 +159,17 @@ import (
   "testing"
 
   redisLoader "github.com/lamoda/gonkey/v2/storage/redis"
-  // redisLoader "custom_module/gonkey-redis" // внешняя библиотека, содержащая реализацию интерфейса fixtures.Loader
+  // redisLoader "custom_module/gonkey-redis" // внешняя библиотека, содержащая реализацию интерфейса gonkey.FixtureLoader
   redisClient "github.com/redis/go-redis/v9"
   "github.com/lamoda/gonkey/v2"
 )
 
 func TestFuncCases(t *testing.T) {
   serveMux := http.NewServeMux()
-  
   serveMux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
     _, _ = w.Write([]byte("ok"))
   })
-  
   srv := httptest.NewServer(serveMux)
-  
   clientOptions, err := redisClient.ParseURL("redis://user:password@localhost:6789/1?dial_timeout=1&db=1&read_timeout=6s&max_retries=2")
   if err != nil {
       panic(err)
@@ -226,8 +193,8 @@ func TestFuncCases(t *testing.T) {
 
 ```go
 gonkey.RunTests(t, srv.URL, "cases",
-    gonkey.WithSQL("main", postgresDB, fixtures.Postgres, "fixtures"),
-    gonkey.WithSQL("billing", mysqlDB, fixtures.Mysql, "fixtures"),
+    gonkey.WithSQL("main", postgresDB, gonkey.Postgres, "fixtures"),
+    gonkey.WithSQL("billing", mysqlDB, gonkey.MySQL, "fixtures"),
     gonkey.WithDefaultStorage("main"),
 )
 ```
@@ -436,8 +403,8 @@ responseHeaders:
 ```go
 gonkey.RunTests(t, srv.URL, "cases",
     gonkey.WithAllureLabels(
-        models.AllureLabel{Name: "package", Value: "api"},
-        models.AllureLabel{Name: "testClass", Value: "UserHandler"},
+        gonkey.AllureLabel{Name: "package", Value: "api"},
+        gonkey.AllureLabel{Name: "testClass", Value: "UserHandler"},
     ),
 )
 ```
@@ -1046,7 +1013,7 @@ gonkey.RunTests(t, server.URL, "./cases",
 )
 ```
 
-Используйте обычные PostgreSQL-фикстуры и SQL-проверки (`dbQuery`, `dbResponse` и `dbChecks`). По умолчанию перед вставкой загрузчик очищает таблицы из фикстур командой `TRUNCATE ... CASCADE`. Запускайте сценарии на тестовой БД. См. [интеграционный тест с pgx](integration#postgresql-with-pgx).
+Используйте обычные PostgreSQL-фикстуры и SQL-проверки (`dbQuery`, `dbResponse` и `dbChecks`). По умолчанию перед вставкой загрузчик очищает таблицы из фикстур командой `TRUNCATE ... CASCADE`. Запускайте сценарии на тестовой БД. См. [интеграционный тест с pgx](testdata/integration#postgresql-with-pgx).
 
 ### ClickHouse
 
@@ -1072,7 +1039,7 @@ gonkey.RunTests(t, server.URL, "cases",
 
 Для проверки используйте `dbQuery` и `dbResponse` или список `dbChecks`. Каждая строка
 результата представлена JSON-объектом с именами колонок или их псевдонимами в ключах.
-Если важен порядок строк, задайте `ORDER BY`. См. [интеграционный сценарий](integration/cases/clickhouse/users.yaml).
+Если важен порядок строк, задайте `ORDER BY`. См. [интеграционный сценарий](testdata/integration/cases/clickhouse/users.yaml).
 
 ### Aerospike
 
@@ -1298,7 +1265,7 @@ databases:
 
 ### MongoDB
 
-Загрузчик фикстур MongoDB доступен в отдельном необязательном модуле `github.com/lamoda/gonkey/v2/storage/mongo`. Подключите его командой `go get github.com/lamoda/gonkey/v2/storage/mongo`, создайте MongoDB v2 client и передайте загрузчик через `FixtureLoader`:
+Загрузчик фикстур MongoDB доступен в отдельном необязательном модуле `github.com/lamoda/gonkey/v2/storage/mongo`. Подключите его командой `go get github.com/lamoda/gonkey/v2/storage/mongo`, создайте MongoDB v2 client и передайте загрузчик через `gonkey.Storage.Fixtures`:
 
 ```go
 import (
@@ -1777,7 +1744,7 @@ Example:
 
 Параметры:
 
-- `body` (обязательный) - задает тело ответа;
+- `body` задаёт тело ответа. Если указан только `statusCode`, тело ответа будет пустым.
 - `statusCode` - HTTP-код ответа, по умолчанию `200`;
 - `headers` - заголовки ответа.
 
@@ -2107,6 +2074,32 @@ go test ./examples/mock-network-delays
           filename: responses/books_list.json
   ...
 ```
+
+## Асинхронные проверки
+
+Чтобы дождаться фоновой записи, добавьте в элемент `dbChecks` поле
+`eventually: {timeout: 5s, interval: 100ms}`. Используйте запросы только для чтения.
+Для мока укажите положительное число `calls` и такую же политику в определении
+стратегии. Вложенные стратегии могут иметь собственные таймауты.
+
+Gonkey выполняет HTTP-запрос один раз и сразу проверяет условие. Каждая проверка
+ждёт отдельно. Интервал по умолчанию равен меньшему из 100 мс и таймаута.
+Активный `retry` несовместим с `eventually`. Старые адаптеры без поддержки
+контекста могут завершить блокирующий вызов после дедлайна.
+
+[Примеры YAML для БД и моков](README.md#asynchronous-assertions)
+
+Каждый элемент `cases` наследует проверки. Сначала Gonkey ждёт вызовов моков,
+затем подставляет захваченные переменные в проверки хранилищ. При превышении
+числа вызовов или нарушении `requestConstraints` проверка завершается с ошибкой.
+Перед завершением сценария Gonkey ещё раз сверяет счётчики.
+
+Для Redis и Valkey зарегистрируйте `NewChecker(client)` в поле `Checker`
+структуры `gonkey.Storage`. В CLI укажите `-db-type redis` и `-redis_url`
+или `-db-type valkey` и `-valkey_url`. В `dbQuery` передайте ключ для команды
+`GET`. Например, результат чтения строки `processed` задаётся через
+`dbResponse: ['{"value":"processed"}']`. Для отсутствующего ключа ожидайте
+`dbResponse: []`.
 
 ## Повторные попытки
 

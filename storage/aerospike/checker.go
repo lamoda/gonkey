@@ -1,15 +1,14 @@
 package aerospike
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 
 	aerospikeClient "github.com/aerospike/aerospike-client-go/v5"
 
-	"github.com/lamoda/gonkey/v2/checker"
-	"github.com/lamoda/gonkey/v2/checker/response_db"
-	"github.com/lamoda/gonkey/v2/models"
+	"github.com/lamoda/gonkey/v2"
 )
 
 // Checker verifies Aerospike records. dbQuery is a JSON object containing
@@ -18,31 +17,22 @@ type Checker struct {
 	client *Client
 }
 
-func NewChecker(client *Client) checker.CheckerInterface {
+func NewChecker(client *Client) gonkey.Checker {
 	return &Checker{client: client}
 }
 
-func (c *Checker) Check(t *models.Test, result *models.Result) ([]error, error) {
-	var mismatches []error
-	for _, dbCheck := range t.AllDatabaseChecks() {
-		if dbCheck.Query == "" && dbCheck.Response == nil {
-			continue
-		}
+func (c *Checker) Check(t *gonkey.Test, result *gonkey.Result) ([]error, error) {
+	return c.CheckContext(context.Background(), t, result)
+}
 
-		if dbCheck.Query == "" {
-			return nil, fmt.Errorf("DB query not found for test %q", t.Name)
-		}
-
-		if dbCheck.Response == nil {
-			return nil, fmt.Errorf("expected DB response not found for test %q", t.Name)
-		}
-
+func (c *Checker) CheckContext(ctx context.Context, t *gonkey.Test, result *gonkey.Result) ([]error, error) {
+	return gonkey.CheckRows(ctx, t, result, func(_ context.Context, raw string) ([]string, error) {
 		var query struct {
 			Set string `json:"set"`
 			Key any    `json:"key"`
 		}
 
-		if err := json.Unmarshal([]byte(dbCheck.Query), &query); err != nil {
+		if err := json.Unmarshal([]byte(raw), &query); err != nil {
 			return nil, fmt.Errorf("invalid Aerospike dbQuery for test %q: %w", t.Name, err)
 		}
 
@@ -69,17 +59,6 @@ func (c *Checker) Check(t *models.Test, result *models.Result) ([]error, error) 
 			actual = []string{string(row)}
 		}
 
-		queryIndex := len(result.DatabaseResult)
-		result.DatabaseResult = append(result.DatabaseResult, models.DatabaseResult{Query: dbCheck.Query, Response: actual})
-		errs, compareErr := response_db.CompareResponse(
-			t.Name, t.ComparisonParams.IgnoreDbOrdering, dbCheck.Query, dbCheck.Response, actual, queryIndex,
-		)
-
-		if compareErr != nil {
-			return nil, compareErr
-		}
-		mismatches = append(mismatches, errs...)
-	}
-
-	return mismatches, nil
+		return actual, nil
+	})
 }

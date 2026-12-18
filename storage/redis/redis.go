@@ -6,7 +6,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"github.com/lamoda/gonkey/v2/storage/redis/parser"
+	"github.com/lamoda/gonkey/v2/internal/redisfixture"
 )
 
 type Loader struct {
@@ -27,8 +27,8 @@ func New(opts LoaderOptions) *Loader {
 }
 
 func (l *Loader) Load(names []string) error {
-	ctx := parser.NewContext()
-	fileParser := parser.New(l.locations)
+	ctx := redisfixture.NewContext()
+	fileParser := redisfixture.New(l.locations)
 	fixtureList, err := fileParser.ParseFiles(ctx, names)
 	if err != nil {
 		return err
@@ -37,7 +37,7 @@ func (l *Loader) Load(names []string) error {
 	return l.loadData(fixtureList)
 }
 
-func (l *Loader) loadKeys(ctx context.Context, pipe redis.Pipeliner, db parser.Database) error {
+func (l *Loader) loadKeys(ctx context.Context, pipe redis.Pipeliner, db redisfixture.Database) error {
 	if db.Keys == nil {
 		return nil
 	}
@@ -50,7 +50,7 @@ func (l *Loader) loadKeys(ctx context.Context, pipe redis.Pipeliner, db parser.D
 	return nil
 }
 
-func (l *Loader) loadSets(ctx context.Context, pipe redis.Pipeliner, db parser.Database) error {
+func (l *Loader) loadSets(ctx context.Context, pipe redis.Pipeliner, db redisfixture.Database) error {
 	if db.Sets == nil {
 		return nil
 	}
@@ -72,7 +72,7 @@ func (l *Loader) loadSets(ctx context.Context, pipe redis.Pipeliner, db parser.D
 	return nil
 }
 
-func (l *Loader) loadHashes(ctx context.Context, pipe redis.Pipeliner, db parser.Database) error {
+func (l *Loader) loadHashes(ctx context.Context, pipe redis.Pipeliner, db redisfixture.Database) error {
 	if db.Hashes == nil {
 		return nil
 	}
@@ -94,7 +94,7 @@ func (l *Loader) loadHashes(ctx context.Context, pipe redis.Pipeliner, db parser
 	return nil
 }
 
-func (l *Loader) loadLists(ctx context.Context, pipe redis.Pipeliner, db parser.Database) error {
+func (l *Loader) loadLists(ctx context.Context, pipe redis.Pipeliner, db redisfixture.Database) error {
 	if db.Lists == nil {
 		return nil
 	}
@@ -116,7 +116,7 @@ func (l *Loader) loadLists(ctx context.Context, pipe redis.Pipeliner, db parser.
 	return nil
 }
 
-func (l *Loader) loadSortedSets(ctx context.Context, pipe redis.Pipeliner, db parser.Database) error {
+func (l *Loader) loadSortedSets(ctx context.Context, pipe redis.Pipeliner, db redisfixture.Database) error {
 	if db.ZSets == nil {
 		return nil
 	}
@@ -141,7 +141,7 @@ func (l *Loader) loadSortedSets(ctx context.Context, pipe redis.Pipeliner, db pa
 	return nil
 }
 
-func (l *Loader) loadRedisDatabase(ctx context.Context, client *redis.Client, db parser.Database) error {
+func (l *Loader) loadRedisDatabase(ctx context.Context, client *redis.Client, db redisfixture.Database) error {
 	pipe := client.Pipeline()
 
 	if err := l.loadKeys(ctx, pipe, db); err != nil {
@@ -171,7 +171,7 @@ func (l *Loader) loadRedisDatabase(ctx context.Context, client *redis.Client, db
 	return nil
 }
 
-func (l *Loader) loadData(fixtures []*parser.Fixture) error {
+func (l *Loader) loadData(fixtures []*redisfixture.Fixture) error {
 	ctx := context.Background()
 	clients := make(map[int]*redis.Client)
 	defer func() {

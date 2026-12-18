@@ -2,23 +2,23 @@ package openapi2_compliance
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 
-	"github.com/go-openapi/errors"
+	apierrors "github.com/go-openapi/errors"
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
 	"github.com/go-openapi/strfmt"
 	"github.com/go-openapi/validate"
 
-	"github.com/lamoda/gonkey/v2/checker"
-	"github.com/lamoda/gonkey/v2/models"
+	"github.com/lamoda/gonkey/v2"
 )
 
 type ResponseSchemaChecker struct {
 	swagger *spec.Swagger
 }
 
-func NewChecker(specLocation string) checker.CheckerInterface {
+func NewChecker(specLocation string) gonkey.Checker {
 	document, err := loads.Spec(specLocation)
 	if err != nil {
 		return nil
@@ -33,7 +33,7 @@ func NewChecker(specLocation string) checker.CheckerInterface {
 	}
 }
 
-func (c *ResponseSchemaChecker) Check(t *models.Test, result *models.Result) ([]error, error) {
+func (c *ResponseSchemaChecker) Check(t *gonkey.Test, result *gonkey.Result) ([]error, error) {
 	// decode actual body
 	var actual any
 	if err := json.Unmarshal([]byte(result.ResponseBody), &actual); err != nil {
@@ -51,21 +51,15 @@ func (c *ResponseSchemaChecker) Check(t *models.Test, result *models.Result) ([]
 	return errs, nil
 }
 
-func validateResponseAgainstSwagger(path, method string, statusCode int, response interface{}, swagger *spec.Swagger) []error {
+func validateResponseAgainstSwagger(path, method string, statusCode int, response any, swagger *spec.Swagger) []error {
 	var errs []error
 	swaggerResponse := findResponse(swagger, path, method, statusCode)
 	if swaggerResponse == nil {
 		return errs
 	}
-	if len(swaggerResponse.Headers) > 0 {
-		err := validateHeaders(response, swaggerResponse.Headers)
-		if err != nil {
-			errs = append(errs, err)
-		}
-	}
 	err := validate.AgainstSchema(swaggerResponse.Schema, response, strfmt.Default)
 	if err != nil {
-		if compositeError, ok := err.(*errors.CompositeError); ok {
+		if compositeError, ok := errors.AsType[*apierrors.CompositeError](err); ok {
 			errs = append(errs, compositeError.Errors...)
 		} else {
 			errs = append(errs, err)
@@ -80,9 +74,9 @@ func findResponse(swagger *spec.Swagger, testPath, testMethod string, statusCode
 		return nil
 	}
 	var operation *spec.Operation
-	for path, p := range swagger.SwaggerProps.Paths.Paths {
-		if strings.ToLower(testPath) == strings.ToLower(swagger.BasePath+path) {
-			if operation = methodToOperation(p, testMethod); operation != nil {
+	for path := range swagger.SwaggerProps.Paths.Paths {
+		if strings.EqualFold(testPath, swagger.BasePath+path) {
+			if operation = methodToOperation(swagger.SwaggerProps.Paths.Paths[path], testMethod); operation != nil {
 				break
 			}
 		}
@@ -98,14 +92,6 @@ func findResponse(swagger *spec.Swagger, testPath, testMethod string, statusCode
 	}
 
 	return swaggerResponse
-}
-
-func validateHeaders(response any, headers map[string]spec.Header) error {
-	//for name, header := range headers {
-	//	v := validate.NewHeaderValidator(name, &header, strfmt.Default)
-	//	v.Validate(&spec.Header{})
-	//}
-	return nil
 }
 
 func methodToOperation(p spec.PathItem, method string) *spec.Operation {

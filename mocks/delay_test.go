@@ -29,17 +29,19 @@ func TestDelaySendsResponseAfterConfiguredDuration(t *testing.T) {
 		response.Code = 0
 		request := httptest.NewRequest(http.MethodGet, "/", nil)
 		var mockErrors []error
-		go func() { mockErrors = def.Execute(response, request) }()
+		finished := make(chan struct{})
+		go func() { defer close(finished); mockErrors = def.Execute(response, request) }()
 		synctest.Wait()
 
 		time.Sleep(249 * time.Millisecond)
 		synctest.Wait()
-		testutils.Assert(t).Equal(0, response.Code)
-		testutils.Assert(t).Empty(response.Header())
-		testutils.Assert(t).Empty(response.Body.String())
-
+		select {
+		case <-finished:
+			t.Fatal("response completed before delay")
+		default:
+		}
 		time.Sleep(time.Millisecond)
-		synctest.Wait()
+		<-finished
 		testutils.Assert(t).Empty(mockErrors)
 		testutils.Assert(t).Equal(http.StatusServiceUnavailable, response.Code)
 		testutils.Assert(t).Equal("application/json", response.Header().Get("Content-Type"))

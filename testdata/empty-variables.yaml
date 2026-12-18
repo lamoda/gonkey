@@ -1,0 +1,13 @@
+- name: empty contact fields
+  method: GET
+  path: /
+  variables:
+    phone:
+    literal: "null"
+  mocks:
+    customer:
+      strategy: constant
+      body: '{"phone":"{{ $phone }}","email":"{{ $email }}","literal":"{{ $literal }}"}'
+  cases:
+    - variables:
+        email:
