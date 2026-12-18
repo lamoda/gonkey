@@ -38,11 +38,11 @@ require (
 	github.com/go-openapi/go-yaml v0.0.5 // indirect
 	github.com/go-openapi/jsonpointer v1.0.4 // indirect
 	github.com/go-openapi/jsonreference v1.0.4 // indirect
-	github.com/go-openapi/loads v0.25.5 // indirect
+	github.com/go-openapi/loads v0.26.0 // indirect
 	github.com/go-openapi/spec v1.0.3 // indirect
 	github.com/go-openapi/strfmt v0.28.0 // indirect
 	github.com/go-openapi/swag/conv v0.30.0 // indirect
-	github.com/go-openapi/swag/fileutils v0.29.3 // indirect
+	github.com/go-openapi/swag/fileutils v0.30.0 // indirect
 	github.com/go-openapi/swag/jsonutils v0.30.0 // indirect
 	github.com/go-openapi/swag/loading v0.30.0 // indirect
 	github.com/go-openapi/swag/mangling v0.30.0 // indirect
@@ -50,7 +50,7 @@ require (
 	github.com/go-openapi/swag/stringutils v0.30.0 // indirect
 	github.com/go-openapi/swag/typeutils v0.30.0 // indirect
 	github.com/go-openapi/swag/yamlutils v0.30.0 // indirect
-	github.com/go-openapi/validate v1.0.4 // indirect
+	github.com/go-openapi/validate v1.0.5 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
