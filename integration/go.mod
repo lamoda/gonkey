@@ -38,7 +38,7 @@ require (
 	github.com/go-openapi/go-yaml v0.0.5 // indirect
 	github.com/go-openapi/jsonpointer v1.0.4 // indirect
 	github.com/go-openapi/jsonreference v1.0.4 // indirect
-	github.com/go-openapi/loads v0.25.5 // indirect
+	github.com/go-openapi/loads v0.26.0 // indirect
 	github.com/go-openapi/spec v1.0.3 // indirect
 	github.com/go-openapi/strfmt v0.28.0 // indirect
 	github.com/go-openapi/swag/conv v0.30.0 // indirect
