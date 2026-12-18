@@ -356,7 +356,6 @@ func (r *scenarioRunner) executeAttempt(v *Test, testVariables map[string]string
 }
 
 func (r *scenarioRunner) resolveTestVariables(values map[string]string) (map[string]string, error) {
-
 	resolved := maps.Clone(values)
 	for name, value := range values {
 		generated, err := variables.Generate(value, r.config.VariableFunctions)

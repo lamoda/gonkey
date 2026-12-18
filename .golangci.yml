@@ -90,8 +90,8 @@ linters:
   exclusions:
     rules:
       # Integration runs with GOWORK=off against this checkout, including the optional modules.
-      - path: '^integration/go\.mod$'
-        source: '^replace github\.com/lamoda/gonkey/v2(/[^ ]+)? => \.\.(/[^ ]+)?$'
+      - path: '^testdata/integration/go\.mod$'
+        text: '^local replacement are not allowed: github\.com/lamoda/gonkey/v2(/[^ ]+)?$'
         linters:
           - gomoddirectives
       - path: '_test\.go$'

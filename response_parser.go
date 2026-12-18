@@ -53,6 +53,7 @@ func fromPlainText(names []string, body string) (*variableSet, error) {
 
 	vars := newVariables()
 	vars.Set(names[0], body)
+
 	return vars, nil
 }
 
