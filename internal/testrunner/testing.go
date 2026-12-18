@@ -30,6 +30,7 @@ type TestingOptions struct {
 
 func RunWithTesting(t *testing.T, config Config, opts TestingOptions, dbChecker checker.CheckerInterface) {
 	t.Helper()
+	config.Context = t.Context()
 	if config.Mocks != nil {
 		config.MocksLoader = mocks.NewLoader(config.Mocks)
 		registerMocksEnvironment(config.Mocks)

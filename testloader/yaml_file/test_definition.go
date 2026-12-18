@@ -1,12 +1,15 @@
 package yaml_file
 
 import (
+	"go.yaml.in/yaml/v4"
+
 	"github.com/lamoda/gonkey/v2/compare"
 	"github.com/lamoda/gonkey/v2/models"
 )
 
 type TestDefinition struct {
 	typedVariables           map[string]any
+	Eventually               yaml.Node                 `yaml:"eventually" json:"eventually"`
 	LegacyKafka              map[string]any            `json:"kafka" yaml:"kafka"`
 	Name                     string                    `json:"name" yaml:"name"`
 	Description              string                    `json:"description" yaml:"description"`
@@ -50,6 +53,7 @@ type JSONFileDefinition struct {
 }
 
 type CaseData struct {
+	Eventually             yaml.Node              `yaml:"eventually" json:"eventually"`
 	Name                   string                 `json:"name" yaml:"name"`
 	Description            string                 `json:"description" yaml:"description"`
 	RequestArgs            map[string]any         `json:"requestArgs" yaml:"requestArgs"`
@@ -63,6 +67,7 @@ type CaseData struct {
 }
 
 type DatabaseCheck struct {
+	Eventually     yaml.Node      `yaml:"eventually" json:"eventually"`
 	Options        map[string]any `json:"options" yaml:"options"`
 	DbName         string         `json:"dbName" yaml:"dbName"`
 	DbQueryTmpl    string         `json:"dbQuery" yaml:"dbQuery"`

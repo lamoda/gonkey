@@ -1,6 +1,7 @@
 package aerospike
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -23,26 +24,17 @@ func NewChecker(client *Client) checker.CheckerInterface {
 }
 
 func (c *Checker) Check(t *models.Test, result *models.Result) ([]error, error) {
-	var mismatches []error
-	for _, dbCheck := range t.AllDatabaseChecks() {
-		if dbCheck.Query == "" && dbCheck.Response == nil {
-			continue
-		}
+	return c.CheckContext(context.Background(), t, result)
+}
 
-		if dbCheck.Query == "" {
-			return nil, fmt.Errorf("DB query not found for test %q", t.Name)
-		}
-
-		if dbCheck.Response == nil {
-			return nil, fmt.Errorf("expected DB response not found for test %q", t.Name)
-		}
-
+func (c *Checker) CheckContext(ctx context.Context, t *models.Test, result *models.Result) ([]error, error) {
+	return response_db.CheckRows(ctx, t, result, func(_ context.Context, raw string) ([]string, error) {
 		var query struct {
 			Set string `json:"set"`
 			Key any    `json:"key"`
 		}
 
-		if err := json.Unmarshal([]byte(dbCheck.Query), &query); err != nil {
+		if err := json.Unmarshal([]byte(raw), &query); err != nil {
 			return nil, fmt.Errorf("invalid Aerospike dbQuery for test %q: %w", t.Name, err)
 		}
 
@@ -69,17 +61,6 @@ func (c *Checker) Check(t *models.Test, result *models.Result) ([]error, error) 
 			actual = []string{string(row)}
 		}
 
-		queryIndex := len(result.DatabaseResult)
-		result.DatabaseResult = append(result.DatabaseResult, models.DatabaseResult{Query: dbCheck.Query, Response: actual})
-		errs, compareErr := response_db.CompareResponse(
-			t.Name, t.ComparisonParams.IgnoreDbOrdering, dbCheck.Query, dbCheck.Response, actual, queryIndex,
-		)
-
-		if compareErr != nil {
-			return nil, compareErr
-		}
-		mismatches = append(mismatches, errs...)
-	}
-
-	return mismatches, nil
+		return actual, nil
+	})
 }

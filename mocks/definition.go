@@ -5,11 +5,14 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"sync"
+
+	"github.com/lamoda/gonkey/v2/internal/eventually"
 )
 
 const CallsNoConstraint = -1
 
 type Definition struct {
+	policy             *eventually.Policy
 	path               string
 	requestConstraints []verifier
 	replyStrategy      ReplyStrategy
@@ -128,16 +131,29 @@ func (d *Definition) ExecuteWithoutVerifying(w http.ResponseWriter, r *http.Requ
 	return append(errors, fmt.Errorf("reply strategy undefined"))
 }
 
+type pendingReplyKey struct{}
+type pendingReply struct {
+	send func() []error
+}
+
 func (d *Definition) handleReply(w http.ResponseWriter, r *http.Request) []error {
-	if delay, ok := r.Context().Value(globalReplyDelayKey{}).(replyDelay); ok {
-		// Composite strategies pass the default to the selected definition.
-		// A delayed reply supplies its own delay.
-		switch d.replyStrategy.(type) {
-		case *uriVaryReply, *methodVaryReply, *sequentialReply, *basedOnRequestReply, *delayedReply:
-		default:
-			if !waitForReply(r.Context(), delay()) {
-				return nil
-			}
+	// Composite strategies must select and validate their children first.
+	switch d.replyStrategy.(type) {
+	case *uriVaryReply, *methodVaryReply, *sequentialReply, *basedOnRequestReply:
+		return d.replyStrategy.HandleRequest(w, r)
+	}
+	if pending, ok := r.Context().Value(pendingReplyKey{}).(*pendingReply); ok {
+		pending.send = func() []error { return d.sendReply(w, r) }
+		return nil
+	}
+	return d.sendReply(w, r)
+}
+
+func (d *Definition) sendReply(w http.ResponseWriter, r *http.Request) []error {
+	_, delayed := d.replyStrategy.(*delayedReply)
+	if delay, ok := r.Context().Value(globalReplyDelayKey{}).(replyDelay); ok && !delayed {
+		if !waitForReply(r.Context(), delay()) {
+			return nil
 		}
 	}
 	return d.replyStrategy.HandleRequest(w, r)

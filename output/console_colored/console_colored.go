@@ -33,6 +33,11 @@ func (o *ConsoleColoredOutput) Process(result *models.Result) error {
 			return err
 		}
 		o.coloredPrintf("%s", text)
+		if o.verbose {
+			for _, summary := range result.AssertionSummaries {
+				o.coloredPrintf("%s\n", summary)
+			}
+		}
 	} else {
 		o.coloredPrintf(".")
 		o.dots++

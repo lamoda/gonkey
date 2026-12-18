@@ -108,6 +108,9 @@ func (o *Allure2Output) Process(result *models.Result) error {
 		return fmt.Errorf("failed to add verification steps: %w", err)
 	}
 
+	for _, summary := range result.AssertionSummaries {
+		allureResult.StartStep(summary).Finish(allure2.StatusPassed)
+	}
 	allureResult.Finish()
 	if err := allureResult.Save(); err != nil {
 		return fmt.Errorf("failed to save allure result: %w", err)

@@ -1,0 +1,17 @@
+- name: Wait for asynchronous insert and update
+  method: POST
+  path: /process
+  response:
+    202: '{}'
+  dbChecks:
+    - dbName: postgres
+      dbQuery: SELECT 1 AS ready
+      dbResponse: ['{"ready":1}']
+    - dbName: postgres
+      dbQuery: SELECT id FROM users WHERE id = 89123
+      dbResponse: ['{"id":89123}']
+      eventually: {timeout: 3s, interval: 10ms}
+    - dbName: postgres
+      dbQuery: SELECT name FROM users WHERE id = 89123
+      dbResponse: ['{"name":"processed"}']
+      eventually: {timeout: 3s, interval: 10ms}

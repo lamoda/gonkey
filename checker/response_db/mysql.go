@@ -1,13 +1,14 @@
 package response_db
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"strings"
 )
 
-func queryMySQLRows(query string, db *sql.DB) ([]string, error) {
-	rows, err := db.Query(query)
+func queryMySQLRows(ctx context.Context, query string, db *sql.DB) ([]string, error) {
+	rows, err := db.QueryContext(ctx, query)
 	if err != nil {
 		return nil, err
 	}

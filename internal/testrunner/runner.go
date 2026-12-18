@@ -1,6 +1,7 @@
 package testrunner
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -26,6 +27,7 @@ import (
 type VariableFunction = variables.Function
 
 type Config struct {
+	Context               context.Context
 	Preparers             map[string]models.StoragePreparer
 	Host                  string
 	FixturesLoader        fixtures.Loader
@@ -152,7 +154,43 @@ var (
 	ErrTestBroken  = errors.New("test was broken")
 )
 
+// Custom loaders can supply models.Test directly, bypassing YAML validation.
+func (r *Runner) validateAssertions(test *models.Test) error {
+	for _, db := range test.AllDatabaseChecks() {
+		if db.Eventually == nil {
+			continue
+		}
+		if test.Retry.Count > 0 {
+			return errors.New("retry and eventually cannot be combined")
+		}
+		if db.Eventually.Interval <= 0 || db.Eventually.Timeout < db.Eventually.Interval ||
+			strings.TrimSpace(db.Query) == "" || db.Response == nil {
+			return fmt.Errorf("invalid eventually database check for %q", db.Name)
+		}
+	}
+	for service, raw := range test.MocksDefinition {
+		active, err := mocks.HasCallPolicy(raw)
+		if err != nil {
+			return fmt.Errorf("mock %q: %w", service, err)
+		}
+		if !active {
+			continue
+		}
+		if test.Retry.Count > 0 {
+			return errors.New("retry and eventually cannot be combined")
+		}
+		if r.config.Mocks == nil || r.config.Mocks.Service(service) == nil || r.config.MocksLoader == nil {
+			return fmt.Errorf("eventually requires a configured mock service %q", service)
+		}
+	}
+
+	return nil
+}
+
 func (r *Runner) executeTest(v *models.Test, vars *variables.Variables) (*models.Result, error) {
+	if err := r.validateAssertions(v); err != nil {
+		return nil, err
+	}
 	testVariables, err := r.resolveTestVariables(v.CombinedVariables)
 	if err != nil {
 		return nil, err
@@ -254,6 +292,9 @@ func (r *Runner) executeAttempt(v *models.Test, testVariables map[string]string,
 		attempts = append(attempts, attempt)
 	}
 
+	if r.config.Context != nil {
+		req = req.WithContext(r.config.Context)
+	}
 	resp, err := r.client.Do(req)
 	if err != nil {
 		return nil, err
@@ -293,9 +334,10 @@ func (r *Runner) executeAttempt(v *models.Test, testVariables map[string]string,
 		}
 	}
 
+	var initialMockErrors []error
 	if r.config.Mocks != nil {
-		errs := r.config.Mocks.EndRunningContext()
-		result.Errors = append(result.Errors, errs...)
+		result.AssertionSummaries, initialMockErrors = r.config.Mocks.CheckCalls(req.Context())
+		result.Errors = append(result.Errors, initialMockErrors...)
 		// load before setVariablesFromResponse below, so response vars win on name collision
 		vars.Load(r.config.Mocks.CapturedVariables())
 	}
@@ -315,11 +357,15 @@ func (r *Runner) executeAttempt(v *models.Test, testVariables map[string]string,
 	}
 	result.Test = v
 	for _, c := range r.checkers {
-		errs, err := c.Check(v, &result)
+		errs, err := checker.CheckContext(req.Context(), c, v, &result)
 		if err != nil {
 			return nil, err
 		}
 		result.Errors = append(result.Errors, errs...)
+	}
+
+	if r.config.Mocks != nil && hasEventually(v, r.config.Mocks) {
+		result.Errors = append(result.Errors, r.config.Mocks.LateErrors(initialMockErrors)...)
 	}
 
 	return &result, nil
@@ -384,4 +430,14 @@ func checkHasFocused(tests []*models.Test) bool {
 	}
 
 	return false
+}
+
+func hasEventually(test *models.Test, m *mocks.Mocks) bool {
+	for _, db := range test.DatabaseChecks {
+		if db.Eventually != nil {
+			return true
+		}
+	}
+
+	return m.HasEventually()
 }

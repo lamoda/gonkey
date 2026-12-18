@@ -19,7 +19,7 @@ type Querier interface {
 
 // NewChecker checks ClickHouse query results using the standard Gonkey database comparison.
 func NewChecker(ctx context.Context, db Querier) checker.CheckerInterface {
-	return response_db.NewCheckerWithQuery(func(query string) ([]string, error) {
+	return response_db.NewCheckerWithContextQuery(ctx, func(ctx context.Context, query string) ([]string, error) {
 		rows, err := db.Query(ctx, query)
 		if err != nil {
 			return nil, err

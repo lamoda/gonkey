@@ -78,6 +78,7 @@ To test changes against real storage services, run [`make test-integration`](int
         - [chunkedDribbleDelay](#chunkeddribbledelay)
       - [Global mock delays (mockSettings)](#global-mock-delays-mocksettings)
       - [Calls count](#calls-count)
+  - [Asynchronous assertions](#asynchronous-assertions)
   - [Retry policy](#retry-policy)
   - [Shell scripts usage](#shell-scripts-usage)
     - [Script definition](#script-definition)
@@ -1775,7 +1776,7 @@ Returns a defined response.
 
 Parameters:
 
-- `body` (mandatory) - sets the response body;
+- `body` sets the response body. If only `statusCode` is given, the body is empty.
 - `statusCode` - HTTP-code of the response, the default value is `200`;
 - `headers` - response headers.
 
@@ -2106,6 +2107,77 @@ Example:
           filename: responses/books_list.json
   ...
 ```
+
+## Asynchronous assertions
+
+Use `eventually` on a read-only `dbChecks` query or a mock definition with a positive
+`calls` count. Gonkey sends the HTTP request once. It checks the condition immediately,
+then polls until it succeeds or reaches its own deadline.
+
+```yaml
+- name: Process order
+  method: POST
+  path: /orders/123
+  response:
+    201: '{}'
+  dbChecks:
+    - dbName: postgres
+      dbQuery: SELECT status FROM orders WHERE id = 123
+      dbResponse: ['{"status":"processed"}']
+      eventually: {timeout: 5s, interval: 100ms}
+  mocks:
+    notification:
+      strategy: constant
+      body: '{}'
+      calls: 1
+      eventually: {timeout: 3s}
+```
+
+Choose a timeout that covers the expected processing delay and an interval the storage can
+sustain. Both use Go duration syntax. The default interval is the smaller of 100ms and
+the timeout. Checks run sequentially. Nested mock definitions may set their own policies.
+Excess calls and request constraint violations fail the assertion. Gonkey validates the
+counts again at scenario completion. Calls arriving later fall outside the assertion.
+
+Active `retry` repeats the HTTP request and cannot be combined with `eventually`.
+Fixtures, scripts and variable generation run once. Top-level `dbQuery` remains synchronous.
+Custom storage checkers may implement `checker.ContextChecker` to interrupt a query at the
+deadline. A blocking adapter without context support can overrun the timeout.
+
+Each entry in `cases` inherits the configured assertions. Mock waits run before
+database checks so that captured variables can be used in a query. A policy applies
+only to the definition where it appears, including children of `uriVary`,
+`methodVary`, `sequence` and `basedOnRequest`. Each timeout starts with that
+assertion's first attempt. Use `-v` in the CLI for successful wait summaries.
+Failures include the attempt count, elapsed time and last observation.
+
+#### Storage and Go API
+
+Use `gonkey.WithSQL` for PostgreSQL and MySQL. The pgx, ClickHouse, MongoDB,
+Aerospike, Redis and Valkey modules expose `NewChecker` for the `Checker` field of
+`gonkey.Storage`. For Redis and Valkey, `dbQuery` is the literal key passed to
+`GET` on the selected database. A missing key returns zero rows. A present key
+returns one JSON object containing the string value.
+
+```yaml
+dbChecks:
+  - dbName: cache
+    dbQuery: "order:123:status"
+    dbResponse: ['{"value":"processed"}']
+    eventually: {timeout: 2s}
+```
+
+Register the client using `gonkey.WithStorage("cache", gonkey.Storage{Checker: redisStorage.NewChecker(client)})`
+or the equivalent Valkey constructor. In the CLI, select `-db-type redis` with
+`-redis_url` or `-db-type valkey` with `-valkey_url`.
+
+When constructing a `models.DatabaseCheck` in Go, set `Eventually` to
+`&models.EventuallyPolicy{Timeout: 5*time.Second, Interval: 100*time.Millisecond}`.
+A custom checker's `Check` or `CheckContext` receives one routed check per attempt.
+Return mismatches in the first result (`[]error`) and execution failures in the second
+(`error`). Append the observed rows to `result.DatabaseResult` for reporting. The
+runner keeps only the last observation. The author of a scenario is responsible for
+using read-only queries, including in custom adapters.
 
 ## Retry policy
 

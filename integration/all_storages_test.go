@@ -124,17 +124,21 @@ func TestAllStorageFixtures(t *testing.T) {
 		}),
 		gonkey.WithStorage("mongo", gonkey.Storage{
 			Fixtures: mongoStorage.NewLoader(mongoStorage.New(mongo), fixtureDir, false),
+			Checker:  mongoStorage.NewChecker(mongoStorage.New(mongo)),
 		}),
 		gonkey.WithStorage("aerospike", gonkey.Storage{
 			Fixtures: aerospikeStorage.NewLoader(aerospikeStorage.New(aerospike, "test"), fixtureDir, false),
+			Checker:  aerospikeStorage.NewChecker(aerospikeStorage.New(aerospike, "test")),
 		}),
 		gonkey.WithStorage("redis", gonkey.Storage{
+			Checker: redisStorage.NewChecker(redis),
 			Fixtures: redisStorage.New(redisStorage.LoaderOptions{
 				FixtureDir: fixtureDir,
 				Redis:      &redisClient.Options{Addr: redisAddr},
 			}),
 		}),
 		gonkey.WithStorage("valkey", gonkey.Storage{
+			Checker: valkeyStorage.NewChecker(valkey),
 			Fixtures: valkeyStorage.New(valkeyStorage.LoaderOptions{
 				FixtureDir: fixtureDir,
 				Valkey:     valkeyClient.ClientOption{InitAddress: []string{valkeyAddr}},

@@ -1,6 +1,7 @@
 package gonkey
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -11,7 +12,9 @@ import (
 )
 
 // Storage provides fixture loading, database checks, or both.
-// A storage checker receives one routed database check at a time.
+// A storage checker receives one routed database check at a time. Gonkey
+// repeats checks with an eventually policy only on returned mismatches.
+// Implement checker.ContextChecker to interrupt blocking reads at the deadline.
 type Storage struct {
 	Preparer models.StoragePreparer
 	Fixtures fixtures.Loader
@@ -24,6 +27,10 @@ type storageRegistry struct {
 }
 
 func (r storageRegistry) Check(test *models.Test, result *models.Result) ([]error, error) {
+	return r.CheckContext(context.Background(), test, result)
+}
+
+func (r storageRegistry) CheckContext(ctx context.Context, test *models.Test, result *models.Result) ([]error, error) {
 	var mismatches []error
 	for _, check := range test.AllDatabaseChecks() {
 		storage, name, err := r.lookup(check.Name)
@@ -35,12 +42,10 @@ func (r storageRegistry) Check(test *models.Test, result *models.Result) ([]erro
 			return nil, fmt.Errorf("storage %q does not support database checks in test %q", name, test.Name)
 		}
 
-		// Reuse the existing checkers with only the check routed to this storage.
-		scoped := *test
-		scoped.DefaultDatabaseCheck = check
-		scoped.DatabaseChecks = nil
-
-		errs, err := storage.Checker.Check(&scoped, result)
+		if check.Eventually != nil {
+			check.Name = name
+		}
+		errs, err := checker.CheckDatabase(ctx, storage.Checker, test, result, check)
 		if err != nil {
 			return nil, fmt.Errorf("database check on storage %q in test %q: %w", name, test.Name, err)
 		}

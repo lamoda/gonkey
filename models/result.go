@@ -12,6 +12,7 @@ type DatabaseResult struct {
 
 // Result of test execution.
 type Result struct {
+	AssertionSummaries  []string // Successful asynchronous assertions in execution order.
 	Path                string
 	Query               string
 	RequestMethod       string

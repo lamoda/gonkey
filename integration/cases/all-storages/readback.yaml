@@ -21,12 +21,36 @@
   dbChecks:
     - dbName: mysql
       dbQuery: SELECT note FROM my_table WHERE my_field = 'all-storages'
+      eventually: {timeout: 1s}
       dbResponse:
         - '{"note":"MySQL"}'
     - dbName: pgx
       dbQuery: SELECT name FROM pgx_users WHERE id = 314
+      eventually: {timeout: 1s}
       dbResponse:
         - '{"name":"PGX"}'
+    - dbName: mongo
+      dbQuery: '{"database":"app","collection":"users","filter":{"_id":314}}'
+      dbResponse: ['{"_id":314,"name":"MongoDB"}']
+      eventually: {timeout: 1s}
+    - dbName: aerospike
+      dbQuery: '{"set":"users","key":"all-storages"}'
+      dbResponse: ['{"name":"Aerospike"}']
+      eventually: {timeout: 1s}
+    - dbName: redis
+      dbQuery: all-storages
+      dbResponse: ['{"value":"loaded"}']
+      eventually: {timeout: 1s}
+    - dbName: valkey
+      dbQuery: all-storages
+      dbResponse: ['{"value":"loaded"}']
+      eventually: {timeout: 1s}
+    - dbName: redis
+      dbQuery: absent
+      dbResponse: []
+    - dbName: valkey
+      dbQuery: absent
+      dbResponse: []
   response:
     200: |
       {

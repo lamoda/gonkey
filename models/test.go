@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/lamoda/gonkey/v2/compare"
+	"github.com/lamoda/gonkey/v2/internal/eventually"
 )
 
 // Test is a test case after the loader has expanded its definition.
@@ -70,10 +71,14 @@ type RetryPolicy struct {
 	Frequency time.Duration // Wait between attempts.
 }
 
+// EventuallyPolicy controls the deadline and polling interval of an assertion.
+type EventuallyPolicy = eventually.Policy
+
 type DatabaseCheck struct {
-	Name     string
-	Query    string
-	Response []string
+	Eventually *EventuallyPolicy
+	Name       string
+	Query      string
+	Response   []string
 }
 
 // AllDatabaseChecks returns the default check followed by any additional checks.
