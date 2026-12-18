@@ -42,7 +42,7 @@ require (
 	github.com/go-openapi/spec v1.0.3 // indirect
 	github.com/go-openapi/strfmt v0.28.0 // indirect
 	github.com/go-openapi/swag/conv v0.30.0 // indirect
-	github.com/go-openapi/swag/fileutils v0.29.3 // indirect
+	github.com/go-openapi/swag/fileutils v0.30.0 // indirect
 	github.com/go-openapi/swag/jsonutils v0.30.0 // indirect
 	github.com/go-openapi/swag/loading v0.30.0 // indirect
 	github.com/go-openapi/swag/mangling v0.30.0 // indirect
