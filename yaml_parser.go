@@ -25,6 +25,9 @@ const (
 var gonkeyProtectTemplate = regexp.MustCompile(`{{\s*\$`)
 
 func parseTestDefinitionFile(absPath string) ([]*Test, error) {
+	return parseCases(absPath, nil)
+}
+func parseCases(absPath string, record func(*Test, string, string, int)) ([]*Test, error) {
 	data, err := os.ReadFile(absPath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read file %s:\n%w", absPath, err)
@@ -65,6 +68,18 @@ func parseTestDefinitionFile(absPath string) ([]*Test, error) {
 			return nil, err
 		}
 
+		if record != nil {
+			for j, t := range testCases {
+				name := "default"
+				if len(testDefinitions[i].Cases) > 0 {
+					name = testDefinitions[i].Cases[j].Name
+					if name == "" {
+						name = fmt.Sprintf("#%d", j+1)
+					}
+				}
+				record(t, testDefinitions[i].Name, name, i)
+			}
+		}
 		tests = append(tests, testCases...)
 	}
 

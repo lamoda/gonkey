@@ -1,0 +1,28 @@
+first passed 0
+Gonkey → Gonkey Configure mocks passed
+Gonkey → Service under test GET /buy
+Service under test → Mock · payment #1 GET /charge
+Mock · payment → Service under test HTTP 201 · constant
+Service under test → Gonkey HTTP 200
+Gonkey → Gonkey Mock assertions passed
+Gonkey → Gonkey Assertions · gonkey.bodyChecker passed
+Gonkey → Gonkey Assertions · gonkey.headerChecker passed
+Gonkey → Storage · orders Check · SELECT passed
+second passed 0
+Gonkey → Gonkey Configure mocks passed
+Gonkey → Service under test GET /buy
+Service under test → Mock · payment #1 GET /charge
+Mock · payment → Service under test HTTP 201 · constant
+Service under test → Gonkey HTTP 200
+Gonkey → Gonkey Mock assertions passed
+Gonkey → Gonkey Assertions · gonkey.bodyChecker passed
+Gonkey → Gonkey Assertions · gonkey.headerChecker passed
+Gonkey → Storage · orders Check · SELECT passed
+default failed 1
+Gonkey → Service under test GET /fail
+Service under test → Gonkey HTTP 200
+Gonkey → Gonkey Mock assertions passed
+Gonkey → Gonkey Assertions · gonkey.bodyChecker failed
+Gonkey → Gonkey Assertions · gonkey.headerChecker passed
+default skipped 0
+default broken 0

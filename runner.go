@@ -8,11 +8,13 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/lamoda/gonkey/v2/internal/report"
 	"github.com/lamoda/gonkey/v2/mocks"
 	"github.com/lamoda/gonkey/v2/variables"
 )
@@ -37,6 +39,9 @@ type (
 )
 
 type scenarioRunner struct {
+	html                 *HTMLReportOptions
+	trace                *report.Trace
+	item                 *report.Case
 	loader               *yamlLoader
 	testExecutionHandler testHandler
 	output               []Output
@@ -64,7 +69,23 @@ func (r *scenarioRunner) AddCheckers(c ...Checker) {
 	r.checkers = append(r.checkers, c...)
 }
 
-func (r *scenarioRunner) Run() error {
+func (r *scenarioRunner) Run() (runErr error) {
+	var site *report.Site
+	if r.html != nil {
+		site = r.plan()
+		defer func() {
+			site.Partial = runErr != nil
+			for i, c := range site.Cases {
+				if c.Status == report.Unknown {
+					site.Partial = true
+					site.Write(i, report.Detail{})
+				}
+			}
+			if err := site.Close(); err != nil {
+				runErr = errors.Join(runErr, fmt.Errorf("HTML report: %w", err))
+			}
+		}()
+	}
 	tests, err := r.loader.Load()
 	if err != nil {
 		return err
@@ -79,7 +100,7 @@ func (r *scenarioRunner) Run() error {
 	chains := map[string]*variableSet{}
 	var mu sync.Mutex
 	hasFocused := checkHasFocused(tests)
-	for _, loadedTest := range tests {
+	for index, loadedTest := range tests {
 		test := *loadedTest
 		if hasFocused {
 			switch test.Status {
@@ -92,7 +113,21 @@ func (r *scenarioRunner) Run() error {
 			}
 		}
 
-		execute := func(test *Test) (*Result, error) {
+		execute := func(test *Test) (res *Result, execErr error) {
+			r := r
+			if site != nil {
+				copyRunner := *r
+				r = &copyRunner
+				r.item = site.Cases[index]
+				r.trace = &report.Trace{}
+				r.storages.trace = r.trace
+				start := time.Now()
+				defer func() {
+					mu.Lock()
+					defer mu.Unlock()
+					r.record(site, index, start, res, execErr)
+				}()
+			}
 			switch test.Status {
 			case statusBroken:
 				return nil, errTestBroken
@@ -199,6 +234,9 @@ func (r *scenarioRunner) executeTest(v *Test, vars *variableSet) (*Result, error
 	}
 	v = local.Apply(v)
 
+	if r.trace != nil && r.config.Mocks != nil {
+		defer r.config.Mocks.Observe(r.trace)()
+	}
 	// reset mocks
 	if r.config.Mocks != nil {
 		// prevent deriving the definition from previous test
@@ -208,14 +246,20 @@ func (r *scenarioRunner) executeTest(v *Test, vars *variableSet) (*Result, error
 
 	// Load definitions and settings together, including settings-only tests.
 	if r.config.MocksLoader != nil && (v.MocksDefinition != nil || v.MockSettingsDefinition != nil) {
-		if err := r.config.MocksLoader.LoadWithSettings(v.MocksDefinition, v.MockSettingsDefinition); err != nil {
+		i := r.trace.Start(report.Client, "Configure mocks")
+		err := r.config.MocksLoader.LoadWithSettings(v.MocksDefinition, v.MockSettingsDefinition)
+		r.trace.Finish(i, err != nil)
+		if err != nil {
 			return nil, err
 		}
 	}
 
 	// launch script in cmd interface
 	if v.BeforeScript != "" {
-		if err := runCommand(v.BeforeScript, v.BeforeScriptTimeout); err != nil {
+		i := r.trace.Start(report.Client, "BeforeScript · "+filepath.Base(v.BeforeScript))
+		err := runCommand(v.BeforeScript, v.BeforeScriptTimeout)
+		r.trace.Finish(i, err != nil)
+		if err != nil {
 			return nil, err
 		}
 	}
@@ -269,7 +313,9 @@ func (r *scenarioRunner) executeAttempt(v *Test, testVariables map[string]string
 		if adapter == nil {
 			return nil, fmt.Errorf("dbChecks: storage %q has no adapter for options", check.Name)
 		}
+		i := r.trace.Start(r.storages.participant(check.Name), "Prepare")
 		attempt, err := adapter.Prepare(check.Options)
+		r.trace.Finish(i, err != nil)
 		if err != nil {
 			return nil, fmt.Errorf("prepare storage %q: %w", check.Name, err)
 		}
@@ -279,12 +325,34 @@ func (r *scenarioRunner) executeAttempt(v *Test, testVariables map[string]string
 	if r.config.Context != nil {
 		req = req.WithContext(r.config.Context)
 	}
+	var request int
+	if r.trace != nil {
+		r.item.Method = req.Method
+		r.item.Path = req.URL.EscapedPath()
+		event := report.Event{From: report.Client, To: report.Service, Label: req.Method + " " + r.item.Path}
+		if r.html.IncludePayloads {
+			event.Detail = r.payload(actualRequestBody(req))
+		}
+		request = r.trace.Add(event)
+	}
 	resp, err := r.client.Do(req)
 	if err != nil {
+		r.trace.Reply(request, "HTTP transport error", "", report.Failed)
+
 		return nil, err
 	}
 
 	body, err := io.ReadAll(resp.Body)
+	if r.trace != nil {
+		status, preview := "", ""
+		if err != nil {
+			status = report.Failed
+		}
+		if r.html.IncludePayloads {
+			preview = r.payload(string(body))
+		}
+		r.trace.Reply(request, fmt.Sprintf("HTTP %d", resp.StatusCode), preview, status)
+	}
 
 	_ = resp.Body.Close()
 
@@ -313,14 +381,19 @@ func (r *scenarioRunner) executeAttempt(v *Test, testVariables map[string]string
 
 	// launch script in cmd interface
 	if v.AfterRequestScript != "" {
-		if err := runCommand(v.AfterRequestScript, v.AfterRequestScriptTimeout); err != nil {
+		i := r.trace.Start(report.Client, "AfterRequestScript · "+filepath.Base(v.AfterRequestScript))
+		err := runCommand(v.AfterRequestScript, v.AfterRequestScriptTimeout)
+		r.trace.Finish(i, err != nil)
+		if err != nil {
 			return nil, err
 		}
 	}
 
 	var initialMockErrors []error
 	if r.config.Mocks != nil {
+		i := r.trace.Start(report.Client, "Mock assertions")
 		result.AssertionSummaries, initialMockErrors = r.config.Mocks.CheckCalls(req.Context())
+		r.trace.Finish(i, len(initialMockErrors) > 0)
 		result.Errors = append(result.Errors, initialMockErrors...)
 		// load before setVariablesFromResponse below, so response vars win on name collision
 		vars.Load(r.config.Mocks.CapturedVariables())
@@ -335,13 +408,28 @@ func (r *scenarioRunner) executeAttempt(v *Test, testVariables map[string]string
 
 	for i, attempt := range attempts {
 		check := v.PreparedChecks[i]
-		if err := attempt.Expect(check.Options); err != nil {
+		event := r.trace.Start(r.storages.participant(check.Name), "Expect")
+		err := attempt.Expect(check.Options)
+		r.trace.Finish(event, err != nil)
+		if err != nil {
 			result.Errors = append(result.Errors, fmt.Errorf("check storage %q: %w", check.Name, err))
 		}
 	}
 	result.Test = v
 	for _, c := range r.checkers {
+		event := -1
+		if _, storage := c.(storageRegistry); !storage && r.trace != nil {
+			event = r.trace.Start(report.Client, fmt.Sprintf("Assertions · %T", c))
+		}
+		if storage, ok := c.(storageRegistry); ok && r.trace != nil {
+			storage.trace = r.trace
+			storage.dialects = r.storages.dialects
+			c = storage
+		}
 		errs, err := checkContext(req.Context(), c, v, &result)
+		if event >= 0 {
+			r.trace.Finish(event, err != nil || len(errs) > 0)
+		}
 		if err != nil {
 			return nil, err
 		}

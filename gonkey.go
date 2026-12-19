@@ -18,6 +18,7 @@ import (
 type Option func(*runOptions) error
 
 type runOptions struct {
+	html                    *HTMLReportOptions
 	config                  runnerConfig
 	testsDir                string
 	noSubtests              bool
@@ -95,6 +96,7 @@ func (opts *runOptions) runner(handler testHandler) *scenarioRunner {
 	loader.fileFilter = os.Getenv("GONKEY_FILE_FILTER")
 	r := newRunner(&opts.config, loader, handler)
 	r.storages = opts.storages
+	r.html = opts.html
 	r.AddCheckers(bodyChecker{}, headerChecker{}, opts.storages)
 	r.AddCheckers(opts.checkers...)
 	if opts.output != nil {
@@ -153,6 +155,11 @@ func WithSQL(name string, db *sql.DB, dbType SQLDialect, fixturesDir string) Opt
 		if fixturesDir != "" {
 			storage.Fixtures = newFixtureLoader(db, dbType, fixturesDir, os.Getenv("GONKEY_DEBUG") != "")
 		}
+
+		if opts.storages.dialects == nil {
+			opts.storages.dialects = map[string]string{}
+		}
+		opts.storages.dialects[name] = map[SQLDialect]string{Postgres: "PostgreSQL", MySQL: "MySQL"}[dbType]
 
 		return WithStorage(name, storage)(opts)
 	}

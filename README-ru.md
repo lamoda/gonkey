@@ -108,6 +108,7 @@ CLI находится в отдельном Go-модуле. Установит
 - `-valkey_url <...>` при использовании Valkey, например `valkey://localhost:6379`.
 - `-redis_url <...>` при использовании Redis - адрес для подключения к Redis, например `redis://user:password@localhost:6789/1?dial_timeout=1&db=1&read_timeout=6s&max_retries=2`
 - `-fixtures <...>` директория с вашими фикстурами
+- `-html-report` и `-html-report-dir <путь>` создают [автономный отчёт с диаграммами](HTML_REPORT.md)
 - `-allure` генерировать allure-отчет
 - `-allure-format <...>` формат отчета Allure: `v2`/`json` (современный JSON, по умолчанию) или `v1`/`xml` (legacy XML)
 - `-v` подробный вывод

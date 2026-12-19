@@ -11,6 +11,8 @@ import (
 )
 
 type yamlLoader struct {
+	onCase        func(*Test, string, string, int)
+	onPath        func(string, bool)
 	testsLocation string
 	fileFilter    string
 }
@@ -33,12 +35,19 @@ func (l *yamlLoader) Load() ([]*Test, error) {
 
 // lookupPath recursively walks over the directory and parses YML files it finds.
 func (l *yamlLoader) lookupPath(path string, fi os.FileInfo) ([]*Test, error) {
+	if fi.IsDir() && l.onPath != nil {
+		l.onPath(path, true)
+	}
 	if !fi.IsDir() {
 		if !l.fitsFilter(path) {
 			return []*Test{}, nil
 		}
 
-		return parseTestDefinitionFile(path)
+		if l.onPath != nil {
+			l.onPath(path, false)
+		}
+
+		return parseCases(path, l.onCase)
 	}
 	files, err := os.ReadDir(path)
 	if err != nil {

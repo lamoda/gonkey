@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 )
 
 type Mocks struct {
-	mocks map[string]*ServiceMock
+	observation sync.Mutex
+	mocks       map[string]*ServiceMock
 }
 
 func New(mocks ...*ServiceMock) *Mocks {

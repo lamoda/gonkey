@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/lamoda/gonkey/v2/fixtures/postgres"
+	"github.com/lamoda/gonkey/v2/internal/report"
 	"github.com/lamoda/gonkey/v2/variables"
 )
 
@@ -43,6 +44,8 @@ type Fixture struct {
 }
 
 type storageRegistry struct {
+	dialects    map[string]string
+	trace       *report.Trace
 	byName      map[string]Storage
 	defaultName string
 }
@@ -55,6 +58,10 @@ func (r storageRegistry) CheckContext(ctx context.Context, test *Test, result *R
 	var mismatches []error
 	for _, check := range test.AllDatabaseChecks() {
 		storage, name, err := r.lookup(check.Name)
+		if r.trace != nil && (err != nil || storage.Checker == nil) {
+			r.trace.Add(report.Event{From: report.Client, To: report.Client,
+				Label: "Unavailable check adapter · " + r.participant(check.Name), Status: report.Failed})
+		}
 		if err != nil {
 			return nil, fmt.Errorf("database check in test %q: %w", test.Name, err)
 		}
@@ -66,7 +73,12 @@ func (r storageRegistry) CheckContext(ctx context.Context, test *Test, result *R
 		if check.Eventually != nil {
 			check.Name = name
 		}
+		var i int
+		if r.trace != nil {
+			i = r.trace.Start(r.participant(name), operation(check.Query))
+		}
 		errs, err := checkDatabase(ctx, storage.Checker, test, result, check)
+		r.trace.Finish(i, err != nil || len(errs) > 0)
 		if err != nil {
 			return nil, fmt.Errorf("database check on storage %q in test %q: %w", name, test.Name, err)
 		}
@@ -91,6 +103,10 @@ func (r storageRegistry) loadWithVariables(test *Test, vars *variables.Variables
 	batchIndices := make(map[string]int, len(requests))
 	for _, request := range requests {
 		storage, name, err := r.lookup(request.DbName)
+		if r.trace != nil && (err != nil || storage.Fixtures == nil) {
+			r.trace.Add(report.Event{From: report.Client, To: report.Client,
+				Label: "Unavailable fixture adapter · " + r.participant(request.DbName), Status: report.Failed})
+		}
 		if err != nil {
 			return fmt.Errorf("fixtures in test %q: %w", test.Name, err)
 		}
@@ -107,7 +123,10 @@ func (r storageRegistry) loadWithVariables(test *Test, vars *variables.Variables
 	}
 
 	for _, batch := range batches {
-		if err := variables.LoadWithVariables(r.byName[batch.DbName].Fixtures, batch.Files, vars); err != nil {
+		i := r.trace.Start(r.participant(batch.DbName), "Load fixtures")
+		err := variables.LoadWithVariables(r.byName[batch.DbName].Fixtures, batch.Files, vars)
+		r.trace.Finish(i, err != nil)
+		if err != nil {
 			return fmt.Errorf("cannot load fixtures on storage %q in test %q: %w", batch.DbName, test.Name, err)
 		}
 	}

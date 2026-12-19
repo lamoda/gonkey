@@ -110,6 +110,7 @@ The CLI is a separate module. Install it with `go install github.com/lamoda/gonk
 - `-redis_url <...>` when using Redis - connection address, for example `redis://user:password@localhost:6789/1?dial_timeout=1&db=1&read_timeout=6s&max_retries=2`
 - `-db_dsn <...>` DSN for the test DB (the DB will be cleared before seeding!), supports PostgreSQL and ClickHouse
 - `-fixtures <...>` fixtures directory
+- `-html-report` and `-html-report-dir <path>` generate an [offline HTML report](HTML_REPORT.md) with a dependency map and sequence diagrams. In Go, pass `gonkey.WithHTMLReport(gonkey.HTMLReportOptions{Directory: "./gonkey-report"})` to Run or RunTests.
 - `-allure` generate an Allure-report
 - `-allure-format <...>` Allure report format: `v2`/`json` (modern JSON, default) or `v1`/`xml` (legacy XML)
 - `-v` verbose output

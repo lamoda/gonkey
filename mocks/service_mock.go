@@ -7,9 +7,13 @@ import (
 	"net/http"
 	"slices"
 	"sync"
+	"sync/atomic"
+
+	"github.com/lamoda/gonkey/v2/internal/report"
 )
 
 type ServiceMock struct {
+	trace             atomic.Pointer[report.Trace]
 	requests          sync.Mutex // serializes validation, strategy selection and reconfiguration
 	generation        uint64
 	assertions        []*Definition
@@ -74,6 +78,12 @@ func (m *ServiceMock) ServerAddr() string {
 }
 
 func (m *ServiceMock) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if t := m.trace.Load(); t != nil {
+		i := t.Add(report.Event{From: report.Service, To: report.Mock + m.ServiceName, Label: r.Method + " " + r.URL.EscapedPath()})
+		ow := &observedWriter{ResponseWriter: w}
+		defer ow.finish(t, i)
+		w = ow
+	}
 	reply, generation := m.processRequest(w, r)
 	if reply.send == nil {
 		return

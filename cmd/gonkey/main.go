@@ -28,6 +28,8 @@ import (
 )
 
 type config struct {
+	HTML             bool
+	HTMLDir          string
 	KafkaBrokers     string
 	Host             string
 	TestsLocation    string
@@ -66,6 +68,21 @@ func main() {
 	consoleOutput := &gonkey.ConsoleOutput{Verbose: cfg.Verbose}
 	options := storageOptions(ctx, storages, cfg)
 	options = append(options, gonkey.WithOutput(consoleOutput))
+	if cfg.HTML {
+		types := map[string]string{"kafka": "Kafka"}
+		switch {
+		case storages.db != nil:
+		case storages.redis != nil:
+			types["main"] = "Redis"
+		case storages.valkey != nil:
+			types["main"] = "Valkey"
+		case storages.clickhouse != nil:
+			types["main"] = "ClickHouse"
+		case storages.aerospike != nil:
+			types["main"] = "Aerospike"
+		}
+		options = append(options, gonkey.WithHTMLReport(gonkey.HTMLReportOptions{Directory: cfg.HTMLDir, StorageTypes: types}))
+	}
 	if cfg.Allure {
 		options = append(options, gonkey.WithAllure("./allure-results", cfg.AllureFormat))
 	}
@@ -249,6 +266,8 @@ func initDB(cfg config) *sql.DB {
 
 func getConfig() config {
 	cfg := config{}
+	flag.BoolVar(&cfg.HTML, "html-report", false, "Generate offline HTML report")
+	flag.StringVar(&cfg.HTMLDir, "html-report-dir", "./gonkey-report", "HTML report directory")
 
 	flag.StringVar(&cfg.KafkaBrokers, "kafka-brokers", "", "Comma-separated Kafka bootstrap brokers")
 	flag.StringVar(&cfg.Host, "host", "", "Target system hostname")

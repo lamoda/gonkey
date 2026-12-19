@@ -125,6 +125,7 @@ func (l *Loader) loadDefinition(path string, rawDef any) (*Definition, error) {
 	}
 
 	definition := NewDefinition(path, requestConstraints, replyStrategy, callsConstraint)
+	definition.strategyName = strategyName
 	definition.policy, err = mockPolicy(def)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)

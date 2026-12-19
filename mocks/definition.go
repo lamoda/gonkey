@@ -12,6 +12,7 @@ import (
 const CallsNoConstraint = -1
 
 type Definition struct {
+	strategyName       string
 	policy             *eventually.Policy
 	path               string
 	requestConstraints []verifier
@@ -59,6 +60,11 @@ func (d *Definition) Execute(w http.ResponseWriter, r *http.Request) []error {
 				})
 			}
 		}
+	}
+	if ow, ok := w.(*observedWriter); ok {
+		ow.selected(d)
+		ow.constraints += len(d.requestConstraints)
+		ow.failed = ow.failed || len(errors) > 0
 	}
 	// capture variables only from requests that passed the constraints
 	if len(errors) == 0 {
@@ -123,6 +129,10 @@ func (d *Definition) ExecuteWithoutVerifying(w http.ResponseWriter, r *http.Requ
 	d.Lock()
 	d.calls++
 	d.Unlock()
+	if ow, ok := w.(*observedWriter); ok {
+		ow.selected(d)
+		ow.constraints += len(d.requestConstraints)
+	}
 	// constraints are already verified by the caller
 	errors := d.captureVariables(r)
 	if d.replyStrategy != nil {
